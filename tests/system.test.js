@@ -1778,7 +1778,28 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('POST','/api/guest/boost',{token:guest.data.tracking_token,extra:0.5,expected_total:4})).status,409);
  assert.equal((await call('POST','/api/guest/boost',{token:quote.data.quote_id,extra:0.5,expected_total:6})).status,404);
  assert.equal((await call('POST','/api/guest/cancel',{token:quote.data.quote_id})).status,404);
- await local.prepare("UPDATE deliveries SET status='ENTREGA_ACEITA' WHERE id=?").bind(simpleOrder.data.delivery.id).run();
+ await local.prepare("UPDATE deliveries SET created_at=datetime('now','-11 minutes') WHERE id=?").bind(simpleOrder.data.delivery.id).run();
+ assert.equal((await call('POST','/api/guest/boost',{token:simpleOrder.data.tracking_token,extra:1,expected_total:6})).status,200);
+ const {processOffers}=await import('../src/backend/couriers.js');
+ for(const name of ['boostmotoum','boostmotodois']){
+  assert.equal((await call('POST','/api/admin/couriers',{name,username:name,password:'SenhaForte#2026',whatsapp:'5573999995566',pay_mode:'MONTHLY',pay_rate:300},token)).status,201);
+ }
+ await local.prepare('UPDATE couriers SET whatsapp_enabled=0,available=1').run();
+ assert.equal((await call('PUT','/api/admin/couriers/settings',{mode:'FREE',whatsapp_delay_seconds:0,offer_timeout_seconds:180,sound_seconds:30,push_seconds:120,boost_after_minutes:10,suggested_bonus:0.5,custom_bonus:true},token)).status,200);
+ const couriers=await Promise.all(['boostmotoum','boostmotodois'].map(username=>call('POST','/api/auth/login',{username,password:'SenhaForte#2026'})));
+ await processOffers(local,'http://test.local');
+ const id=simpleOrder.data.delivery.id;
+ const beforeOffers=await local.prepare("SELECT count(*) AS total FROM courier_offers WHERE delivery_id=? AND state='OPEN'").bind(id).first();assert.equal(beforeOffers.total,2);
+ await local.prepare("UPDATE courier_offers SET expires_at=datetime('now','-1 second') WHERE delivery_id=?").bind(id).run();
+ await local.prepare("UPDATE courier_offer_reminders SET last_attempt=datetime('now','-3 minutes') WHERE offer_id IN (SELECT id FROM courier_offers WHERE delivery_id=?)").bind(id).run();
+ await processOffers(local,'http://test.local');
+ const renewed=await local.prepare("SELECT count(*) AS total FROM courier_offers o JOIN courier_offer_reminders r ON r.offer_id=o.id WHERE o.delivery_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND r.last_attempt>datetime('now','-1 minute')").bind(id).first();assert.equal(renewed.total,2);
+ const offered=await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token);assert.equal(offered.data.offers.find(x=>x.id===id).courier_pay,1);
+ const accepts=await Promise.all(couriers.map(l=>call('POST','/api/courier/deliveries/'+id+'/accept',{},l.data.token)));assert.deepEqual(accepts.map(x=>x.status).sort(),[200,409]);
+ assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=?').bind(id).first()).courier_pay,1);
+ assert.equal((await call('POST','/api/guest/boost',{token:simpleOrder.data.tracking_token,extra:1,expected_total:7})).status,409);
+ await processOffers(local,'http://test.local');
+ assert.equal((await local.prepare("SELECT count(*) AS total FROM courier_offers WHERE delivery_id=? AND state='OPEN'").bind(id).first()).total,0);
  assert.equal((await call('POST','/api/guest/cancel',{token:simpleOrder.data.tracking_token})).status,409);
  assert.equal((await call('POST','/api/guest/cancel',{token:guest.data.tracking_token})).status,200);
  assert.equal((await call('POST','/api/guest/cancel',{token:guest.data.tracking_token})).status,200);

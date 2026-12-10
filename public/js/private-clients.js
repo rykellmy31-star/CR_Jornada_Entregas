@@ -101,7 +101,7 @@ function boostModal(d,endpoint,body,refresh){
  const root=modal({title:'Aumentar oferta',body:'<p>Valor atual: <strong>'+money(d.final_delivery_fee)+'</strong></p><p>A entrega está aguardando um entregador. O adicional vai para quem aceitar.</p><label class="form-label" for="boost-extra">Valor adicional (R$)</label><input class="form-input" id="boost-extra" inputmode="decimal" value="'+esc(String(d.suggested_bonus).replace('.',','))+'" '+(d.custom_bonus?'':'readonly')+'><p style="margin-top:10px">Novo valor: <strong id="boost-total"></strong></p>',footer:'<button class="btn btn-accent" id="boost-confirm">Confirmar aumento</button>'});
  const input=root.querySelector('#boost-extra'),btn=root.querySelector('#boost-confirm');
  const amount=()=>Number(input.value.replace(',','.'));
- const calc=()=>{const a=amount();root.querySelector('#boost-total').textContent=Number.isFinite(a)&&a>0?money(Number(d.final_delivery_fee)+a):'—';btn.disabled=!Number.isFinite(a)||a<0.01||a>100};
+ const calc=()=>{const total=root.querySelector('#boost-total');if(!total)return;const a=amount();total.textContent=Number.isFinite(a)&&a>0?money(Number(d.final_delivery_fee)+a):'—';btn.disabled=!Number.isFinite(a)||a<0.01||a>100};
  input.oninput=calc;calc();
  btn.onclick=async()=>{if(busy||btn.disabled)return;busy=true;btn.disabled=true;try{await api(endpoint,{method:'POST',body:{...body,extra:amount(),expected_total:d.final_delivery_fee}});closeModal();toast('Oferta aumentada.');await refresh()}catch(e){toast(e.message,'error');if(e.status===409){closeModal();await refresh()}}finally{busy=false;calc()}};
 }
@@ -131,8 +131,8 @@ export async function renderGuestTracking(root,token,onBack){
   root.querySelector('#guest-copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copiado.')}catch{root.querySelector('#guest-link').select();toast('Selecione e copie o link.')}};
   root.querySelector('#guest-refresh').onclick=()=>renderGuestTracking(root,token,onBack);
   const boost=root.querySelector('#guest-boost');if(boost)boost.onclick=()=>boostModal(d,'/api/guest/boost',{token},()=>renderGuestTracking(root,token,onBack));
-  const poll=()=>{if(!root.isConnected||!location.hash.includes(encodeURIComponent(token)))return;if(busy||document.querySelector('.modal-backdrop')||document.hidden){guestPoll=setTimeout(poll,15000);return}renderGuestTracking(root,token,onBack)};
-  if(!['ENTREGUE','CANCELADA'].includes(d.status))guestPoll=setTimeout(poll,15000);
+  const poll=()=>{if(!root.isConnected||!location.hash.includes(encodeURIComponent(token)))return;if(busy||document.querySelector('.modal-backdrop')||document.hidden){guestPoll=setTimeout(poll,30000);return}renderGuestTracking(root,token,onBack)};
+  if(!['ENTREGUE','CANCELADA'].includes(d.status))guestPoll=setTimeout(poll,30000);
   const cancel=root.querySelector('#guest-cancel');
   if(cancel)cancel.onclick=()=>confirmDialog('Deseja cancelar esta entrega? Esta ação não pode ser desfeita.',async()=>{
    if(cancel.disabled)return;cancel.disabled=true;
