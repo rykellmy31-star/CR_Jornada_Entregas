@@ -44,5 +44,6 @@ jobs:
             fi
             gh release create "$TAG" android/out/CR-Jornada-Entregador.apk android/out/android-update.json --target "$(git rev-parse HEAD)" --latest --title "CR Entregas $VERSION" --notes "Atualização assinada. O aplicativo verifica a integridade e a assinatura antes de solicitar instalação."
           else
-            gh release create android-pilot-1.0.4-${{ github.run_id }} android/out/CR-Jornada-Entregador.apk --prerelease --target "$GITHUB_SHA" --title "CR Jornada Entregador 1.0.4 (piloto)" --notes "Assinatura de teste. Atualização nativa definitiva depende da chave permanente."
+            VERSION=$(cat android/version-name.txt)
+            gh release create "android-pilot-$VERSION-${{ github.run_id }}" android/out/CR-Jornada-Entregador.apk --prerelease --target "$(git rev-parse HEAD)" --title "CR Jornada Entregador $VERSION (piloto)" --notes "Assinatura de teste. Atualização nativa definitiva depende da chave permanente."
           fi
