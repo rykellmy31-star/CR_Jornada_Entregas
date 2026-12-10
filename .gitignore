@@ -1,0 +1,57 @@
+# Dependências
+node_modules/
+.pnp/
+.pnp.js
+
+# Banco de dados runtime e artefatos locais
+data/
+*.sqlite
+*.sqlite3
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-journal
+
+# Variáveis de ambiente e segredos
+.env
+.env.*
+!.env.example
+.dev.vars
+.wrangler/
+.wrangler.toml
+
+# Cache e build
+dist/
+build/
+out/
+coverage/
+.cache/
+.turbo/
+.next/
+.vercel/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+logs/
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# Backup local exportado pela aplicação
+backup-*.json
+relatorio-*.csv
+fechamento-*.csv
+
+# Artefatos de teste e screenshots
+test-results/
+playwright-report/
+.playwright/
+tests/screenshots/

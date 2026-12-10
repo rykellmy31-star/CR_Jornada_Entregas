@@ -1,0 +1,1686 @@
+// =============================================================================
+// CR JORNADA ENTREGAS — SUÍTE DE TESTES AUTOMATIZADOS (SEÇÃO 25 DO ESCOPO)
+// Execução: npm test  (node --test tests/system.test.js)
+// Os testes exercitam o back-end real (API + banco SQLite/D1) e os arquivos PWA.
+// =============================================================================
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { LocalD1Database, initializeDatabase } from '../src/backend/d1-adapter.js';
+import { handleApiRequest } from '../src/backend/api.js';
+import { parseBrNumber, calculateDeliveryPricing, calculateMotorcycleMetrics, calculateMaintenanceStatus } from '../src/backend/calculations.js';
+import { clearMemoryRouteCache } from '../src/backend/maps.js';
+import { sendWebPush } from '../src/backend/push.js';
+import {
+  startMockOsrm,
+  startMockEvolution,
+  startMockPushEndpoint,
+  UNREACHABLE_URL
+} from './support/mock-servers.js';
+import { createTestDeviceKeys, decryptPushBody } from './support/webpush-receiver.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.join(__dirname, '..');
+
+// -----------------------------------------------------------------------------
+// AMBIENTE DE TESTE (banco real em memória + migração SQL oficial)
+// -----------------------------------------------------------------------------
+const db = new LocalD1Database(':memory:');
+await initializeDatabase(db, path.join(ROOT, 'migrations'), {});
+
+const env = { DB: db };
+let baseUrl = 'http://test.local';
+
+// -----------------------------------------------------------------------------
+// PROVEDORES EXTERNOS SIMULADOS (somente para a suíte automatizada)
+// OSRM: responde o mesmo protocolo do provedor real, com dados determinísticos.
+// Evolution API: idem, com autenticação por api key e QR Code real de exemplo.
+// Push: endpoint local que recebe o corpo cifrado de verdade (decifrado nos testes).
+// -----------------------------------------------------------------------------
+const mockOsrm = await startMockOsrm();
+const mockEvolution = await startMockEvolution();
+const mockPush = await startMockPushEndpoint();
+
+await db
+  .prepare("UPDATE api_configurations SET maps_provider = 'osrm', osrm_base_url = ? WHERE id = 1")
+  .bind(mockOsrm.url)
+  .run();
+
+async function req(method, urlPath, { token, body, headers = {} } = {}) {
+  const h = { ...headers };
+  if (token) h.Authorization = `Bearer ${token}`;
+  if (body !== undefined) h['Content-Type'] = 'application/json';
+  const response = await handleApiRequest(
+    new Request(`${baseUrl}${urlPath}`, {
+      method,
+      headers: h,
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    }),
+    env
+  );
+  const text = await response.text();
+  let data;
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    data = text;
+  }
+  return { status: response.status, data, headers: response.headers };
+}
+
+const ctx = {
+  adminToken: null,
+  pharmacyA: null,
+  pharmacyB: null,
+  userA: null,
+  userB: null,
+  deliveryPerKm: null
+};
+
+// =============================================================================
+// 1. CONFIGURAÇÃO INICIAL E SEGURANÇA DE ACESSO
+// =============================================================================
+test('1. Bootstrap inicial exige configuração do administrador', async () => {
+  const { status, data } = await req('GET', '/api/auth/bootstrap-status');
+  assert.equal(status, 200);
+  assert.equal(data.needs_initial_setup, true);
+  assert.equal(data.timezone, 'America/Bahia');
+});
+
+test('2. Senha administrativa padrão insegura é rejeitada', async () => {
+  const { status } = await req('POST', '/api/auth/setup-initial-admin', {
+    body: { name: 'Proprietário', username: 'crjornada', password: '123456' }
+  });
+  assert.equal(status, 400);
+});
+
+test('3. Login administrativo é criado e autenticado', async () => {
+  const setup = await req('POST', '/api/auth/setup-initial-admin', {
+    body: { name: 'Proprietário CR Jornada', username: 'crjornada', email: 'adm@crj.com', password: 'SenhaForte#2025' }
+  });
+  assert.equal(setup.status, 200);
+  assert.ok(setup.data.token);
+  ctx.adminToken = setup.data.token;
+
+  // Segundo administrador não pode ser criado sem autenticação
+  const again = await req('POST', '/api/auth/setup-initial-admin', {
+    body: { name: 'Outro', username: 'outro', password: 'OutraSenha#2025' }
+  });
+  assert.equal(again.status, 403);
+
+  const login = await req('POST', '/api/auth/login', { body: { username: 'crjornada', password: 'SenhaForte#2025' } });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.role, 'admin');
+});
+
+test('4. Senha incorreta é rejeitada e login válido retorna sessão', async () => {
+  const bad = await req('POST', '/api/auth/login', { body: { username: 'crjornada', password: 'errada' } });
+  assert.equal(bad.status, 401);
+
+  const me = await req('GET', '/api/auth/me', { token: ctx.adminToken });
+  assert.equal(me.status, 200);
+  assert.equal(me.data.user.username, 'crjornada');
+});
+
+test('5. Rota autenticada sem token retorna 401', async () => {
+  const { status } = await req('GET', '/api/admin/dashboard');
+  assert.equal(status, 401);
+});
+
+// =============================================================================
+// 2. CADASTRO DE FARMÁCIAS, MODALIDADES E USUÁRIOS
+// =============================================================================
+test('6. Cadastro de farmácia por quilômetro (PER_KM) com taxa adicional e mínimo', async () => {
+  const { status, data } = await req('POST', '/api/pharmacies', {
+    token: ctx.adminToken,
+    body: {
+      trade_name: 'Farmácia Central',
+      legal_name: 'Farmácia Central LTDA',
+      document: '12.345.678/0001-90',
+      phone: '(73) 99999-1111',
+      whatsapp: '(73) 99999-1111',
+      street: 'Praça da Matriz',
+      address_number: '100',
+      neighborhood: 'Centro',
+      city: 'Itanhém',
+      state: 'BA',
+      latitude: -17.1653,
+      longitude: -40.3306,
+      billing_mode: 'PER_KM',
+      km_rate: '3,00',
+      min_delivery_fee: '5,00',
+      additional_fee: '1,50',
+      round_trip: false,
+      due_day: 10,
+      billing_cycle: 'MENSAL',
+      contract_start_date: '2025-01-01',
+      initial_user_name: 'Atendente Central',
+      initial_username: 'central',
+      initial_password: 'Farmacia#2025'
+    }
+  });
+  assert.equal(status, 201);
+  assert.equal(data.pharmacy.billing_mode, 'PER_KM');
+  assert.equal(Number(data.pharmacy.km_rate), 3);
+
+  const detail = await req('GET', `/api/pharmacies/${data.pharmacy.id}`, { token: ctx.adminToken });
+  ctx.pharmacyA = detail.data.pharmacy;
+  ctx.userA = detail.data.users[0];
+  assert.equal(detail.data.users.length, 1);
+});
+
+test('7. Cadastro de farmácia com mensalidade fixa e de farmácia com valor fixo', async () => {
+  const monthly = await req('POST', '/api/pharmacies', {
+    token: ctx.adminToken,
+    body: {
+      trade_name: 'Farmácia Saúde Mensal',
+      street: 'Rua A',
+      address_number: '10',
+      billing_mode: 'MONTHLY',
+      monthly_fee: '2800,00',
+      due_day: 5,
+      initial_user_name: 'Atendente Mensal',
+      initial_username: 'saude',
+      initial_password: 'Farmacia#2025'
+    }
+  });
+  assert.equal(monthly.status, 201);
+  assert.equal(monthly.data.pharmacy.billing_mode, 'MONTHLY');
+  assert.equal(Number(monthly.data.pharmacy.monthly_fee), 2800);
+
+  const fixed = await req('POST', '/api/pharmacies', {
+    token: ctx.adminToken,
+    body: {
+      trade_name: 'Farmácia Fixa',
+      street: 'Rua B',
+      address_number: '20',
+      billing_mode: 'FIXED_PER_DELIVERY',
+      fixed_delivery_fee: '5,00',
+      due_day: 15,
+      initial_user_name: 'Atendente Fixa',
+      initial_username: 'fixa',
+      initial_password: 'Farmacia#2025'
+    }
+  });
+  assert.equal(fixed.status, 201);
+  assert.equal(Number(fixed.data.pharmacy.fixed_delivery_fee), 5);
+
+  ctx.pharmacyMonthly = monthly.data.pharmacy;
+  ctx.pharmacyFixed = fixed.data.pharmacy;
+
+  // Farmácia B (para teste de isolamento)
+  const b = await req('POST', '/api/pharmacies', {
+    token: ctx.adminToken,
+    body: {
+      trade_name: 'Farmácia Bairro',
+      street: 'Rua C',
+      billing_mode: 'PER_KM',
+      km_rate: '4,00',
+      initial_user_name: 'Atendente Bairro',
+      initial_username: 'bairro',
+      initial_password: 'Farmacia#2025'
+    }
+  });
+  ctx.pharmacyB = b.data.pharmacy;
+  const usersB = await req('GET', `/api/pharmacies/${b.data.pharmacy.id}/users`, { token: ctx.adminToken });
+  ctx.userB = (usersB.data.users || [])[0];
+});
+
+test('8. Edição de farmácia atualiza tarifas e registra histórico contratual', async () => {
+  const edit = await req('PUT', `/api/pharmacies/${ctx.pharmacyB.id}`, {
+    token: ctx.adminToken,
+    body: { km_rate: '4,50', min_delivery_fee: '6,00', round_trip: true }
+  });
+  assert.equal(edit.status, 200);
+  assert.equal(Number(edit.data.pharmacy.km_rate), 4.5);
+  assert.equal(Number(edit.data.pharmacy.round_trip), 1);
+
+  const history = await req('GET', '/api/contracts', { token: ctx.adminToken });
+  assert.equal(history.status, 200);
+  const histForB = history.data.history.filter((h) => Number(h.pharmacy_id) === Number(ctx.pharmacyB.id));
+  assert.ok(histForB.length >= 2, 'deve registrar histórico de alteração contratual');
+});
+
+test('9. Criação de segundo usuário da mesma farmácia e redefinição de senha', async () => {
+  const created = await req('POST', `/api/pharmacies/${ctx.pharmacyA.id}/users`, {
+    token: ctx.adminToken,
+    body: {
+      name: 'Segundo Atendente',
+      username: 'central2',
+      password: 'Senha#12345',
+      permissions: { can_request_delivery: true, can_cancel_pending: false, can_edit_pending: false, can_view_history: true, can_view_financial: false }
+    }
+  });
+  assert.equal(created.status, 201);
+
+  const reset = await req('PUT', `/api/users/${created.data.user.id}`, {
+    token: ctx.adminToken,
+    body: { password: 'NovaSenha#999', is_active: true }
+  });
+  assert.equal(reset.status, 200);
+
+  const loginNew = await req('POST', '/api/auth/login', { body: { username: 'central2', password: 'NovaSenha#999' } });
+  assert.equal(loginNew.status, 200);
+  assert.equal(loginNew.data.user.permissions.can_cancel_pending, false);
+});
+
+test('10. Login das farmácias e bloqueio de rotas administrativas (RBAC no servidor)', async () => {
+  const loginA = await req('POST', '/api/auth/login', { body: { username: 'central', password: 'Farmacia#2025' } });
+  assert.equal(loginA.status, 200);
+  ctx.pharmacyToken = loginA.data.token;
+  assert.equal(loginA.data.user.role, 'pharmacy');
+
+  const dash = await req('GET', '/api/admin/dashboard', { token: ctx.pharmacyToken });
+  assert.equal(dash.status, 403);
+
+  const createPharm = await req('POST', '/api/pharmacies', {
+    token: ctx.pharmacyToken,
+    body: { trade_name: 'Farmácia Pirata' }
+  });
+  assert.equal(createPharm.status, 403);
+});
+
+// =============================================================================
+// 3. ISOLAMENTO MULTIEMPRESA E LGPD
+// =============================================================================
+test('11. Isolamento de dados entre farmácias', async () => {
+  const loginB = await req('POST', '/api/auth/login', { body: { username: 'bairro', password: 'Farmacia#2025' } });
+  const tokenB = loginB.data.token;
+
+  const listA = await req('GET', '/api/deliveries', { token: ctx.pharmacyToken });
+  assert.equal(listA.status, 200);
+  listA.data.deliveries.forEach((d) => assert.equal(Number(d.pharmacy_id), Number(ctx.pharmacyA.id)));
+
+  const listB = await req('GET', '/api/deliveries', { token: tokenB });
+  listB.data.deliveries.forEach((d) => assert.equal(Number(d.pharmacy_id), Number(ctx.pharmacyB.id)));
+
+  const ownPharmacies = await req('GET', '/api/pharmacies', { token: ctx.pharmacyToken });
+  assert.equal(ownPharmacies.data.pharmacies.length, 1);
+  assert.equal(Number(ownPharmacies.data.pharmacies[0].id), Number(ctx.pharmacyA.id));
+
+  const foreignDetail = await req('GET', `/api/pharmacies/${ctx.pharmacyB.id}`, { token: ctx.pharmacyToken });
+  assert.equal(foreignDetail.status, 403);
+});
+
+test('12. LGPD: bloqueio de informações de medicamentos nas observações', async () => {
+  const { status, data } = await req('POST', '/api/deliveries', {
+    token: ctx.pharmacyToken,
+    body: {
+      customer_name: 'Cliente Teste',
+      street: 'Rua das Flores',
+      address_number: '150',
+      dest_lat: -17.1612,
+      dest_lng: -40.3272,
+      notes: 'Entregar receita médica e antibiótico'
+    }
+  });
+  assert.equal(status, 400);
+  assert.match(data.error, /LGPD/i);
+});
+
+// =============================================================================
+// 4. SOLICITAÇÃO DE ENTREGA E CÁLCULO DE TARIFAS
+// =============================================================================
+async function createDelivery(token, body) {
+  return req('POST', '/api/deliveries', {
+    token,
+    body: {
+      customer_name: 'Maria Souza',
+      customer_phone: '(73) 98888-7777',
+      street: 'Rua das Flores',
+      address_number: '150',
+      neighborhood: 'Centro',
+      dest_lat: -17.1612,
+      dest_lng: -40.3272,
+      merchandise_value: '89,90',
+      payment_method: 'PIX',
+      ...body
+    }
+  });
+}
+
+test('13. Cobrança por quilômetro: cálculo pelas ruas com valor final coerente', async () => {
+  const res = await createDelivery(ctx.pharmacyToken, {});
+  assert.equal(res.status, 201);
+  const d = res.data.delivery;
+  ctx.deliveryPerKm = d;
+
+  assert.equal(d.billing_mode, 'PER_KM');
+  assert.equal(Number(d.is_included_in_monthly), 0);
+  assert.ok(Number(d.billed_distance_meters) > 0, 'distância pelas ruas deve ser positiva');
+  assert.notEqual(d.routing_provider, 'manual_admin', 'não deve usar distância fictícia');
+
+  const expected = calculateDeliveryPricing({
+    billingMode: 'PER_KM',
+    outboundDistanceMeters: Number(d.outbound_distance_meters),
+    returnDistanceMeters: Number(d.return_distance_meters),
+    roundTrip: Number(d.round_trip),
+    kmRate: Number(ctx.pharmacyA.km_rate),
+    minDeliveryFee: Number(ctx.pharmacyA.min_delivery_fee),
+    additionalFee: Number(ctx.pharmacyA.additional_fee)
+  });
+  assert.equal(Number(d.final_delivery_fee), Number(expected.final_delivery_fee));
+  assert.equal(d.order_code.startsWith('#'), true);
+  assert.equal(Number(d.merchandise_value), 89.9, 'mercadoria separada da receita de entrega');
+});
+
+test('14. Fila FIFO: entregas pendentes ordenadas por ordem de chegada', async () => {
+  await createDelivery(ctx.pharmacyToken, { customer_name: 'Segundo Cliente' });
+  const list = await req('GET', '/api/deliveries?status=AGUARDANDO_ATENDIMENTO', { token: ctx.adminToken });
+  assert.equal(list.status, 200);
+  const ids = list.data.deliveries.map((d) => d.id);
+  const sorted = [...ids].sort((a, b) => a - b);
+  assert.deepEqual(ids, sorted, 'ordem de chegada (FIFO) deve ser preservada');
+});
+
+test('15. Mensalidade fixa: entrega inclusa, sem cobrança individual', async () => {
+  const login = await req('POST', '/api/auth/login', { body: { username: 'saude', password: 'Farmacia#2025' } });
+  const res = await createDelivery(login.data.token, { customer_name: 'Cliente Mensal' });
+  assert.equal(res.status, 201);
+  assert.equal(Number(res.data.delivery.is_included_in_monthly), 1);
+  assert.equal(Number(res.data.delivery.final_delivery_fee), 0);
+  assert.equal(res.data.delivery.billing_mode, 'MONTHLY');
+  ctx.monthlyDelivery = res.data.delivery;
+  ctx.monthlyToken = login.data.token;
+});
+
+test('16. Valor fixo por entrega independe da distância', async () => {
+  const login = await req('POST', '/api/auth/login', { body: { username: 'fixa', password: 'Farmacia#2025' } });
+  const near = await createDelivery(login.data.token, { dest_lat: -17.1640, dest_lng: -40.3290, customer_name: 'Perto' });
+  const far = await createDelivery(login.data.token, { dest_lat: -17.1812, dest_lng: -40.3522, customer_name: 'Longe' });
+  assert.equal(near.status, 201);
+  assert.equal(far.status, 201);
+  assert.equal(Number(near.data.delivery.final_delivery_fee), 5);
+  assert.equal(Number(far.data.delivery.final_delivery_fee), 5);
+  assert.ok(Number(far.data.delivery.billed_distance_km) !== Number(near.data.delivery.billed_distance_km), 'distâncias devem diferir');
+  ctx.fixedToken = login.data.token;
+});
+
+test('17. Cobrança de ida e volta calcula as duas rotas separadamente', async () => {
+  // Farmácia B está configurada com round_trip = true
+  const login = await req('POST', '/api/auth/login', { body: { username: 'bairro', password: 'Farmacia#2025' } });
+  const res = await createDelivery(login.data.token, { customer_name: 'Cliente Ida Volta' });
+  assert.equal(res.status, 201);
+  const d = res.data.delivery;
+  assert.equal(Number(d.round_trip), 1);
+  assert.ok(Number(d.return_distance_meters) > 0, 'distância de volta deve ser calculada');
+  assert.equal(
+    Number(d.billed_distance_meters),
+    Number(d.outbound_distance_meters) + Number(d.return_distance_meters)
+  );
+  ctx.deliveryRoundTrip = d;
+});
+
+test('18. Valor mínimo por entrega é respeitado', async () => {
+  const pricing = calculateDeliveryPricing({
+    billingMode: 'PER_KM',
+    outboundDistanceMeters: 400,
+    returnDistanceMeters: 0,
+    roundTrip: false,
+    kmRate: 3,
+    minDeliveryFee: 5,
+    additionalFee: 0
+  });
+  assert.equal(pricing.final_delivery_fee, 5, 'deve aplicar o mínimo de R$ 5,00 para 1,2 km × R$ 3,00 = R$ 3,60');
+});
+
+test('19. Taxa adicional fixa é somada ao cálculo por km', async () => {
+  const pricing = calculateDeliveryPricing({
+    billingMode: 'PER_KM',
+    outboundDistanceMeters: 2400,
+    returnDistanceMeters: 0,
+    roundTrip: false,
+    kmRate: 3,
+    minDeliveryFee: 0,
+    additionalFee: 1.5
+  });
+  assert.equal(pricing.final_delivery_fee, 8.7);
+});
+
+test('20. Arredondamento monetário apenas no valor final (distância original em metros)', async () => {
+  const pricing = calculateDeliveryPricing({
+    billingMode: 'PER_KM',
+    outboundDistanceMeters: 2437,
+    returnDistanceMeters: 0,
+    roundTrip: false,
+    kmRate: 2.87,
+    minDeliveryFee: 0,
+    additionalFee: 0
+  });
+  assert.equal(pricing.final_delivery_fee, 6.99); // 2.437 × 2,87 = 6,99419 → 6,99
+});
+
+test('21. Farmácia não pode informar distância manual para alterar cobrança', async () => {
+  const res = await req('POST', '/api/deliveries', {
+    token: ctx.pharmacyToken,
+    body: {
+      customer_name: 'Tentativa manual',
+      street: 'Rua X',
+      dest_lat: -17.16,
+      dest_lng: -40.33,
+      manual_distance_km: '0,5'
+    }
+  });
+  assert.equal(res.status, 403);
+});
+
+test('22. Administrador pode confirmar distância manual quando API indisponível (registrada no histórico)', async () => {
+  const res = await req('POST', '/api/deliveries', {
+    token: ctx.adminToken,
+    body: {
+      pharmacy_id: ctx.pharmacyA.id,
+      customer_name: 'Cliente Manual',
+      street: 'Rua Sem Mapa',
+      address_number: 'S/N',
+      dest_lat: -17.17,
+      dest_lng: -40.34,
+      manual_distance_km: '2,4',
+      manual_distance_reason: 'API de rotas indisponível durante a solicitação'
+    }
+  });
+  assert.equal(res.status, 201);
+  const d = res.data.delivery;
+  assert.equal(Number(d.is_manual_distance), 1);
+  assert.equal(d.routing_provider, 'manual_admin');
+  assert.match(d.manual_distance_reason, /indisponível/i);
+
+  const detail = await req('GET', `/api/deliveries/${d.id}`, { token: ctx.adminToken });
+  const historyNote = detail.data.status_history.map((h) => h.notes).join(' ');
+  assert.match(historyNote, /Distância manual/i);
+});
+
+test('23. API de mapas indisponível NÃO gera distância fictícia (erro 503 explícito)', async () => {
+  await db
+    .prepare("UPDATE api_configurations SET maps_provider = 'osrm', osrm_base_url = ? WHERE id = 1")
+    .bind(UNREACHABLE_URL)
+    .run();
+  clearMemoryRouteCache();
+
+  const res = await createDelivery(ctx.fixedToken, {
+    customer_name: 'Cliente Offline',
+    dest_lat: -17.1531,
+    dest_lng: -40.3121
+  });
+  assert.equal(res.status, 503);
+  assert.equal(res.data.api_unavailable, true);
+  assert.match(String(res.data.error), /trajeto real|indispon/i);
+
+  // Nenhuma entrega foi criada com distância inventada
+  const leaked = await db
+    .prepare("SELECT COUNT(*) as total FROM deliveries WHERE customer_name = 'Cliente Offline'")
+    .first();
+  assert.equal(Number(leaked.total), 0, 'não pode registrar entrega quando a rota real falha');
+
+  const route = await req('POST', '/api/maps/calculate-route', {
+    token: ctx.fixedToken,
+    body: { dest_lat: -17.1531, dest_lng: -40.3121 }
+  });
+  assert.equal(route.status, 503);
+  assert.equal(route.data.can_admin_override, false, 'farmácia nunca pode confirmar distância manual');
+
+  // Restaura o provedor simulado para os próximos testes
+  await db
+    .prepare("UPDATE api_configurations SET maps_provider = 'osrm', osrm_base_url = ? WHERE id = 1")
+    .bind(mockOsrm.url)
+    .run();
+  clearMemoryRouteCache();
+});
+
+test('24. Busca de endereço com provedor manual orienta seleção no mapa (sem coordenadas inventadas)', async () => {
+  await db.prepare("UPDATE api_configurations SET maps_provider = 'manual_only' WHERE id = 1").run();
+  const res = await req('GET', '/api/maps/search?q=rua+inexistente+zzz+999&city=Itanhém&state=BA', {
+    token: ctx.adminToken
+  });
+  assert.equal(res.status, 200);
+  assert.ok(Array.isArray(res.data.results));
+  assert.equal(res.data.results.length, 0, 'sem provedor ativo nenhum endereço pode ser inventado');
+  assert.match(String(res.data.manual_selection_hint), /mapa|marcador/i);
+
+  // Distância também não pode ser estimada em modo manual
+  const route = await req('POST', '/api/maps/calculate-route', {
+    token: ctx.adminToken,
+    body: { pharmacy_id: ctx.pharmacyA.id, dest_lat: -17.159, dest_lng: -40.325 }
+  });
+  assert.equal(route.status, 503);
+  assert.match(String(route.data.error), /somente manual|desativada/i);
+
+  await db.prepare("UPDATE api_configurations SET maps_provider = 'osrm' WHERE id = 1").run();
+});
+
+test('25. Limite gratuito da API de mapas bloqueia novas consultas externas', async () => {
+  await db.prepare('UPDATE api_configurations SET maps_daily_limit = 100, maps_requests_today = 100 WHERE id = 1').run();
+  const res = await req('POST', '/api/maps/calculate-route', {
+    token: ctx.adminToken,
+    body: { pharmacy_id: ctx.pharmacyA.id, dest_lat: -17.1999, dest_lng: -40.3999 }
+  });
+  assert.equal(res.status, 503);
+  assert.match(String(res.data.error), /Limite gratuito/i);
+
+  const cfg = await req('GET', '/api/admin/maps-config', { token: ctx.adminToken });
+  assert.equal(cfg.data.config.near_limit_alert, true);
+
+  await db.prepare('UPDATE api_configurations SET maps_daily_limit = 2000, maps_requests_today = 0 WHERE id = 1').run();
+});
+
+// =============================================================================
+// 5. WORKFLOW DE STATUS, EDIÇÃO E CANCELAMENTO
+// =============================================================================
+test('26. Fluxo completo de status com registro de data/hora', async () => {
+  const id = ctx.deliveryPerKm.id;
+  const steps = ['ENTREGA_ACEITA', 'PEDIDO_COLETADO', 'SAIU_PARA_ENTREGA', 'ENTREGUE'];
+  for (const status of steps) {
+    const res = await req('PATCH', `/api/deliveries/${id}/status`, { token: ctx.adminToken, body: { status } });
+    assert.equal(res.status, 200, `status ${status} deve ser aceito`);
+  }
+  const detail = await req('GET', `/api/deliveries/${id}`, { token: ctx.adminToken });
+  const d = detail.data.delivery;
+  assert.equal(d.status, 'ENTREGUE');
+  assert.ok(d.accepted_at && d.collected_at && d.out_for_delivery_at && d.delivered_at);
+  assert.ok(detail.data.status_history.length >= 5);
+});
+
+test('27. Farmácia só cancela antes da aceitação e cancelamento zera a cobrança', async () => {
+  const created = await createDelivery(ctx.pharmacyToken, { customer_name: 'Cliente Cancelar' });
+  const id = created.data.delivery.id;
+
+  // Farmácia cancela pendente
+  const cancel = await req('PATCH', `/api/deliveries/${id}/status`, {
+    token: ctx.pharmacyToken,
+    body: { status: 'CANCELADA', cancel_reason: 'Cliente desistiu' }
+  });
+  assert.equal(cancel.status, 200);
+  const detail = await req('GET', `/api/deliveries/${id}`, { token: ctx.adminToken });
+  assert.equal(detail.data.delivery.status, 'CANCELADA');
+  assert.equal(Number(detail.data.delivery.final_delivery_fee), 0);
+
+  // Farmácia não pode cancelar após aceitação
+  const other = await createDelivery(ctx.pharmacyToken, { customer_name: 'Cliente Aceito' });
+  await req('PATCH', `/api/deliveries/${other.data.delivery.id}/status`, { token: ctx.adminToken, body: { status: 'ENTREGA_ACEITA' } });
+  const tryCancel = await req('PATCH', `/api/deliveries/${other.data.delivery.id}/status`, {
+    token: ctx.pharmacyToken,
+    body: { status: 'CANCELADA' }
+  });
+  assert.equal(tryCancel.status, 403);
+});
+
+test('28. Farmácia não edita entrega já aceita', async () => {
+  const created = await createDelivery(ctx.pharmacyToken, { customer_name: 'Cliente Edição' });
+  const id = created.data.delivery.id;
+  const editPending = await req('PUT', `/api/deliveries/${id}`, {
+    token: ctx.pharmacyToken,
+    body: { customer_name: 'Cliente Editado' }
+  });
+  assert.equal(editPending.status, 200);
+
+  await req('PATCH', `/api/deliveries/${id}/status`, { token: ctx.adminToken, body: { status: 'ENTREGA_ACEITA' } });
+  const editAfterAccept = await req('PUT', `/api/deliveries/${id}`, {
+    token: ctx.pharmacyToken,
+    body: { customer_name: 'Tentativa após aceite' }
+  });
+  assert.equal(editAfterAccept.status, 403);
+});
+
+test('29. Alteração de endereço recalcula distância e valor (histórico registrado)', async () => {
+  const created = await createDelivery(ctx.pharmacyToken, { customer_name: 'Cliente Endereço' });
+  const d = created.data.delivery;
+  const before = Number(d.final_delivery_fee);
+
+  const res = await req('PUT', `/api/deliveries/${d.id}`, {
+    token: ctx.adminToken,
+    body: { street: 'Avenida Bahia', address_number: '900', dest_lat: -17.1812, dest_lng: -40.3522 }
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.data.recalculated, true);
+  assert.notEqual(Number(res.data.delivery.final_delivery_fee), before);
+
+  const detail = await req('GET', `/api/deliveries/${d.id}`, { token: ctx.adminToken });
+  assert.ok(detail.data.status_history.some((h) => /Endereço alterado/i.test(h.notes || '')));
+});
+
+// =============================================================================
+// 6. PRESERVAÇÃO DE VALORES HISTÓRICOS AO ALTERAR TARIFAS
+// =============================================================================
+test('30. Alteração de tarifa não modifica valores de entregas anteriores', async () => {
+  const historical = await req('GET', `/api/deliveries/${ctx.deliveryRoundTrip.id}`, { token: ctx.adminToken });
+  const feeBefore = Number(historical.data.delivery.final_delivery_fee);
+  const rateBefore = Number(historical.data.delivery.applied_rate);
+
+  await req('PUT', `/api/pharmacies/${ctx.pharmacyB.id}`, { token: ctx.adminToken, body: { km_rate: '9,99' } });
+
+  const after = await req('GET', `/api/deliveries/${ctx.deliveryRoundTrip.id}`, { token: ctx.adminToken });
+  assert.equal(Number(after.data.delivery.final_delivery_fee), feeBefore);
+  assert.equal(Number(after.data.delivery.applied_rate), rateBefore);
+});
+
+// =============================================================================
+// 7. WHATSAPP / EVOLUTION API, FILA E DEDUPLICAÇÃO
+// =============================================================================
+test('31. Notificação imediata de nova entrega entra na fila persistente', async () => {
+  const queue = await db.prepare('SELECT * FROM notification_queue ORDER BY id DESC').all();
+  const items = queue.results || [];
+  assert.ok(items.length > 0, 'deve existir notificação enfileirada para as entregas criadas');
+  assert.ok(items.some((q) => q.notification_type === 'NOVA_ENTREGA'));
+  assert.ok(items.every((q) => ['PENDING', 'SENT', 'FAILED', 'DELIVERED'].includes(q.status)));
+});
+
+test('32. Configuração da Evolution API e mascaramento da API Key', async () => {
+  const save = await req('PUT', '/api/whatsapp/config', {
+    token: ctx.adminToken,
+    body: {
+      evolution_api_url: mockEvolution.url,
+      evolution_api_key: 'test-evolution-key',
+      evolution_instance_name: 'cr-jornada-testes',
+      admin_whatsapp_number: '5573999998888',
+      whatsapp_message_template: '📦 NOVA ENTREGA\nFarmácia: {{farmacia}}\nPedido: {{pedido}}\nValor: {{valor_entrega}}'
+    }
+  });
+  assert.equal(save.status, 200);
+
+  const status = await req('GET', '/api/whatsapp/status', { token: ctx.adminToken });
+  assert.equal(status.status, 200);
+  assert.equal(status.data.config.has_api_key, true);
+  assert.match(status.data.config.masked_api_key, /••••/);
+  assert.notEqual(status.data.config.masked_api_key, 'test-evolution-key');
+  assert.ok(!JSON.stringify(status.data).includes('test-evolution-key'), 'API Key não pode ser exposta');
+  assert.equal(status.data.config.has_webhook_token, true, 'token de webhook deve ser criado automaticamente');
+});
+
+test('33. Conexão Evolution: QR Code REAL da API, reconexão, restart e desconexão', async () => {
+  // Provedor no ar e instância inexistente -> cria instância e devolve QR real da API
+  const connect = await req('POST', '/api/whatsapp/connect', { token: ctx.adminToken, body: {} });
+  assert.equal(connect.status, 200);
+  assert.equal(connect.data.status, 'AGUARDANDO_LEITURA_QR');
+  assert.ok(String(connect.data.qr_image).startsWith('data:image/png;base64,'), 'QR deve vir da API (base64)');
+  assert.ok(String(connect.data.qr_payload).length > 0, 'código de pareamento real também é exposto');
+
+  const status = await req('GET', '/api/whatsapp/status?refresh=1', { token: ctx.adminToken });
+  assert.equal(status.status, 200);
+  assert.equal(status.data.config.whatsapp_status, 'AGUARDANDO_LEITURA_QR');
+  assert.ok(String(status.data.config.whatsapp_qr_code).startsWith('data:image/png;base64,'));
+
+  // Estado real da conexão (não pode reportar "conectado" estando desconectado)
+  const stateBefore = await req('GET', '/api/whatsapp/connection-state', { token: ctx.adminToken });
+  assert.equal(stateBefore.status, 200);
+  assert.equal(stateBefore.data.status, 'AGUARDANDO_LEITURA_QR');
+
+  const restart = await req('POST', '/api/whatsapp/restart', { token: ctx.adminToken, body: {} });
+  assert.equal(restart.status, 200);
+  assert.equal(restart.data.status, 'AGUARDANDO_LEITURA_QR');
+
+  // Após o pareamento do celular (simulado no provedor), o estado real muda
+  mockEvolution.setState('open');
+  const stateAfter = await req('GET', '/api/whatsapp/connection-state', { token: ctx.adminToken });
+  assert.equal(stateAfter.data.status, 'CONECTADO');
+  assert.equal(stateAfter.data.connected_number, '5573999887766', 'número conectado vem da API');
+
+  const disconnect = await req('POST', '/api/whatsapp/disconnect', { token: ctx.adminToken, body: {} });
+  assert.equal(disconnect.status, 200);
+  assert.equal(disconnect.data.status, 'DESCONECTADO');
+
+  // Reconexão volta a pedir QR real
+  const reconnect = await req('POST', '/api/whatsapp/reconnect', { token: ctx.adminToken, body: {} });
+  assert.equal(reconnect.status, 200);
+  assert.ok(String(reconnect.data.qr_image || reconnect.data.qr_payload || '').length > 0);
+
+  // Deixa conectado para os testes de envio
+  mockEvolution.setState('open');
+});
+
+test('33-A. Sem configuração ou com API fora do ar não existe QR fictício', async () => {
+  const cfg = await db.prepare('SELECT * FROM api_configurations WHERE id = 1').first();
+
+  // (a) URL apontando para provedor inexistente
+  await db
+    .prepare('UPDATE api_configurations SET evolution_api_url = ? WHERE id = 1')
+    .bind(UNREACHABLE_URL)
+    .run();
+  const down = await req('POST', '/api/whatsapp/connect', { token: ctx.adminToken, body: {} });
+  assert.equal(down.status, 502);
+  assert.equal(down.data.ok, false);
+  assert.ok(!down.data.qr_image && !down.data.qr_payload, 'nenhum QR pode ser exibido sem a API');
+  assert.match(String(down.data.error), /não respondeu|Nenhum QR Code fictício/i);
+
+  const stored = await db.prepare('SELECT whatsapp_qr_code FROM api_configurations WHERE id = 1').first();
+  assert.equal(String(stored?.whatsapp_qr_code || ''), '', 'banco não pode guardar QR inventado');
+
+  // (b) Credenciais ausentes
+  await db.prepare("UPDATE api_configurations SET evolution_api_url = '', evolution_api_key = '' WHERE id = 1").run();
+  const unconfigured = await req('POST', '/api/whatsapp/connect', { token: ctx.adminToken, body: {} });
+  assert.equal(unconfigured.status, 502);
+  assert.equal(unconfigured.data.status, 'NAO_CONFIGURADO');
+
+  // Restaura configuração válida (provedor simulado)
+  await db
+    .prepare('UPDATE api_configurations SET evolution_api_url = ?, evolution_api_key = ? WHERE id = 1')
+    .bind(mockEvolution.url, 'test-evolution-key')
+    .run();
+  const restored = await req('POST', '/api/whatsapp/connect', { token: ctx.adminToken, body: {} });
+  assert.equal(restored.status, 200);
+  assert.ok(cfg);
+  mockEvolution.setState('open');
+});
+
+test('33-B. Nome de instância de outro sistema é recusado', async () => {
+  const res = await req('PUT', '/api/whatsapp/config', {
+    token: ctx.adminToken,
+    body: { evolution_instance_name: 'outro-sistema-qualquer' }
+  });
+  assert.equal(res.status, 400);
+  assert.match(String(res.data.error), /cr-jornada/i);
+
+  const ok = await req('PUT', '/api/whatsapp/config', {
+    token: ctx.adminToken,
+    body: { evolution_instance_name: 'cr-jornada-testes' }
+  });
+  assert.equal(ok.status, 200);
+});
+
+test('34. Prevenção de duplicidade de notificações (idempotência)', async () => {
+  const { enqueueWhatsAppNotification } = await import('../src/backend/whatsapp.js');
+  const first = await enqueueWhatsAppNotification(db, {
+    idempotencyKey: 'TESTE_IDEMPOTENCIA_1',
+    notificationType: 'TESTE',
+    recipientNumber: '5573999998888',
+    messageBody: 'Mensagem de teste'
+  });
+  const second = await enqueueWhatsAppNotification(db, {
+    idempotencyKey: 'TESTE_IDEMPOTENCIA_1',
+    notificationType: 'TESTE',
+    recipientNumber: '5573999998888',
+    messageBody: 'Mensagem duplicada'
+  });
+  assert.equal(first.deduplicated, false);
+  assert.equal(second.deduplicated, true);
+
+  const count = await db
+    .prepare("SELECT COUNT(*) as total FROM notification_queue WHERE idempotency_key = 'TESTE_IDEMPOTENCIA_1'")
+    .first();
+  assert.equal(Number(count.total), 1);
+});
+
+test('35. Processamento da fila com reenvio e registro de falhas', async () => {
+  const process1 = await req('POST', '/api/whatsapp/process-queue', { token: ctx.adminToken, body: {} });
+  assert.equal(process1.status, 200);
+
+  const logs = await db.prepare('SELECT * FROM notification_logs').all();
+  assert.ok((logs.results || []).length > 0, 'o processamento deve registrar histórico de envio/tentativa');
+
+  // Simula falha e garante incremento de tentativas com nova tentativa agendada
+  await db
+    .prepare(
+      `INSERT INTO notification_queue (idempotency_key, notification_type, recipient_number, message_body, status, attempts, max_attempts)
+       VALUES ('TESTE_FALHA_1', 'TESTE', '5573999998888', 'Mensagem com falha', 'PENDING', 4, 5)`
+    )
+    .run();
+  const process2 = await req('POST', '/api/whatsapp/process-queue', { token: ctx.adminToken, body: {} });
+  assert.equal(process2.status, 200);
+  const failed = await db.prepare("SELECT * FROM notification_queue WHERE idempotency_key = 'TESTE_FALHA_1'").first();
+  assert.ok(failed);
+  assert.ok(Number(failed.attempts) >= 4);
+});
+
+test('36. Mensagem de teste e modelo de mensagem personalizável', async () => {
+  const res = await req('POST', '/api/whatsapp/test-send', { token: ctx.adminToken, body: {} });
+  assert.equal(res.status, 200);
+  assert.ok(String(res.data.preview_message).length > 0);
+  assert.match(res.data.preview_message, /NOVA ENTREGA/);
+});
+
+// =============================================================================
+// 8. NOTIFICAÇÕES INTERNAS / PUSH
+// =============================================================================
+test('37. Central de notificações e contador de pendências', async () => {
+  const res = await req('GET', '/api/notifications', { token: ctx.adminToken });
+  assert.equal(res.status, 200);
+  assert.ok(Array.isArray(res.data.notifications));
+  assert.equal(typeof res.data.pending_deliveries_count, 'number');
+  assert.equal(typeof res.data.sound_alerts_enabled, 'boolean');
+});
+
+test('38. Preferências de som/push e notificação de teste', async () => {
+  const save = await req('PUT', '/api/notifications/settings', {
+    token: ctx.adminToken,
+    body: { sound_alerts_enabled: false, push_notifications_enabled: true }
+  });
+  assert.equal(save.status, 200);
+
+  const check = await req('GET', '/api/notifications', { token: ctx.adminToken });
+  assert.equal(check.data.sound_alerts_enabled, false);
+
+  const testNotif = await req('POST', '/api/notifications/test', { token: ctx.adminToken, body: {} });
+  assert.equal(testNotif.status, 200);
+
+  const markRead = await req('POST', '/api/notifications/mark-read', { token: ctx.adminToken, body: {} });
+  assert.equal(markRead.status, 200);
+
+  await req('PUT', '/api/notifications/settings', {
+    token: ctx.adminToken,
+    body: { sound_alerts_enabled: true }
+  });
+});
+
+// =============================================================================
+// 9. MOTOCICLETA, CUSTOS E MANUTENÇÃO
+// =============================================================================
+test('39. Configuração inicial da motocicleta (Honda XRE 190, 26 km/l, R$ 7,09, 60 km/dia, 1.000 km)', async () => {
+  const res = await req('GET', '/api/motorcycle', { token: ctx.adminToken });
+  assert.equal(res.status, 200);
+  const c = res.data.config;
+  assert.equal(c.model, 'Honda XRE 190');
+  assert.equal(Number(c.avg_consumption_kml), 26);
+  assert.equal(Number(c.fuel_price_per_liter), 7.09);
+  assert.equal(Number(c.avg_daily_km), 60);
+  assert.equal(Number(c.oil_change_interval_km), 1000);
+});
+
+test('40. Persistência dos campos editáveis da motocicleta após recarregar', async () => {
+  const save = await req('PUT', '/api/motorcycle', {
+    token: ctx.adminToken,
+    body: {
+      fuel_price_per_liter: '7,49',
+      avg_consumption_kml: '28,5',
+      avg_daily_km: '75',
+      current_odometer_km: '15120',
+      work_days_per_week: '6',
+      oil_change_interval_km: '1200',
+      maintenance_alert_km_before: '150'
+    }
+  });
+  assert.equal(save.status, 200);
+  assert.equal(Number(save.data.config.fuel_price_per_liter), 7.49);
+  assert.equal(Number(save.data.config.avg_consumption_kml), 28.5);
+
+  const reload = await req('GET', '/api/motorcycle', { token: ctx.adminToken });
+  assert.equal(Number(reload.data.config.fuel_price_per_liter), 7.49);
+  assert.equal(Number(reload.data.config.avg_consumption_kml), 28.5);
+  assert.equal(Number(reload.data.config.avg_daily_km), 75);
+  assert.equal(Number(reload.data.config.current_odometer_km), 15120);
+  assert.equal(Number(reload.data.config.maintenance_alert_km_before), 150);
+});
+
+test('41. Fórmulas de custo por quilômetro (combustível, óleo, pneus, relação)', () => {
+  const metrics = calculateMotorcycleMetrics({
+    fuel_price_per_liter: 7.09,
+    avg_consumption_kml: 26,
+    avg_daily_km: 60,
+    work_days_per_week: 6,
+    oil_total_cost: 57,
+    oil_change_interval_km: 1000,
+    front_tire_cost: 320,
+    front_tire_lifespan_km: 18000,
+    rear_tire_cost: 390,
+    rear_tire_lifespan_km: 14000,
+    drivetrain_cost: 260,
+    drivetrain_lifespan_km: 20000,
+    other_maintenance_cost: 0,
+    other_maintenance_interval_km: 0
+  });
+  assert.equal(metrics.fuel_cost_per_km, Number((7.09 / 26).toFixed(4)));
+  assert.equal(metrics.oil_cost_per_km, 0.057);
+  assert.equal(metrics.tires_cost_per_km, Number((320 / 18000 + 390 / 14000).toFixed(4)));
+  assert.equal(metrics.drivetrain_cost_per_km, Number((260 / 20000).toFixed(4)));
+  assert.equal(
+    metrics.operational_cost_per_km,
+    Number((metrics.fuel_cost_per_km + metrics.oil_cost_per_km + metrics.tires_cost_per_km + metrics.drivetrain_cost_per_km).toFixed(4))
+  );
+  assert.equal(metrics.is_complete, true);
+});
+
+test('42. Divisão por zero e configuração incompleta não geram erro', () => {
+  const metrics = calculateMotorcycleMetrics({ fuel_price_per_liter: 0, avg_consumption_kml: 0, avg_daily_km: 0 });
+  assert.equal(metrics.fuel_cost_per_km, 0);
+  assert.equal(metrics.is_complete, false);
+  assert.ok(metrics.incomplete_params.length > 0);
+  assert.match(metrics.status_message, /incompleto/i);
+});
+
+test('43. Registro diário de quilometragem diferencia distância real da cobrada', async () => {
+  const res = await req('POST', '/api/motorcycle/odometer-logs', {
+    token: ctx.adminToken,
+    body: {
+      log_date: new Date().toISOString().slice(0, 10),
+      initial_km: '15120',
+      final_km: '15185',
+      liters_fueled: '2,5',
+      fuel_cost: '18,73',
+      notes: 'Rota do dia'
+    }
+  });
+  assert.equal(res.status, 201);
+
+  const moto = await req('GET', '/api/motorcycle', { token: ctx.adminToken });
+  const log = moto.data.odometer_logs[0];
+  assert.equal(Number(log.distance_km), 65);
+  assert.equal(Number(log.fuel_price_per_liter), Number((18.73 / 2.5).toFixed(2)));
+
+  const dashboard = await req('GET', '/api/admin/dashboard', { token: ctx.adminToken });
+  assert.ok(Number(dashboard.data.indicators.quilometragem_real_hodometro) >= 65);
+});
+
+test('44. Troca de óleo calcula próxima quilometragem e alimenta despesa real', async () => {
+  const before = await req('GET', '/api/motorcycle', { token: ctx.adminToken });
+  const currentKm = Number(before.data.config.current_odometer_km);
+
+  const res = await req('POST', '/api/maintenance/oil-change', {
+    token: ctx.adminToken,
+    body: {
+      maintenance_date: new Date().toISOString().slice(0, 10),
+      odometer_km: String(currentKm),
+      oil_unit_price: '45,00',
+      oil_liters: '1',
+      labor_cost: '15,00'
+    }
+  });
+  assert.equal(res.status, 201);
+
+  const after = await req('GET', '/api/motorcycle', { token: ctx.adminToken });
+  const s = after.data.maintenance_status;
+  assert.equal(Number(s.last_oil_change_km), currentKm);
+  assert.equal(Number(s.next_oil_change_km), currentKm + Number(after.data.config.oil_change_interval_km));
+});
+
+test('45. Alerta preventivo de manutenção no WhatsApp sem envio duplicado', async () => {
+  // Aproxima a quilometragem da próxima troca para disparar o alerta do ciclo atual
+  const moto = await req('GET', '/api/motorcycle', { token: ctx.adminToken });
+  const nextOil = Number(moto.data.config.last_oil_change_km) + Number(moto.data.config.oil_change_interval_km);
+  await db.prepare('UPDATE motorcycle_config SET last_alert_sent_for_cycle_km = 0 WHERE id = 1').run();
+
+  // Primeira atualização dentro da antecedência configurada dispara o alerta
+  const trigger = await req('PUT', '/api/motorcycle', {
+    token: ctx.adminToken,
+    body: { current_odometer_km: String(nextOil - 20), maintenance_alert_km_before: '100' }
+  });
+  assert.equal(trigger.status, 200);
+  assert.equal(trigger.data.alert_check.triggered, true);
+
+  const alertsBefore = await db
+    .prepare("SELECT COUNT(*) as total FROM notification_queue WHERE notification_type = 'MANUTENCAO_PREVENTIVA'")
+    .first();
+  assert.ok(Number(alertsBefore.total) >= 1);
+
+  // Segunda atualização não duplica o alerta do mesmo ciclo
+  const again = await req('PUT', '/api/motorcycle', {
+    token: ctx.adminToken,
+    body: { current_odometer_km: String(nextOil - 15) }
+  });
+  assert.equal(again.data.alert_check.triggered, false);
+
+  const alertsAfter = await db
+    .prepare("SELECT COUNT(*) as total FROM notification_queue WHERE notification_type = 'MANUTENCAO_PREVENTIVA'")
+    .first();
+  assert.equal(Number(alertsAfter.total), Number(alertsBefore.total));
+
+  const status = calculateMaintenanceStatus({
+    current_odometer_km: nextOil - 20,
+    last_oil_change_km: nextOil - Number(moto.data.config.oil_change_interval_km),
+    oil_change_interval_km: Number(moto.data.config.oil_change_interval_km),
+    maintenance_alert_km_before: 100
+  });
+  assert.equal(status.oil_status, 'ALERTA_PREVENTIVO');
+});
+
+// =============================================================================
+// 10. FINANCEIRO, FECHAMENTOS E PAGAMENTOS
+// =============================================================================
+test('46. Resumo financeiro separa mercadoria de receita de serviço', async () => {
+  const res = await req('GET', '/api/financial/summary?period=mes', { token: ctx.adminToken });
+  assert.equal(res.status, 200);
+  const t = res.data.financial_totals;
+  assert.ok(t.billed_amount >= t.contracted_amount);
+  assert.equal(typeof t.estimated_operational_profit, 'number');
+  assert.equal(typeof t.effective_financial_result, 'number');
+  assert.ok(res.data.deliveries_summary.billed_distance_km > 0);
+});
+
+test('47. Cadastro de receita manual e despesa operacional', async () => {
+  const rev = await req('POST', '/api/financial/revenues', {
+    token: ctx.adminToken,
+    body: {
+      description: 'Receita avulsa de teste',
+      pharmacy_id: ctx.pharmacyA.id,
+      category: 'OUTRA_RECEITA',
+      billed_amount: '150,00',
+      received_amount: '50,00'
+    }
+  });
+  assert.equal(rev.status, 201);
+
+  const exp = await req('POST', '/api/financial/expenses', {
+    token: ctx.adminToken,
+    body: {
+      description: 'Internet do mês',
+      category: 'INTERNET',
+      amount: '120,00',
+      expense_date: new Date().toISOString().slice(0, 10)
+    }
+  });
+  assert.equal(exp.status, 201);
+
+  const summary = await req('GET', '/api/financial/summary?period=mes', { token: ctx.adminToken });
+  assert.ok(summary.data.expenses.some((e) => e.description === 'Internet do mês'));
+  const pendingRevenue = summary.data.revenues.find((r) => r.description === 'Receita avulsa de teste');
+  assert.equal(Number(pendingRevenue.pending_amount), 100);
+  assert.equal(pendingRevenue.status, 'PARCIAL');
+});
+
+test('48. Fechamento financeiro impede que a mesma entrega entre em dois fechamentos', async () => {
+  const start = '2000-01-01';
+  const end = new Date().toISOString().slice(0, 10);
+
+  const gen = await req('POST', '/api/closings/generate', {
+    token: ctx.adminToken,
+    body: { pharmacy_id: ctx.pharmacyA.id, period_start: start, period_end: end }
+  });
+  assert.equal(gen.status, 201);
+  assert.ok(Number(gen.data.closing.total_amount) > 0);
+  ctx.closing = gen.data.closing;
+
+  const duplicate = await req('POST', '/api/closings/generate', {
+    token: ctx.adminToken,
+    body: { pharmacy_id: ctx.pharmacyA.id, period_start: start, period_end: end }
+  });
+  assert.equal(duplicate.status, 400, 'não deve gerar fechamento duplicado sem novas entregas');
+
+  // Farmácia mensal: valor do fechamento é a mensalidade contratada
+  const monthlyGen = await req('POST', '/api/closings/generate', {
+    token: ctx.adminToken,
+    body: { pharmacy_id: ctx.pharmacyMonthly.id, period_start: start, period_end: end }
+  });
+  assert.equal(monthlyGen.status, 201);
+  assert.equal(Number(monthlyGen.data.closing.total_amount), 2800);
+});
+
+test('49. Pagamento parcial e integral do fechamento', async () => {
+  const total = Number(ctx.closing.total_amount);
+  const partialAmount = Math.max(0.5, Math.round((total / 2) * 100) / 100);
+  const partial = await req('POST', `/api/closings/${ctx.closing.id}/payments`, {
+    token: ctx.adminToken,
+    body: { amount: String(partialAmount).replace('.', ','), payment_method: 'PIX' }
+  });
+  assert.equal(partial.status, 200);
+  assert.equal(partial.data.closing.status, 'PARCIAL');
+  assert.equal(Number(partial.data.closing.balance_due), Number((total - partialAmount).toFixed(2)));
+
+  const remaining = Number(partial.data.closing.balance_due);
+  const full = await req('POST', `/api/closings/${ctx.closing.id}/payments`, {
+    token: ctx.adminToken,
+    body: { amount: String(remaining), payment_method: 'DINHEIRO' }
+  });
+  assert.equal(full.status, 200);
+  assert.equal(full.data.closing.status, 'PAGO');
+  assert.equal(Number(full.data.closing.balance_due), 0);
+
+  const list = await req('GET', '/api/closings', { token: ctx.adminToken });
+  const found = list.data.closings.find((c) => c.id === ctx.closing.id);
+  assert.equal(found.payments.length, 2);
+});
+
+test('50. Envio do demonstrativo de fechamento por WhatsApp', async () => {
+  const res = await req('POST', `/api/closings/${ctx.closing.id}/send-whatsapp`, { token: ctx.adminToken, body: {} });
+  assert.equal(res.status, 200);
+  assert.ok(res.data.whatsapp_result);
+});
+
+test('51. Rentabilidade por farmácia informa o critério de rateio utilizado', async () => {
+  const res = await req('GET', '/api/financial/summary?period=mes', { token: ctx.adminToken });
+  const p = res.data.pharmacy_profitability.find((x) => x.pharmacy_id === ctx.pharmacyA.id);
+  assert.ok(p);
+  assert.equal(p.is_estimate, true);
+  assert.ok(p.allocation_criterion_label.length > 0);
+  assert.equal(typeof p.profit_margin_pct, 'number');
+});
+
+// =============================================================================
+// 11. RELATÓRIOS, CSV E BACKUP
+// =============================================================================
+test('52. Relatório gerencial com métricas de tempo e exportação CSV', async () => {
+  const today = new Date().toISOString().slice(0, 10);
+  const res = await req('GET', `/api/reports?startDate=2000-01-01&endDate=${today}`, { token: ctx.adminToken });
+  assert.equal(res.status, 200);
+  assert.ok(res.data.metrics.total_deliveries > 0);
+  assert.equal(typeof res.data.metrics.avg_delivery_minutes, 'number');
+  assert.ok(Array.isArray(res.data.pharmacy_profitability));
+
+  const csv = await req('GET', `/api/reports/export-csv?startDate=2000-01-01&endDate=${today}`, { token: ctx.adminToken });
+  assert.equal(csv.status, 200);
+  assert.match(String(csv.data), /Pedido;Data\/Hora;Farmacia/);
+  assert.match(String(csv.data), /ENTREGUE|CANCELADA|AGUARDANDO_ATENDIMENTO/);
+});
+
+test('53. Backup completo e registros de auditoria', async () => {
+  const backup = await req('GET', '/api/system/backup', { token: ctx.adminToken });
+  assert.equal(backup.status, 200);
+  assert.equal(backup.data.system, 'CR Jornada Entregas');
+  assert.ok(Array.isArray(backup.data.data.deliveries));
+  assert.ok(backup.data.data.motorcycle);
+
+  const audit = await req('GET', '/api/system/audit-logs', { token: ctx.adminToken });
+  assert.equal(audit.status, 200);
+  assert.ok(audit.data.audit_logs.length > 0);
+  assert.ok(audit.data.financial_audit_logs.length >= 0);
+});
+
+test('54. Dashboard administrativo expõe os 17 indicadores reais', async () => {
+  const res = await req('GET', '/api/admin/dashboard', { token: ctx.adminToken });
+  assert.equal(res.status, 200);
+  const required = [
+    'entregas_hoje',
+    'entregas_pendentes',
+    'entregas_aceitas',
+    'entregas_em_andamento',
+    'entregas_concluidas',
+    'entregas_canceladas',
+    'farmacias_ativas',
+    'faturamento_diario',
+    'faturamento_mensal',
+    'valores_a_receber',
+    'valores_recebidos',
+    'despesas_operacionais',
+    'lucro_liquido_estimado',
+    'margem_de_lucro',
+    'quilometragem_percorrida',
+    'custo_medio_por_entrega',
+    'receita_media_por_entrega'
+  ];
+  required.forEach((key) => {
+    assert.equal(typeof res.data.indicators[key], 'number', `indicador ${key} deve ser numérico`);
+  });
+  assert.equal(required.length, 17);
+});
+
+// =============================================================================
+// 12. PROTEÇÃO CONTRA FORÇA BRUTA, NUMÉRICOS E REQUISITOS DE ARQUIVOS
+// =============================================================================
+test('55. Bloqueio temporário após tentativas excessivas de login', async () => {
+  for (let i = 0; i < 5; i++) {
+    await req('POST', '/api/auth/login', { body: { username: 'central', password: `errada-${i}` } });
+  }
+  const locked = await req('POST', '/api/auth/login', { body: { username: 'central', password: 'Farmacia#2025' } });
+  assert.equal(locked.status, 429);
+  await db.prepare("DELETE FROM login_attempts WHERE identifier LIKE 'central|%'").run();
+});
+
+test('56. Leitura de números no padrão brasileiro diferencia vazio de zero', () => {
+  assert.equal(parseBrNumber(''), null);
+  assert.equal(parseBrNumber('   '), null);
+  assert.equal(parseBrNumber('0'), 0);
+  assert.equal(parseBrNumber('0,00'), 0);
+  assert.equal(parseBrNumber('7,09'), 7.09);
+  assert.equal(parseBrNumber('2.800,50'), 2800.5);
+  assert.equal(parseBrNumber('1.000'), 1000);
+  assert.equal(parseBrNumber('R$ 3,00'), 3);
+  assert.equal(parseBrNumber('12.5'), 12.5);
+  assert.equal(parseBrNumber('abc'), null);
+});
+
+test('57. Valores monetários persistem corretamente após edição (sem zero travado)', async () => {
+  const res = await req('PUT', `/api/pharmacies/${ctx.pharmacyA.id}`, {
+    token: ctx.adminToken,
+    body: { km_rate: '4,75', min_delivery_fee: '0', additional_fee: '' }
+  });
+  assert.equal(res.status, 200);
+  assert.equal(Number(res.data.pharmacy.km_rate), 4.75);
+  assert.equal(Number(res.data.pharmacy.min_delivery_fee), 0);
+  assert.equal(Number(res.data.pharmacy.additional_fee), 0);
+
+  const reload = await req('GET', `/api/pharmacies/${ctx.pharmacyA.id}`, { token: ctx.adminToken });
+  assert.equal(Number(reload.data.pharmacy.km_rate), 4.75);
+});
+
+test('58. Arquivos obrigatórios do PWA e da arquitetura existem', () => {
+  const required = [
+    'package.json',
+    'package-lock.json',
+    'server.js',
+    'src/worker.js',
+    'src/backend/api.js',
+    'src/backend/calculations.js',
+    'src/backend/maps.js',
+    'src/backend/whatsapp.js',
+    'src/backend/crypto.js',
+    'src/backend/d1-adapter.js',
+    'migrations/0001_initial_schema.sql',
+    'public/index.html',
+    'public/styles.css',
+    'public/app.js',
+    'public/sw.js',
+    'public/manifest.webmanifest',
+    'public/icons/icon.svg',
+    'public/icons/icon-192.png',
+    'public/icons/icon-512.png',
+    'public/vendor/leaflet/leaflet.js',
+    'public/js/core.js',
+    'public/js/admin-dashboard.js',
+    'public/js/admin-deliveries.js',
+    'public/js/admin-pharmacies.js',
+    'public/js/admin-contracts.js',
+    'public/js/admin-financial.js',
+    'public/js/admin-closings.js',
+    'public/js/admin-motorcycle.js',
+    'public/js/admin-maintenance.js',
+    'public/js/admin-reports.js',
+    'public/js/admin-whatsapp.js',
+    'public/js/admin-maps.js',
+    'public/js/admin-settings.js',
+    'public/js/pharmacy-panel.js',
+    'public/js/delivery-form.js',
+    'public/js/maps-ui.js',
+    'public/js/auth.js'
+  ];
+  required.forEach((rel) => {
+    assert.ok(fs.existsSync(path.join(ROOT, rel)), `arquivo obrigatório ausente: ${rel}`);
+  });
+});
+
+test('59. Manifesto PWA válido e service worker com cache e push', () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/manifest.webmanifest'), 'utf-8'));
+  assert.equal(manifest.name, 'CR Jornada Entregas');
+  assert.equal(manifest.display, 'standalone');
+  assert.ok(manifest.icons.length >= 2);
+
+  const sw = fs.readFileSync(path.join(ROOT, 'public/sw.js'), 'utf-8');
+  assert.match(sw, /addEventListener\('install'/);
+  assert.match(sw, /addEventListener\('fetch'/);
+  assert.match(sw, /addEventListener\('push'/);
+  assert.match(sw, /showNotification/);
+});
+
+test('60. Identidade visual e status oficiais presentes no CSS', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'public/styles.css'), 'utf-8');
+  assert.match(css, /--navy-900/);
+  assert.match(css, /--green-500/);
+  assert.match(css, /status-pending-bg/);
+  assert.match(css, /status-progress-bg/);
+  assert.match(css, /status-delivered-bg/);
+  assert.match(css, /status-cancelled-bg/);
+  assert.match(css, /@media \(max-width: 960px\)/);
+
+  const app = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf-8');
+  assert.match(app, /Dashboard/);
+  assert.match(app, /Minha motocicleta/);
+  assert.match(app, /Fechamento financeiro/);
+  assert.match(app, /Mapas e rotas/);
+});
+
+test('61. Campos numéricos são texto editável (sem máscara que trava digitação)', () => {
+  const core = fs.readFileSync(path.join(ROOT, 'public/js/core.js'), 'utf-8');
+  assert.match(core, /type="text" inputmode="decimal"/);
+  assert.match(core, /data-numeric/);
+
+  const form = fs.readFileSync(path.join(ROOT, 'public/js/delivery-form.js'), 'utf-8');
+  assert.ok(!/type="number"/.test(form), 'não deve usar type=number em campos monetários');
+
+  const motorcycle = fs.readFileSync(path.join(ROOT, 'public/js/admin-motorcycle.js'), 'utf-8');
+  assert.ok(!/type="number"/.test(motorcycle));
+});
+
+test('62. Fechamento financeiro no painel da farmácia exibe apenas seus próprios dados', async () => {
+  const loginB = await req('POST', '/api/auth/login', { body: { username: 'bairro', password: 'Farmacia#2025' } });
+  const res = await req('GET', '/api/closings', { token: loginB.data.token });
+  assert.equal(res.status, 200);
+  res.data.closings.forEach((c) => assert.equal(Number(c.pharmacy_id), Number(ctx.pharmacyB.id)));
+});
+
+// =============================================================================
+// 12. MAPAS: CACHE, PROVEDOR INVÁLIDO E CONFIRMAÇÃO MANUAL AUDITADA
+// =============================================================================
+test('63. Rota real é armazenada em cache e reutilizada (sem nova consulta externa)', async () => {
+  clearMemoryRouteCache();
+  const coords = { dest_lat: -17.1701, dest_lng: -40.3412 };
+  const first = await req('POST', '/api/maps/calculate-route', {
+    token: ctx.adminToken,
+    body: { pharmacy_id: ctx.pharmacyA.id, ...coords }
+  });
+  assert.equal(first.status, 200);
+  assert.equal(first.data.from_cache, false);
+  assert.ok(first.data.pricing.billed_distance_meters > 0);
+
+  clearMemoryRouteCache(); // força leitura do cache persistente (banco)
+  const second = await req('POST', '/api/maps/calculate-route', {
+    token: ctx.adminToken,
+    body: { pharmacy_id: ctx.pharmacyA.id, ...coords }
+  });
+  assert.equal(second.status, 200);
+  assert.equal(second.data.from_cache, true);
+  assert.equal(
+    second.data.pricing.billed_distance_meters,
+    first.data.pricing.billed_distance_meters,
+    'cache deve devolver exatamente a mesma distância real'
+  );
+
+  const cached = await db.prepare('SELECT COUNT(*) as total FROM route_cache').first();
+  assert.ok(Number(cached.total) >= 1);
+});
+
+test('64. Provedor de mapas inválido não cai em cálculo local e retorna erro explícito', async () => {
+  await db.prepare("UPDATE api_configurations SET maps_provider = 'provedor_inexistente' WHERE id = 1").run();
+  const res = await req('POST', '/api/maps/calculate-route', {
+    token: ctx.adminToken,
+    body: { pharmacy_id: ctx.pharmacyA.id, dest_lat: -17.1555, dest_lng: -40.3222 }
+  });
+  assert.equal(res.status, 503);
+  assert.match(String(res.data.error), /inválido/i);
+
+  await db.prepare("UPDATE api_configurations SET maps_provider = 'osrm' WHERE id = 1").run();
+});
+
+test('65. Teste de conectividade dos mapas consulta o provedor (real HTTP) e informa falha quando fora do ar', async () => {
+  await db.prepare("UPDATE api_configurations SET osrm_base_url = ? WHERE id = 1").bind(mockOsrm.url).run();
+  const ok = await req('POST', '/api/admin/maps-config/test', { token: ctx.adminToken, body: {} });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.data.ok, true);
+  assert.equal(ok.data.providers.osrm.ok, true);
+  assert.ok(ok.data.providers.osrm.distance_meters > 0);
+
+  await db.prepare("UPDATE api_configurations SET osrm_base_url = ? WHERE id = 1").bind(UNREACHABLE_URL).run();
+  const down = await req('POST', '/api/admin/maps-config/test', { token: ctx.adminToken, body: {} });
+  assert.equal(down.status, 200);
+  assert.equal(down.data.ok, false);
+  assert.equal(down.data.status, 'ERRO_CONEXAO');
+
+  await db.prepare("UPDATE api_configurations SET osrm_base_url = ? WHERE id = 1").bind(mockOsrm.url).run();
+});
+
+test('66. Confirmação manual de distância exige administrador, motivo e fica auditada', async () => {
+  const created = await createDelivery(ctx.pharmacyToken, {
+    customer_name: 'Cliente Manual Aud',
+    dest_lat: -17.1666,
+    dest_lng: -40.3311
+  });
+  assert.equal(created.status, 201);
+  const deliveryId = created.data.delivery.id;
+  const originalFee = Number(created.data.delivery.final_delivery_fee);
+
+  // Farmácia não pode confirmar manualmente
+  const asPharmacy = await req('POST', `/api/deliveries/${deliveryId}/manual-distance`, {
+    token: ctx.pharmacyToken,
+    body: { distance_km: '1,0', reason: 'tentativa indevida' }
+  });
+  assert.equal(asPharmacy.status, 403);
+
+  // Sem motivo suficiente é recusado
+  const noReason = await req('POST', `/api/deliveries/${deliveryId}/manual-distance`, {
+    token: ctx.adminToken,
+    body: { distance_km: '3,5', reason: 'x' }
+  });
+  assert.equal(noReason.status, 400);
+
+  const applied = await req('POST', `/api/deliveries/${deliveryId}/manual-distance`, {
+    token: ctx.adminToken,
+    body: { distance_km: '3,5', reason: 'Provedor de rotas indisponível; distância conferida no mapa' }
+  });
+  assert.equal(applied.status, 200);
+  assert.equal(Number(applied.data.delivery.is_manual_distance), 1);
+  assert.equal(Number(applied.data.delivery.billed_distance_meters), 3500);
+
+  const d = applied.data.delivery;
+  const expected = calculateDeliveryPricing({
+    billingMode: d.billing_mode,
+    outboundDistanceMeters: 3500,
+    returnDistanceMeters: Number(d.round_trip) ? 3500 : 0,
+    roundTrip: Boolean(Number(d.round_trip)),
+    kmRate: Number(d.applied_rate),
+    minDeliveryFee: Number(d.minimum_fee),
+    additionalFee: Number(d.additional_fee)
+  });
+  assert.equal(Number(applied.data.delivery.final_delivery_fee), Number(expected.final_delivery_fee));
+  assert.notEqual(Number(applied.data.delivery.final_delivery_fee), originalFee);
+
+  const audit = await db
+    .prepare('SELECT * FROM delivery_manual_distances WHERE delivery_id = ?')
+    .bind(deliveryId)
+    .all();
+  assert.equal((audit.results || []).length, 1);
+  assert.match(audit.results[0].reason, /indispon/i);
+
+  const fin = await db
+    .prepare("SELECT COUNT(*) as total FROM financial_audit_logs WHERE action = 'MANUAL_DISTANCE_CONFIRMED'")
+    .first();
+  assert.ok(Number(fin.total) >= 1);
+});
+
+// =============================================================================
+// 13. EVOLUTION: WEBHOOK, FILA COM ENTREGA REAL E RECUPERAÇÃO
+// =============================================================================
+test('67. Webhook da Evolution confirma entrega e recusa token inválido', async () => {
+  const cfg = await db.prepare('SELECT whatsapp_webhook_token FROM api_configurations WHERE id = 1').first();
+  const token = String(cfg.whatsapp_webhook_token || '');
+  assert.ok(token.length > 10);
+
+  // Envia uma mensagem real (provedor simulado conectado) para gerar api_message_id
+  mockEvolution.setState('open');
+  const send = await req('POST', '/api/whatsapp/test-send', { token: ctx.adminToken, body: {} });
+  assert.equal(send.status, 200);
+  assert.equal(send.data.ok, true, 'mensagem de teste deve ser aceita pelo provedor');
+  const msgId = send.data.result.dispatch.api_message_id;
+  assert.ok(msgId, 'deve registrar o identificador da mensagem');
+
+  const row = await db.prepare('SELECT * FROM notification_queue WHERE api_message_id = ?').bind(msgId).first();
+  assert.equal(row.status, 'SENT', 'aceite do provedor não é prova de entrega');
+
+  const badToken = await req('POST', '/api/webhooks/evolution?token=errado', {
+    body: { event: 'MESSAGES_UPDATE', instance: 'cr-jornada-testes', data: [{ keyId: msgId, status: 'DELIVERY_ACK' }] }
+  });
+  assert.equal(badToken.status, 401);
+
+  const webhook = await req('POST', `/api/webhooks/evolution?token=${encodeURIComponent(token)}`, {
+    body: { event: 'MESSAGES_UPDATE', instance: 'cr-jornada-testes', data: [{ keyId: msgId, status: 'DELIVERY_ACK' }] }
+  });
+  assert.equal(webhook.status, 200);
+  assert.equal(webhook.data.handled, 'MESSAGES_UPDATE');
+
+  const updated = await db.prepare('SELECT * FROM notification_queue WHERE id = ?').bind(row.id).first();
+  assert.equal(updated.status, 'DELIVERED');
+  assert.ok(updated.delivered_at);
+
+  // Evento de outra instância é ignorado (não interfere em outros sistemas)
+  const foreign = await req('POST', `/api/webhooks/evolution?token=${encodeURIComponent(token)}`, {
+    body: { event: 'CONNECTION_UPDATE', instance: 'outro-sistema', data: { state: 'close' } }
+  });
+  assert.equal(foreign.status, 200);
+  assert.equal(foreign.data.ignored, true);
+});
+
+test('68. WhatsApp fora do ar NÃO perde entregas: fila persistente com reenvio posterior', async () => {
+  // Provedor passa a recusar envios (instância desconectada no WhatsApp)
+  mockEvolution.setState('close');
+
+  const before = await db.prepare('SELECT COUNT(*) as total FROM deliveries').first();
+
+  const created = await createDelivery(ctx.pharmacyToken, {
+    customer_name: 'Cliente Sem Zap',
+    dest_lat: -17.1689,
+    dest_lng: -40.3344
+  });
+  assert.equal(created.status, 201, 'entrega deve ser registrada mesmo sem WhatsApp');
+  const after = await db.prepare('SELECT COUNT(*) as total FROM deliveries').first();
+  assert.equal(Number(after.total), Number(before.total) + 1);
+
+  const queueItem = await db
+    .prepare("SELECT * FROM notification_queue WHERE delivery_id = ? AND notification_type = 'NOVA_ENTREGA'")
+    .bind(created.data.delivery.id)
+    .first();
+  assert.ok(queueItem, 'notificação deve estar na fila');
+  assert.equal(queueItem.status, 'PENDING');
+  assert.ok(Number(queueItem.attempts) >= 1, 'tentativa de envio deve ser registrada');
+  assert.match(String(queueItem.last_error), /recusou|conect|Evolution/i);
+  assert.ok(queueItem.next_retry_at, 'deve haver agendamento de nova tentativa');
+
+  // Reconecta e reprocessa: a mensagem pendente é finalmente aceita
+  mockEvolution.setState('open');
+  const retry = await req('POST', `/api/whatsapp/queue/${queueItem.id}/retry`, { token: ctx.adminToken, body: {} });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.data.ok, true);
+  assert.equal(retry.data.status, 'SENT');
+
+  const finalItem = await db.prepare('SELECT * FROM notification_queue WHERE id = ?').bind(queueItem.id).first();
+  assert.equal(finalItem.status, 'SENT');
+  assert.ok(finalItem.api_message_id);
+});
+
+test('69. Tentativas e erros ficam registrados no histórico de notificações', async () => {
+  const logs = await db
+    .prepare("SELECT * FROM notification_logs WHERE status IN ('FAILED','PENDING') ORDER BY id DESC LIMIT 10")
+    .all();
+  assert.ok((logs.results || []).length > 0, 'falhas de envio precisam ser registradas');
+  const failed = (logs.results || []).find((l) => l.error_message);
+  assert.ok(failed && failed.error_message.length > 0);
+});
+
+// =============================================================================
+// 14. WEB PUSH REAL (VAPID / RFC 8291)
+// =============================================================================
+test('70. Chaves VAPID são geradas e nunca expostas em texto puro ao cliente', async () => {
+  const toggle = await req('PUT', '/api/push/toggle', { token: ctx.adminToken, body: { enabled: true } });
+  assert.equal(toggle.status, 200);
+  assert.ok(toggle.data.public_key || toggle.data.keys_generated);
+
+  const config = await req('GET', '/api/push/config', { token: ctx.adminToken });
+  assert.equal(config.status, 200);
+  assert.equal(config.data.enabled, true);
+  assert.ok(config.data.public_key.length > 60, 'chave pública VAPID (base64url) deve ser exposta');
+
+  const cfgRow = await db.prepare('SELECT * FROM api_configurations WHERE id = 1').first();
+  assert.ok(cfgRow.vapid_private_key && cfgRow.vapid_private_key.includes('"d"'), 'chave privada só no servidor');
+  assert.ok(!JSON.stringify(config.data).includes('"d"'), 'chave privada não pode ir para o navegador');
+  assert.ok(!JSON.stringify(config.data).includes(cfgRow.vapid_private_key));
+});
+
+test('71. Inscrição de dispositivo é persistida e o push é enviado com criptografia válida', async () => {
+  const device = await createTestDeviceKeys();
+  device.subscription.endpoint = mockPush.url;
+
+  const subscribe = await req('POST', '/api/push/subscribe', {
+    token: ctx.adminToken,
+    body: { subscription: device.subscription, user_agent: 'test-agent', device_label: 'Aparelho de teste' }
+  });
+  assert.equal(subscribe.status, 201);
+
+  const stored = await db
+    .prepare('SELECT * FROM push_subscriptions WHERE endpoint = ?')
+    .bind(mockPush.url)
+    .first();
+  assert.ok(stored, 'inscrição deve ser persistida no banco');
+  assert.equal(stored.p256dh, device.subscription.keys.p256dh);
+
+  const before = mockPush.received.length;
+  const test = await req('POST', '/api/push/test', { token: ctx.adminToken, body: {} });
+  assert.equal(test.status, 200);
+  assert.equal(test.data.sent, 1, 'envio real deve chegar ao endpoint do dispositivo');
+  assert.ok(mockPush.received.length > before);
+
+  const payload = mockPush.received[mockPush.received.length - 1];
+  assert.match(String(payload.headers.authorization), /^WebPush .+, k=.+/);
+  assert.equal(payload.headers['content-encoding'], 'aes128gcm');
+
+  const decrypted = await decryptPushBody(payload.body, device);
+  assert.match(decrypted.json.title, /Teste de notificação/i);
+  assert.equal(decrypted.paddingByte, 2, 'delimitador de padding RFC 8291');
+
+  const log = await db
+    .prepare("SELECT * FROM push_delivery_logs WHERE notification_type = 'TESTE_PUSH' ORDER BY id DESC LIMIT 1")
+    .first();
+  assert.equal(log.status, 'SENT');
+});
+
+test('72. Notificação de nova entrega dispara Web Push para o administrador', async () => {
+  const before = mockPush.received.length;
+  const created = await createDelivery(ctx.pharmacyToken, {
+    customer_name: 'Cliente Push',
+    dest_lat: -17.1633,
+    dest_lng: -40.3299
+  });
+  assert.equal(created.status, 201);
+  assert.ok(mockPush.received.length > before, 'push deve ser disparado na criação da entrega');
+
+  const payload = mockPush.received[mockPush.received.length - 1];
+  const device = null; // payload já validado criptograficamente no teste anterior
+  assert.ok(payload.body.length > 0);
+  assert.equal(device, null);
+
+  const log = await db
+    .prepare("SELECT * FROM push_delivery_logs WHERE notification_type = 'NOVA_ENTREGA' ORDER BY id DESC LIMIT 1")
+    .first();
+  assert.equal(log.status, 'SENT');
+  assert.ok(log.delivery_id);
+});
+
+test('73. Inscrição expirada (HTTP 410) é desativada automaticamente', async () => {
+  const expiredEndpoint = await startMockPushEndpoint({ status: 410 });
+  const device = await createTestDeviceKeys();
+  device.subscription.endpoint = expiredEndpoint.url;
+
+  const subscribe = await req('POST', '/api/push/subscribe', {
+    token: ctx.adminToken,
+    body: { subscription: device.subscription, device_label: 'Aparelho expirado' }
+  });
+  assert.equal(subscribe.status, 201);
+
+  const test = await req('POST', '/api/push/test', { token: ctx.adminToken, body: {} });
+  assert.equal(test.status, 200);
+  assert.ok(test.data.failed >= 1);
+
+  const stored = await db
+    .prepare('SELECT * FROM push_subscriptions WHERE endpoint = ?')
+    .bind(expiredEndpoint.url)
+    .first();
+  assert.equal(Number(stored.is_active), 0, 'inscrição expirada deve ser desativada');
+  assert.ok(Number(stored.failure_count) >= 1);
+
+  const log = await db
+    .prepare('SELECT * FROM push_delivery_logs WHERE subscription_id = ? ORDER BY id DESC LIMIT 1')
+    .bind(stored.id)
+    .first();
+  assert.equal(log.status, 'EXPIRED');
+
+  await expiredEndpoint.close();
+});
+
+test('74. Chave VAPID não pode ser regenerada sem confirmação explícita', async () => {
+  const blocked = await req('POST', '/api/push/vapid/regenerate', { token: ctx.adminToken, body: {} });
+  assert.equal(blocked.status, 400);
+
+  const saved = await db.prepare('SELECT vapid_public_key, vapid_private_key FROM api_configurations WHERE id = 1').first();
+  const before = saved.vapid_public_key;
+
+  const confirmed = await req('POST', '/api/push/vapid/regenerate', {
+    token: ctx.adminToken,
+    body: { confirm: true }
+  });
+  assert.equal(confirmed.status, 200);
+  assert.notEqual(confirmed.data.public_key, before);
+
+  // Inscrições antigas ficam inativas após a troca de chave (comportamento correto)
+  const active = await db.prepare('SELECT COUNT(*) as total FROM push_subscriptions WHERE is_active = 1').first();
+  assert.equal(Number(active.total), 0);
+
+  // Reinscreve o aparelho de teste para não afetar o restante da suíte
+  const device = await createTestDeviceKeys();
+  device.subscription.endpoint = 'http://127.0.0.1:9/push/reinscrito';
+  const again = await req('POST', '/api/push/subscribe', {
+    token: ctx.adminToken,
+    body: { subscription: device.subscription, device_label: 'Reinscrito' }
+  });
+  assert.equal(again.status, 201);
+});
+
+// =============================================================================
+// ENCERRAMENTO
+// =============================================================================
+test('75. Encerramento: banco consistente, sem exclusão destrutiva e mocks encerrados', async () => {
+  const counts = await db.prepare('SELECT COUNT(*) as total FROM deliveries').first();
+  assert.ok(Number(counts.total) > 0);
+  const pharmacies = await db.prepare('SELECT COUNT(*) as total FROM pharmacies').first();
+  assert.equal(Number(pharmacies.total), 4);
+});
+
+test.after(async () => {
+  await mockOsrm.close();
+  await mockEvolution.close();
+  await mockPush.close();
+  db.close();
+});

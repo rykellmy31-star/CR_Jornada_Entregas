@@ -1,0 +1,211 @@
+// =============================================================================
+// CR JORNADA ENTREGAS — SERVICE WORKER (PWA + WEB PUSH REAL)
+// -----------------------------------------------------------------------------
+// Estratégia de cache:
+//   • /api/*            → nunca cacheado (sempre rede, dados privados/autenticados)
+//   • navegação (HTML)  → rede primeiro, cache/degradê offline como fallback
+//   • estáticos         → rede primeiro com atualização de cache (stale-while-revalidate)
+//   • respostas != 200  → nunca entram no cache
+// Atualização: a nova versão assume o controle imediatamente (skipWaiting +
+// clients.claim) e as abas abertas recarregam os dados; arquivos antigos são
+// descartados na ativação, evitando servir versões obsoletas após o deploy.
+// =============================================================================
+
+const SW_VERSION = '2.1.0';
+const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
+const OFFLINE_URL = '/offline.html';
+
+const STATIC_ASSETS = [
+  '/',
+  '/index.html',
+  '/offline.html',
+  '/styles.css',
+  '/app.js',
+  '/manifest.webmanifest',
+  '/icons/icon.svg',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/vendor/leaflet/leaflet.css',
+  '/vendor/leaflet/leaflet.js',
+  '/vendor/qrcode/qrcode.js',
+  '/vendor/qrcode/qrcode_UTF8.js'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(STATIC_ASSETS).catch(() => undefined))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+      await self.clients.claim();
+      // Avisa as abas abertas que existe versão nova ativa
+      const clients = await self.clients.matchAll({ type: 'window' });
+      clients.forEach((client) => client.postMessage({ type: 'SW_ACTIVATED', version: SW_VERSION }));
+    })()
+  );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING' || event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
+});
+
+function isCacheable(response) {
+  return response && response.status === 200 && response.type === 'basic';
+}
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Dados privados / autenticados nunca são cacheados
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/webhooks/')) {
+    return;
+  }
+
+  // Navegação: rede primeiro, caindo para cache da página e depois página offline
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        try {
+          const fresh = await fetch(request);
+          if (isCacheable(fresh)) {
+            const cache = await caches.open(CACHE_NAME);
+            cache.put('/index.html', fresh.clone());
+          }
+          return fresh;
+        } catch {
+          const cache = await caches.open(CACHE_NAME);
+          return (
+            (await cache.match('/index.html')) ||
+            (await cache.match(OFFLINE_URL)) ||
+            new Response('Sem conexão com a internet.', {
+              status: 503,
+              headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+            })
+          );
+        }
+      })()
+    );
+    return;
+  }
+
+  // Estáticos: rede primeiro (mantém o usuário sempre na versão publicada)
+  event.respondWith(
+    (async () => {
+      try {
+        const fresh = await fetch(request);
+        if (isCacheable(fresh)) {
+          const cache = await caches.open(CACHE_NAME);
+          cache.put(request, fresh.clone());
+        }
+        return fresh;
+      } catch {
+        const cached = await caches.match(request);
+        if (cached) return cached;
+        throw new Error('Recurso indisponível offline');
+      }
+    })()
+  );
+});
+
+// -----------------------------------------------------------------------------
+// WEB PUSH
+// -----------------------------------------------------------------------------
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'CR Jornada Entregas',
+    body: 'Você tem uma nova atualização de entrega.',
+    url: '/',
+    tag: 'cr-jornada'
+  };
+
+  try {
+    if (event.data) payload = { ...payload, ...event.data.json() };
+  } catch {
+    if (event.data) payload.body = event.data.text();
+  }
+
+  const options = {
+    body: payload.body,
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: payload.tag || 'cr-jornada',
+    renotify: true,
+    requireInteraction: payload.urgency === 'high',
+    vibrate: [180, 90, 180],
+    // Sem dados sensíveis na tela bloqueada: apenas pedido e distância
+    data: { url: payload.url || '/', deliveryId: payload.deliveryId || null, ts: Date.now() }
+  };
+
+  event.waitUntil(self.registration.showNotification(payload.title, options));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification.data?.url || '/';
+
+  event.waitUntil(
+    (async () => {
+      const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const client of clientList) {
+        if ('focus' in client) {
+          try {
+            await client.navigate(targetUrl);
+          } catch {
+            /* navegação pode falhar em abas antigas */
+          }
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(targetUrl);
+      return null;
+    })()
+  );
+});
+
+// Renovação automática da inscrição quando o navegador invalida a assinatura
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      try {
+        const configResp = await fetch('/api/push/config', { credentials: 'same-origin' });
+        if (!configResp.ok) return;
+        const config = await configResp.json();
+        if (!config.public_key) return;
+
+        const padding = '='.repeat((4 - (config.public_key.length % 4)) % 4);
+        const base64 = (config.public_key + padding).replace(/-/g, '+').replace(/_/g, '/');
+        const raw = atob(base64);
+        const key = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
+
+        const newSub = await self.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: key
+        });
+        const json = newSub.toJSON();
+        await fetch('/api/push/subscribe', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: { endpoint: json.endpoint, keys: json.keys }, device_label: 'Renovado automaticamente' })
+        });
+      } catch {
+        /* a próxima abertura do app refaz a sincronização */
+      }
+    })()
+  );
+});

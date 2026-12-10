@@ -1,0 +1,93 @@
+// =============================================================================
+// CR JORNADA ENTREGAS — CLOUDFLARE WORKER ENTRYPOINT (D1 + ASSETS + CRON)
+// -----------------------------------------------------------------------------
+// Nada aqui exige um servidor Node permanentemente ligado:
+//   • API + banco D1       → fetch()
+//   • PWA (HTML/CSS/JS)    → binding de Assets
+//   • Fila de WhatsApp     → Cron Trigger (a cada 2 minutos)
+//   • Webhook da Evolution → rota /api/webhooks/evolution (token secreto)
+// =============================================================================
+
+import { handleApiRequest } from './backend/api.js';
+import { processNotificationQueue } from './backend/whatsapp.js';
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
+  'Content-Security-Policy':
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+    "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; " +
+    "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
+};
+
+function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(SECURITY_HEADERS)) {
+    if (!headers.has(key)) headers.set(key, value);
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    try {
+      // 1. API do back-end conectada ao Cloudflare D1 (env.DB)
+      if (url.pathname.startsWith('/api/')) {
+        const response = await handleApiRequest(request, env);
+        return withSecurityHeaders(response);
+      }
+
+      // 2. Arquivos estáticos do PWA (Cloudflare Assets)
+      if (env.ASSETS) {
+        const assetResp = await env.ASSETS.fetch(request);
+        if (assetResp.status !== 404) {
+          return withSecurityHeaders(assetResp);
+        }
+        return withSecurityHeaders(
+          await env.ASSETS.fetch(new Request(new URL('/index.html', request.url), request))
+        );
+      }
+
+      return new Response('CR Jornada Entregas — Worker online (binding ASSETS ausente).', {
+        status: 200,
+        headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS }
+      });
+    } catch (err) {
+      // Erro nunca vaza detalhes internos para o cliente
+      console.error('Erro no worker:', err?.stack || err);
+      return new Response(
+        JSON.stringify({
+          error: 'Erro interno do servidor. Se o problema persistir, verifique os logs do Worker.',
+          code: 'INTERNAL_ERROR'
+        }),
+        { status: 500, headers: { 'Content-Type': 'application/json; charset=utf-8', ...SECURITY_HEADERS } }
+      );
+    }
+  },
+
+  /**
+   * Cron Trigger (a cada 2 minutos): reprocessa a fila persistente de notificações.
+   * A fila garante que mensagens não se perdem quando o WhatsApp está fora.
+   */
+  async scheduled(event, env, ctx) {
+    if (!env.DB) return;
+    ctx.waitUntil(
+      (async () => {
+        try {
+          const result = await processNotificationQueue(env.DB);
+          console.log(`[cron] fila processada: ${JSON.stringify(result)}`);
+        } catch (err) {
+          console.error('[cron] falha ao processar fila:', err?.message || err);
+        }
+      })()
+    );
+  }
+};

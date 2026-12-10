@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>CR Jornada Entregas — Gestão Profissional de Entregas</title>
+  <meta name="description" content="Sistema Profissional de Gerenciamento de Entregas Terceirizadas para Farmácias — CR Jornada Entregas" />
+  <meta name="theme-color" content="#0a192f" />
+  <!-- Configuração PWA iOS & Android -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CR Entregas" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <!-- Leaflet CSS local -->
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+  <!-- Estilos Oficiais CR Jornada Entregas -->
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <div class="auth-wrapper">
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="auth-logo-badge">
+            <img src="/icons/icon.svg" alt="CR Jornada Entregas" width="52" height="52" />
+          </div>
+          <h1>CR Jornada Entregas</h1>
+          <p>Carregando sistema seguro...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-container"></div>
+
+  <script src="/vendor/qrcode/qrcode.js"></script>
+  <script src="/vendor/qrcode/qrcode_UTF8.js"></script>
+  <script src="/vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

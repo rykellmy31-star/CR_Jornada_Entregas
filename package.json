@@ -1,0 +1,37 @@
+{
+  "name": "cr-jornada-entregas",
+  "version": "2.0.0",
+  "description": "CR Jornada Entregas — Sistema Profissional de Gerenciamento de Entregas Terceirizadas para Farmácias (PWA + Cloudflare Workers/Pages + D1)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node --test tests/system.test.js tests/e2e-scenario.test.js",
+    "db:migrate:local": "node scripts/migrate.js",
+    "cf:dev": "npx wrangler dev",
+    "cf:deploy": "npx wrangler deploy",
+    "cf:d1:migrate": "npx wrangler d1 migrations apply cr-jornada-entregas-db --remote",
+    "test:ui": "node tests/ui-smoke.mjs",
+    "start:prod": "NODE_ENV=production node server.js",
+    "test:system": "node --test tests/system.test.js",
+    "test:e2e": "node --test tests/e2e-scenario.test.js",
+    "cf:d1:migrate:local": "npx wrangler d1 migrations apply cr-jornada-entregas-db --local"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.6.0",
+    "leaflet": "^1.9.4"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "entregas",
+    "farmacia",
+    "pwa",
+    "cloudflare",
+    "d1",
+    "evolution-api"
+  ],
+  "license": "UNLICENSED"
+}

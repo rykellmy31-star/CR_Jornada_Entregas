@@ -1,0 +1,137 @@
+// =============================================================================
+// CR JORNADA ENTREGAS — AUTENTICAÇÃO, CONFIGURAÇÃO INICIAL E TELA DE LOGIN
+// =============================================================================
+
+import { api, esc, setToken, state, toast } from './core.js';
+
+function shell(inner, footer = '') {
+  return `
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo-badge"><img src="/icons/icon.svg" alt="CR Jornada Entregas" width="52" height="52" /></div>
+        <h1>CR Jornada Entregas</h1>
+        <p>Gestão profissional de entregas terceirizadas</p>
+      </div>
+      <div class="auth-body">${inner}</div>
+      ${footer ? `<div class="auth-footer">${footer}</div>` : ''}
+    </div>
+  </div>`;
+}
+
+export async function renderAuth(onAuthenticated) {
+  const app = document.getElementById('app');
+  let bootstrap = { needs_initial_setup: false, has_admin: true };
+  try {
+    bootstrap = await api('/api/auth/bootstrap-status');
+  } catch {
+    app.innerHTML = shell(
+      `<p style="color:#b91c1c;font-size:0.9rem">Não foi possível conectar ao servidor. Verifique a conexão e recarregue a página.</p>`
+    );
+    return;
+  }
+
+  if (bootstrap.needs_initial_setup) {
+    renderSetup(onAuthenticated);
+    return;
+  }
+
+  app.innerHTML = shell(
+    `<form id="login-form" autocomplete="on">
+      <div class="form-group" style="margin-bottom:14px">
+        <label class="form-label" for="login-user">Usuário ou e-mail</label>
+        <input class="form-input" id="login-user" name="username" autocomplete="username" required />
+      </div>
+      <div class="form-group" style="margin-bottom:18px">
+        <label class="form-label" for="login-pass">Senha</label>
+        <input class="form-input" id="login-pass" name="password" type="password" autocomplete="current-password" required />
+      </div>
+      <button class="btn btn-accent btn-lg" type="submit" style="width:100%" id="login-btn">Entrar no sistema</button>
+      <p class="form-hint" style="text-align:center;margin-top:12px">
+        Acesso restrito ao proprietário e às farmácias cadastradas.
+      </p>
+    </form>`,
+    `<span>Sistema seguro · LGPD</span><span>${esc(bootstrap.timezone || 'America/Bahia')}</span>`
+  );
+
+  document.getElementById('login-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = document.getElementById('login-btn');
+    btn.disabled = true;
+    btn.textContent = 'Entrando...';
+    try {
+      const data = await api('/api/auth/login', {
+        method: 'POST',
+        body: { username: document.getElementById('login-user').value.trim(), password: document.getElementById('login-pass').value }
+      });
+      setToken(data.token);
+      state.user = data.user;
+      toast(`Bem-vindo, ${data.user.name}!`);
+      onAuthenticated(data.user);
+    } catch (err) {
+      toast(err.message, 'error', 6000);
+      btn.disabled = false;
+      btn.textContent = 'Entrar no sistema';
+    }
+  });
+}
+
+function renderSetup(onAuthenticated) {
+  const app = document.getElementById('app');
+  app.innerHTML = shell(
+    `<div style="background:var(--green-50);border:1px solid var(--green-500);border-radius:10px;padding:12px 14px;margin-bottom:18px">
+      <strong style="font-size:0.9rem;color:var(--green-600)">Primeiro acesso — configuração inicial</strong>
+      <p class="form-hint" style="margin-top:4px">
+        Crie a conta do proprietário (administrador). Por segurança, não utilizamos senhas padrão.
+        Após este cadastro, a criação de novos administradores exige autenticação.
+      </p>
+    </div>
+    <form id="setup-form">
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label" for="su-name">Nome do proprietário *</label>
+        <input class="form-input" id="su-name" required value="Proprietário CR Jornada" />
+      </div>
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label" for="su-user">Usuário de acesso *</label>
+        <input class="form-input" id="su-user" required placeholder="ex.: crjornada" autocomplete="username" />
+      </div>
+      <div class="form-group" style="margin-bottom:12px">
+        <label class="form-label" for="su-email">E-mail (opcional)</label>
+        <input class="form-input" id="su-email" type="email" placeholder="contato@crjornada.com.br" />
+      </div>
+      <div class="form-group" style="margin-bottom:18px">
+        <label class="form-label" for="su-pass">Senha administrativa *</label>
+        <input class="form-input" id="su-pass" type="password" required autocomplete="new-password" />
+        <span class="form-hint">Mínimo de 8 caracteres. Senhas padrão inseguras são bloqueadas.</span>
+      </div>
+      <button class="btn btn-accent btn-lg" type="submit" style="width:100%" id="su-btn">Criar conta e acessar</button>
+    </form>`,
+    `<span>Configuração única e segura</span><span>LGPD</span>`
+  );
+
+  document.getElementById('setup-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = document.getElementById('su-btn');
+    btn.disabled = true;
+    btn.textContent = 'Criando...';
+    try {
+      const data = await api('/api/auth/setup-initial-admin', {
+        method: 'POST',
+        body: {
+          name: document.getElementById('su-name').value.trim(),
+          username: document.getElementById('su-user').value.trim(),
+          email: document.getElementById('su-email').value.trim(),
+          password: document.getElementById('su-pass').value
+        }
+      });
+      setToken(data.token);
+      state.user = data.user;
+      toast('Conta administrativa criada com sucesso!');
+      onAuthenticated(data.user);
+    } catch (err) {
+      toast(err.message, 'error', 6500);
+      btn.disabled = false;
+      btn.textContent = 'Criar conta e acessar';
+    }
+  });
+}

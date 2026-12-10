@@ -1,0 +1,42 @@
+# =============================================================================
+# CR JORNADA ENTREGAS — CONFIGURAÇÃO CLOUDFLARE WORKERS + D1 + ASSETS (PWA)
+# Substitua os identificadores pelos valores da sua conta Cloudflare.
+# =============================================================================
+
+name = "cr-jornada-entregas"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+# Arquivos estáticos do PWA (pasta /public)
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+
+# Banco de dados Cloudflare D1
+[[d1_databases]]
+binding = "DB"
+database_name = "cr-jornada-entregas-db"
+database_id = "SUBSTITUA_PELO_ID_DA_SUA_DATABASE_D1"
+migrations_dir = "migrations"
+
+# Tarefas agendadas (fila persistente de notificações WhatsApp / alertas)
+# Executa a cada 2 minutos — utiliza Cron Triggers compatível com ambiente serverless
+[triggers]
+crons = ["*/2 * * * *"]
+
+# Variáveis não sensíveis (NUNCA coloque segredos aqui)
+[vars]
+APP_ENV = "production"
+APP_NAME = "CR Jornada Entregas"
+TIMEZONE = "America/Bahia"
+
+# Segredos devem ser cadastrados via CLI:
+#   npx wrangler secret put INITIAL_ADMIN_USERNAME
+#   npx wrangler secret put INITIAL_ADMIN_PASSWORD
+# As credenciais da Evolution API e da API de mapas são configuradas pelo
+# próprio painel administrativo e armazenadas no banco D1 (nunca no código).
+
+[observability]
+enabled = true

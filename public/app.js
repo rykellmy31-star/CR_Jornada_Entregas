@@ -1,0 +1,445 @@
+// =============================================================================
+// CR JORNADA ENTREGAS — APLICAÇÃO PRINCIPAL (ROTEADOR E ESTRUTURA DOS PAINÉIS)
+// Painel Administrativo do Proprietário + Painel Operacional das Farmácias
+// =============================================================================
+
+import { renderAuth } from './js/auth.js';
+import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR } from './js/core.js';
+
+import * as dashboard from './js/admin-dashboard.js';
+import * as deliveries from './js/admin-deliveries.js';
+import * as pharmacies from './js/admin-pharmacies.js';
+import * as contracts from './js/admin-contracts.js';
+import * as financial from './js/admin-financial.js';
+import * as closings from './js/admin-closings.js';
+import * as motorcycle from './js/admin-motorcycle.js';
+import * as maintenance from './js/admin-maintenance.js';
+import * as reports from './js/admin-reports.js';
+import * as whatsapp from './js/admin-whatsapp.js';
+import * as mapsConfig from './js/admin-maps.js';
+import * as settings from './js/admin-settings.js';
+import * as pharmacyPanel from './js/pharmacy-panel.js';
+
+const ADMIN_TABS = [
+  { id: 'dashboard', label: 'Dashboard', icon: '📊', module: dashboard },
+  { id: 'deliveries', label: 'Entregas', icon: '📦', module: deliveries },
+  { id: 'pharmacies', label: 'Farmácias', icon: '🏥', module: pharmacies },
+  { id: 'contracts', label: 'Contratos', icon: '📄', module: contracts },
+  { id: 'financial', label: 'Financeiro', icon: '💰', module: financial },
+  { id: 'closings', label: 'Fechamento financeiro', icon: '🧾', module: closings },
+  { id: 'motorcycle', label: 'Minha motocicleta', icon: '🏍️', module: motorcycle },
+  { id: 'maintenance', label: 'Manutenção', icon: '🔧', module: maintenance },
+  { id: 'reports', label: 'Relatórios', icon: '📈', module: reports },
+  { id: 'whatsapp', label: 'WhatsApp', icon: '💬', module: whatsapp },
+  { id: 'maps', label: 'Mapas e rotas', icon: '🗺️', module: mapsConfig },
+  { id: 'settings', label: 'Configurações', icon: '⚙️', module: settings }
+];
+
+const PHARMACY_TABS = [
+  { id: 'request', label: 'Nova entrega', icon: '➕', module: pharmacyPanel, view: 'request' },
+  { id: 'deliveries', label: 'Minhas entregas', icon: '📦', module: pharmacyPanel, view: 'deliveries' },
+  { id: 'closings', label: 'Meus fechamentos', icon: '🧾', module: pharmacyPanel, view: 'closings' },
+  { id: 'settings', label: 'Conta e notificações', icon: '⚙️', module: pharmacyPanel, view: 'settings' }
+];
+
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+});
+
+export function getInstallPrompt() {
+  return deferredInstallPrompt;
+}
+
+export async function promptInstall() {
+  if (!deferredInstallPrompt) {
+    toast('Instalação automática indisponível neste navegador. Use o menu do navegador → “Adicionar à tela de início”.', 'error', 7000);
+    return;
+  }
+  deferredInstallPrompt.prompt();
+  const choice = await deferredInstallPrompt.userChoice;
+  if (choice?.outcome === 'accepted') toast('Aplicativo instalado com sucesso!');
+  deferredInstallPrompt = null;
+}
+
+function tabs() {
+  return state.user?.role === 'admin' ? ADMIN_TABS : PHARMACY_TABS;
+}
+
+function currentTab() {
+  return tabs().find((t) => t.id === state.tab) || tabs()[0];
+}
+
+// -----------------------------------------------------------------------------
+// ESTRUTURA VISUAL
+// -----------------------------------------------------------------------------
+function renderShell() {
+  const isAdmin = state.user.role === 'admin';
+  const navItems = tabs()
+    .map(
+      (t) => `<button class="nav-item ${t.id === state.tab ? 'active' : ''}" data-tab="${t.id}">
+        <span class="nav-item-left"><span class="nav-icon">${t.icon}</span>${esc(t.label)}</span>
+        <span class="nav-badge" data-nav-badge="${t.id}" style="display:none">0</span>
+      </button>`
+    )
+    .join('');
+
+  const mobileItems = (isAdmin
+    ? [
+        { id: 'dashboard', label: 'Início', icon: '📊' },
+        { id: 'deliveries', label: 'Entregas', icon: '📦' },
+        { id: 'financial', label: 'Financeiro', icon: '💰' },
+        { id: 'settings', label: 'Ajustes', icon: '⚙️' }
+      ]
+    : PHARMACY_TABS.slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
+  )
+    .map(
+      (t) => `<button class="mobile-nav-btn ${t.id === state.tab ? 'active' : ''}" data-tab="${t.id}">
+        <span style="font-size:1.15rem">${t.icon}</span>${esc(t.label)}
+      </button>`
+    )
+    .join('');
+
+  document.getElementById('app').innerHTML = `
+    <div class="app-layout">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+          <img src="/icons/icon.svg" alt="CR Jornada Entregas" />
+          <div>
+            <div class="sidebar-brand-title">CR JORNADA</div>
+            <div class="sidebar-brand-sub">Entregas</div>
+          </div>
+        </div>
+        <nav class="sidebar-nav">${navItems}</nav>
+        <div class="sidebar-footer">
+          <div style="color:#e2e8f0;font-weight:700">${esc(state.user.name)}</div>
+          <div style="color:#94a3b8;font-size:0.76rem">${
+            isAdmin ? 'Administrador' : esc(state.user.pharmacy?.trade_name || 'Farmácia')
+          }</div>
+          <button class="btn btn-outline btn-sm" style="margin-top:10px;width:100%" id="logout-btn">Sair</button>
+        </div>
+      </aside>
+
+      <div class="main-area">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="mobile-menu-btn" id="menu-toggle">☰</button>
+            <div class="topbar-title" id="page-title">${esc(currentTab().label)}</div>
+          </div>
+          <div class="topbar-right">
+            <button class="btn btn-outline btn-sm" id="notif-btn" style="position:relative">
+              🔔 <span id="notif-count" class="nav-badge" style="display:none">0</span>
+            </button>
+            <span class="form-hint" style="white-space:nowrap">${new Date().toLocaleDateString('pt-BR')} · Itanhém-BA</span>
+          </div>
+        </header>
+        <main class="content-container" id="tab-content">
+          <div style="padding:40px;text-align:center;color:var(--text-light)">Carregando...</div>
+        </main>
+      </div>
+    </div>
+    <nav class="mobile-bottom-nav">${mobileItems}</nav>`;
+
+  document.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.onclick = () => switchTab(btn.dataset.tab);
+  });
+  document.getElementById('logout-btn').onclick = logout;
+  document.getElementById('notif-btn').onclick = openNotificationCenter;
+  document.getElementById('menu-toggle').onclick = () => {
+    document.getElementById('sidebar').classList.toggle('open');
+  };
+}
+
+export function switchTab(tabId) {
+  state.tab = tabId;
+  try {
+    localStorage.setItem('crj_last_tab', tabId);
+  } catch {
+    /* ignora */
+  }
+  renderShell();
+  renderCurrentTab();
+  const sidebar = document.getElementById('sidebar');
+  if (sidebar) sidebar.classList.remove('open');
+}
+
+async function renderCurrentTab() {
+  const tab = currentTab();
+  const container = document.getElementById('tab-content');
+  if (!container) return;
+  container.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-light)">Carregando ${esc(tab.label)}...</div>`;
+  try {
+    await tab.module.render(container, { view: tab.view });
+  } catch (err) {
+    if (err.status === 401) {
+      handleUnauthorized();
+      return;
+    }
+    container.innerHTML = `<div class="card"><div class="card-body" style="color:#b91c1c">
+      <strong>Não foi possível carregar esta aba.</strong><p class="form-hint">${esc(err.message)}</p>
+      <button class="btn btn-outline btn-sm" onclick="location.reload()">Recarregar</button></div></div>`;
+  }
+}
+
+function handleUnauthorized() {
+  setToken('');
+  state.user = null;
+  state.tab = 'dashboard';
+  boot();
+}
+
+async function logout() {
+  try {
+    await api('/api/auth/logout', { method: 'POST' });
+  } catch {
+    /* ignora */
+  }
+  setToken('');
+  state.user = null;
+  state.tab = 'dashboard';
+  if (state.pollTimer) clearInterval(state.pollTimer);
+  boot();
+}
+
+// -----------------------------------------------------------------------------
+// NOTIFICAÇÕES INTERNAS / PUSH / SOM
+// -----------------------------------------------------------------------------
+async function refreshNotificationBadge({ alertOnNew = true } = {}) {
+  try {
+    const data = await api('/api/notifications');
+    state.notifications = {
+      list: data.notifications || [],
+      unread: data.unread_count || 0,
+      pending: data.pending_deliveries_count || 0,
+      sound: Boolean(data.sound_alerts_enabled),
+      push: Boolean(data.push_notifications_enabled)
+    };
+
+    const countEl = document.getElementById('notif-count');
+    if (countEl) {
+      countEl.textContent = String(state.notifications.unread);
+      countEl.style.display = state.notifications.unread > 0 ? 'inline-block' : 'none';
+    }
+
+    tabs().forEach((t) => {
+      const badge = document.querySelector(`[data-nav-badge="${t.id}"]`);
+      if (!badge) return;
+      if (t.id === 'deliveries' || t.id === 'request') {
+        badge.textContent = String(state.notifications.pending);
+        badge.style.display = state.notifications.pending > 0 ? 'inline-block' : 'none';
+      }
+    });
+
+    const grew = state.notifications.pending > state.lastPendingCount;
+    if (alertOnNew && grew && state.lastPendingCount >= 0) {
+      if (state.notifications.sound) playChime(2);
+      if (state.notifications.push) sendPushNotification();
+      const newest = state.notifications.list.find((n) => !n.is_read);
+      toast(newest ? newest.title : 'Nova atualização de entregas', 'success', 6000);
+      if (['dashboard', 'deliveries'].includes(state.tab)) renderCurrentTab();
+    }
+    state.lastPendingCount = state.notifications.pending;
+  } catch (err) {
+    if (err.status === 401) handleUnauthorized();
+  }
+}
+
+async function sendPushNotification() {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) {
+      reg.showNotification('CR Jornada Entregas', {
+        body: 'Você tem novas solicitações de entrega aguardando atendimento.',
+        icon: '/icons/icon-192.png',
+        badge: '/icons/icon-192.png',
+        tag: 'crj-pending'
+      });
+    }
+  } catch {
+    /* ignora */
+  }
+}
+
+export async function requestPushPermission() {
+  if (!('Notification' in window)) {
+    toast('Este navegador não suporta notificações push.', 'error');
+    return false;
+  }
+  if (Notification.permission === 'granted') return true;
+  const perm = await Notification.requestPermission();
+  return perm === 'granted';
+}
+
+function openNotificationCenter() {
+  const list = state.notifications.list || [];
+  const body = list.length
+    ? `<div style="display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow-y:auto">
+        ${list
+          .map(
+            (n, idx) => `<div class="card" style="margin:0;${n.is_read ? '' : 'border-left:4px solid var(--green-500)'}">
+            <div class="card-body" style="padding:12px 14px">
+              <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+                <strong style="font-size:0.92rem">${esc(n.title)}</strong>
+                <small style="color:var(--text-light);white-space:nowrap">${esc(dateTimeBR(n.created_at))}</small>
+              </div>
+              <p class="form-hint" style="margin-top:4px">${esc(n.message)}</p>
+              ${n.delivery_id ? `<button class="btn btn-outline btn-sm" style="margin-top:8px" data-open-delivery="${n.delivery_id}">Abrir entrega</button>` : ''}
+              ${idx === 0 ? '' : ''}
+            </div></div>`
+          )
+          .join('')}
+      </div>`
+    : '<p class="form-hint">Nenhuma notificação registrada.</p>';
+
+  modal({
+    title: '🔔 Central de notificações',
+    body,
+    footer: `<button class="btn btn-outline" id="notif-read">Marcar todas como lidas</button>
+             <button class="btn btn-accent" id="notif-test">Testar notificação</button>`
+  });
+
+  document.querySelectorAll('[data-open-delivery]').forEach((btn) => {
+    btn.onclick = () => {
+      closeModal();
+      openDeliveryDetail(Number(btn.dataset.openDelivery));
+    };
+  });
+
+  document.getElementById('notif-read').onclick = async () => {
+    await api('/api/notifications/mark-read', { method: 'POST' });
+    closeModal();
+    refreshNotificationBadge({ alertOnNew: false });
+  };
+  document.getElementById('notif-test').onclick = async () => {
+    try {
+      await api('/api/notifications/test', { method: 'POST' });
+      playChime(1);
+      await requestPushPermission();
+      await sendPushNotification();
+      toast('Notificação de teste enviada (som + push quando permitido).');
+      refreshNotificationBadge({ alertOnNew: false });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  };
+}
+
+export async function openDeliveryDetail(deliveryId) {
+  const { openDetailModal } = await import('./js/admin-deliveries.js');
+  await openDetailModal(deliveryId);
+}
+
+// -----------------------------------------------------------------------------
+// INICIALIZAÇÃO
+// -----------------------------------------------------------------------------
+async function boot() {
+  if (!state.token) {
+    await renderAuth((user) => {
+      state.user = user;
+      state.tab = user.role === 'admin' ? 'dashboard' : 'request';
+      start();
+    });
+    return;
+  }
+
+  try {
+    const data = await api('/api/auth/me');
+    state.user = data.user;
+  } catch {
+    setToken('');
+    await boot();
+    return;
+  }
+  start();
+}
+
+/**
+ * Registra o service worker aplicando a estratégia de atualização:
+ * quando há versão nova, avisa o usuário e ativa imediatamente; se a versão
+ * antiga estava controlando a página, recarrega uma única vez para não servir
+ * arquivos obsoletos após o deploy.
+ */
+async function registerServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (refreshing) return;
+    refreshing = true;
+    // Só recarrega se já havia um controlador (primeira instalação não recarrega)
+    if (window.__crjHadController) location.reload();
+  });
+
+  window.__crjHadController = Boolean(navigator.serviceWorker.controller);
+
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    if (event.data?.type === 'SW_ACTIVATED' && window.__crjHadController) {
+      toast('Nova versão do aplicativo disponível. Atualizando…', 'success', 4000);
+      setTimeout(() => location.reload(), 1200);
+    }
+  });
+
+  try {
+    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+
+    const notifyUpdate = (worker) => {
+      if (!worker) return;
+      toast('Nova versão disponível. Toque para atualizar.', 'success', 12000);
+      worker.postMessage('SKIP_WAITING');
+    };
+
+    if (registration.waiting && navigator.serviceWorker.controller) notifyUpdate(registration.waiting);
+
+    registration.addEventListener('updatefound', () => {
+      const newWorker = registration.installing;
+      if (!newWorker) return;
+      newWorker.addEventListener('statechange', () => {
+        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+          notifyUpdate(newWorker);
+        }
+      });
+    });
+
+    // Verificação periódica de novas versões (a cada 30 minutos)
+    setInterval(() => registration.update().catch(() => {}), 30 * 60 * 1000);
+  } catch {
+    /* PWA continua funcionando sem service worker */
+  }
+}
+
+async function start() {
+  window.__crj = { switchTab, openDeliveryDetail, requestPushPermission, promptInstall };
+  const savedTab = localStorage.getItem('crj_last_tab');
+  if (!state.tab || state.tab === 'dashboard' || !tabs().some((t) => t.id === state.tab)) {
+    const fallback = state.user.role === 'admin' ? 'dashboard' : 'request';
+    state.tab = tabs().some((t) => t.id === savedTab) ? savedTab : fallback;
+  }
+  renderShell();
+  await renderCurrentTab();
+  await refreshNotificationBadge();
+
+  await registerServiceWorker();
+
+  // Sincroniza a inscrição de push existente (renovação automática de chaves)
+  try {
+    const pushClient = await import('./js/push-client.js');
+    await pushClient.syncPushSubscription();
+  } catch {
+    /* push é opcional */
+  }
+
+  // Deep link de notificação (push ou WhatsApp): /?deliveryId=125
+  // O back-end valida o acesso: farmácia só abre as próprias entregas.
+  const params = new URLSearchParams(location.search);
+  if (params.get('deliveryId')) {
+    setTimeout(() => openDeliveryDetail(Number(params.get('deliveryId'))), 700);
+    history.replaceState({}, '', '/');
+  }
+
+  if (state.pollTimer) clearInterval(state.pollTimer);
+  state.pollTimer = setInterval(() => refreshNotificationBadge(), 15000);
+}
+
+boot();

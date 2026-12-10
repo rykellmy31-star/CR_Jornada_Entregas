@@ -1,0 +1,459 @@
+
+> cr-jornada-entregas@2.0.0 test
+> node --test tests/system.test.js tests/e2e-scenario.test.js
+
+TAP version 13
+# Subtest: E2E 1. Administrador inicial é criado com senha forte
+ok 1 - E2E 1. Administrador inicial é criado com senha forte
+  ---
+  duration_ms: 73.281585
+  ...
+# Subtest: E2E 2. Três farmácias com três modalidades de cobrança diferentes
+ok 2 - E2E 2. Três farmácias com três modalidades de cobrança diferentes
+  ---
+  duration_ms: 14.357459
+  ...
+# Subtest: E2E 3. Usuário individual para cada farmácia
+ok 3 - E2E 3. Usuário individual para cada farmácia
+  ---
+  duration_ms: 63.886857
+  ...
+# Subtest: E2E 4. Login individual por farmácia com isolamento
+ok 4 - E2E 4. Login individual por farmácia com isolamento
+  ---
+  duration_ms: 55.948739
+  ...
+# Subtest: E2E 5-7. Solicitações registradas com a tarifa correta de cada modalidade
+ok 5 - E2E 5-7. Solicitações registradas com a tarifa correta de cada modalidade
+  ---
+  duration_ms: 24.84106
+  ...
+# Subtest: E2E 8. Notificações disparadas ao solicitar entrega (WhatsApp + Push)
+ok 6 - E2E 8. Notificações disparadas ao solicitar entrega (WhatsApp + Push)
+  ---
+  duration_ms: 23.269243
+  ...
+# Subtest: E2E 9-12. Ciclo completo da entrega pelo administrador
+ok 7 - E2E 9-12. Ciclo completo da entrega pelo administrador
+  ---
+  duration_ms: 10.252252
+  ...
+# Subtest: E2E 13. Painel de cada farmácia reflete o status atualizado
+ok 8 - E2E 13. Painel de cada farmácia reflete o status atualizado
+  ---
+  duration_ms: 4.560639
+  ...
+# Subtest: E2E 14-16. Fechamentos por modalidade, pagamentos parciais e relatórios
+ok 9 - E2E 14-16. Fechamentos por modalidade, pagamentos parciais e relatórios
+  ---
+  duration_ms: 11.121921
+  ...
+# Subtest: E2E 17-18. Alteração dos parâmetros da moto recalcula custos sem afetar o histórico
+ok 10 - E2E 17-18. Alteração dos parâmetros da moto recalcula custos sem afetar o histórico
+  ---
+  duration_ms: 5.651867
+  ...
+# Subtest: E2E 19. Reinício do ambiente preserva todos os dados
+ok 11 - E2E 19. Reinício do ambiente preserva todos os dados
+  ---
+  duration_ms: 22.86189
+  ...
+# Subtest: E2E 20. Consistência final: sem NaN, sem cobrança duplicada, isolamento mantido
+ok 12 - E2E 20. Consistência final: sem NaN, sem cobrança duplicada, isolamento mantido
+  ---
+  duration_ms: 20.594303
+  ...
+# Subtest: 1. Bootstrap inicial exige configuração do administrador
+ok 13 - 1. Bootstrap inicial exige configuração do administrador
+  ---
+  duration_ms: 19.992926
+  ...
+# Subtest: 2. Senha administrativa padrão insegura é rejeitada
+ok 14 - 2. Senha administrativa padrão insegura é rejeitada
+  ---
+  duration_ms: 0.729165
+  ...
+# Subtest: 3. Login administrativo é criado e autenticado
+ok 15 - 3. Login administrativo é criado e autenticado
+  ---
+  duration_ms: 65.582578
+  ...
+# Subtest: 4. Senha incorreta é rejeitada e login válido retorna sessão
+ok 16 - 4. Senha incorreta é rejeitada e login válido retorna sessão
+  ---
+  duration_ms: 19.093756
+  ...
+# Subtest: 5. Rota autenticada sem token retorna 401
+ok 17 - 5. Rota autenticada sem token retorna 401
+  ---
+  duration_ms: 0.47158
+  ...
+# Subtest: 6. Cadastro de farmácia por quilômetro (PER_KM) com taxa adicional e mínimo
+ok 18 - 6. Cadastro de farmácia por quilômetro (PER_KM) com taxa adicional e mínimo
+  ---
+  duration_ms: 30.210169
+  ...
+# Subtest: 7. Cadastro de farmácia com mensalidade fixa e de farmácia com valor fixo
+ok 19 - 7. Cadastro de farmácia com mensalidade fixa e de farmácia com valor fixo
+  ---
+  duration_ms: 61.45847
+  ...
+# Subtest: 8. Edição de farmácia atualiza tarifas e registra histórico contratual
+ok 20 - 8. Edição de farmácia atualiza tarifas e registra histórico contratual
+  ---
+  duration_ms: 2.485332
+  ...
+# Subtest: 9. Criação de segundo usuário da mesma farmácia e redefinição de senha
+ok 21 - 9. Criação de segundo usuário da mesma farmácia e redefinição de senha
+  ---
+  duration_ms: 56.789886
+  ...
+# Subtest: 10. Login das farmácias e bloqueio de rotas administrativas (RBAC no servidor)
+ok 22 - 10. Login das farmácias e bloqueio de rotas administrativas (RBAC no servidor)
+  ---
+  duration_ms: 19.424775
+  ...
+# Subtest: 11. Isolamento de dados entre farmácias
+ok 23 - 11. Isolamento de dados entre farmácias
+  ---
+  duration_ms: 24.543494
+  ...
+# Subtest: 12. LGPD: bloqueio de informações de medicamentos nas observações
+ok 24 - 12. LGPD: bloqueio de informações de medicamentos nas observações
+  ---
+  duration_ms: 1.025478
+  ...
+# Subtest: 13. Cobrança por quilômetro: cálculo pelas ruas com valor final coerente
+ok 25 - 13. Cobrança por quilômetro: cálculo pelas ruas com valor final coerente
+  ---
+  duration_ms: 19.812982
+  ...
+# Subtest: 14. Fila FIFO: entregas pendentes ordenadas por ordem de chegada
+ok 26 - 14. Fila FIFO: entregas pendentes ordenadas por ordem de chegada
+  ---
+  duration_ms: 9.259449
+  ...
+# Subtest: 15. Mensalidade fixa: entrega inclusa, sem cobrança individual
+ok 27 - 15. Mensalidade fixa: entrega inclusa, sem cobrança individual
+  ---
+  duration_ms: 21.999607
+  ...
+# Subtest: 16. Valor fixo por entrega independe da distância
+ok 28 - 16. Valor fixo por entrega independe da distância
+  ---
+  duration_ms: 26.622508
+  ...
+# Subtest: 17. Cobrança de ida e volta calcula as duas rotas separadamente
+ok 29 - 17. Cobrança de ida e volta calcula as duas rotas separadamente
+  ---
+  duration_ms: 20.997911
+  ...
+# Subtest: 18. Valor mínimo por entrega é respeitado
+ok 30 - 18. Valor mínimo por entrega é respeitado
+  ---
+  duration_ms: 0.289815
+  ...
+# Subtest: 19. Taxa adicional fixa é somada ao cálculo por km
+ok 31 - 19. Taxa adicional fixa é somada ao cálculo por km
+  ---
+  duration_ms: 0.121903
+  ...
+# Subtest: 20. Arredondamento monetário apenas no valor final (distância original em metros)
+ok 32 - 20. Arredondamento monetário apenas no valor final (distância original em metros)
+  ---
+  duration_ms: 0.178584
+  ...
+# Subtest: 21. Farmácia não pode informar distância manual para alterar cobrança
+ok 33 - 21. Farmácia não pode informar distância manual para alterar cobrança
+  ---
+  duration_ms: 0.57387
+  ...
+# Subtest: 22. Administrador pode confirmar distância manual quando API indisponível (registrada no histórico)
+ok 34 - 22. Administrador pode confirmar distância manual quando API indisponível (registrada no histórico)
+  ---
+  duration_ms: 2.376427
+  ...
+# Subtest: 23. API de mapas indisponível NÃO gera distância fictícia (erro 503 explícito)
+ok 35 - 23. API de mapas indisponível NÃO gera distância fictícia (erro 503 explícito)
+  ---
+  duration_ms: 2.423521
+  ...
+# Subtest: 24. Busca de endereço com provedor manual orienta seleção no mapa (sem coordenadas inventadas)
+ok 36 - 24. Busca de endereço com provedor manual orienta seleção no mapa (sem coordenadas inventadas)
+  ---
+  duration_ms: 1.399748
+  ...
+# Subtest: 25. Limite gratuito da API de mapas bloqueia novas consultas externas
+ok 37 - 25. Limite gratuito da API de mapas bloqueia novas consultas externas
+  ---
+  duration_ms: 1.395349
+  ...
+# Subtest: 26. Fluxo completo de status com registro de data/hora
+ok 38 - 26. Fluxo completo de status com registro de data/hora
+  ---
+  duration_ms: 6.212988
+  ...
+# Subtest: 27. Farmácia só cancela antes da aceitação e cancelamento zera a cobrança
+ok 39 - 27. Farmácia só cancela antes da aceitação e cancelamento zera a cobrança
+  ---
+  duration_ms: 5.175253
+  ...
+# Subtest: 28. Farmácia não edita entrega já aceita
+ok 40 - 28. Farmácia não edita entrega já aceita
+  ---
+  duration_ms: 3.164858
+  ...
+# Subtest: 29. Alteração de endereço recalcula distância e valor (histórico registrado)
+ok 41 - 29. Alteração de endereço recalcula distância e valor (histórico registrado)
+  ---
+  duration_ms: 3.249317
+  ...
+# Subtest: 30. Alteração de tarifa não modifica valores de entregas anteriores
+ok 42 - 30. Alteração de tarifa não modifica valores de entregas anteriores
+  ---
+  duration_ms: 1.953163
+  ...
+# Subtest: 31. Notificação imediata de nova entrega entra na fila persistente
+ok 43 - 31. Notificação imediata de nova entrega entra na fila persistente
+  ---
+  duration_ms: 0.290443
+  ...
+# Subtest: 32. Configuração da Evolution API e mascaramento da API Key
+ok 44 - 32. Configuração da Evolution API e mascaramento da API Key
+  ---
+  duration_ms: 2.725309
+  ...
+# Subtest: 33. Conexão Evolution: QR Code REAL da API, reconexão, restart e desconexão
+ok 45 - 33. Conexão Evolution: QR Code REAL da API, reconexão, restart e desconexão
+  ---
+  duration_ms: 35.324279
+  ...
+# Subtest: 33-A. Sem configuração ou com API fora do ar não existe QR fictício
+ok 46 - 33-A. Sem configuração ou com API fora do ar não existe QR fictício
+  ---
+  duration_ms: 4.125261
+  ...
+# Subtest: 33-B. Nome de instância de outro sistema é recusado
+ok 47 - 33-B. Nome de instância de outro sistema é recusado
+  ---
+  duration_ms: 1.133508
+  ...
+# Subtest: 34. Prevenção de duplicidade de notificações (idempotência)
+ok 48 - 34. Prevenção de duplicidade de notificações (idempotência)
+  ---
+  duration_ms: 2.756254
+  ...
+# Subtest: 35. Processamento da fila com reenvio e registro de falhas
+ok 49 - 35. Processamento da fila com reenvio e registro de falhas
+  ---
+  duration_ms: 2.592841
+  ...
+# Subtest: 36. Mensagem de teste e modelo de mensagem personalizável
+ok 50 - 36. Mensagem de teste e modelo de mensagem personalizável
+  ---
+  duration_ms: 2.204164
+  ...
+# Subtest: 37. Central de notificações e contador de pendências
+ok 51 - 37. Central de notificações e contador de pendências
+  ---
+  duration_ms: 0.724981
+  ...
+# Subtest: 38. Preferências de som/push e notificação de teste
+ok 52 - 38. Preferências de som/push e notificação de teste
+  ---
+  duration_ms: 1.855167
+  ...
+# Subtest: 39. Configuração inicial da motocicleta (Honda XRE 190, 26 km/l, R$ 7,09, 60 km/dia, 1.000 km)
+ok 53 - 39. Configuração inicial da motocicleta (Honda XRE 190, 26 km/l, R$ 7,09, 60 km/dia, 1.000 km)
+  ---
+  duration_ms: 1.268706
+  ...
+# Subtest: 40. Persistência dos campos editáveis da motocicleta após recarregar
+ok 54 - 40. Persistência dos campos editáveis da motocicleta após recarregar
+  ---
+  duration_ms: 1.678697
+  ...
+# Subtest: 41. Fórmulas de custo por quilômetro (combustível, óleo, pneus, relação)
+ok 55 - 41. Fórmulas de custo por quilômetro (combustível, óleo, pneus, relação)
+  ---
+  duration_ms: 0.1428
+  ...
+# Subtest: 42. Divisão por zero e configuração incompleta não geram erro
+ok 56 - 42. Divisão por zero e configuração incompleta não geram erro
+  ---
+  duration_ms: 0.158325
+  ...
+# Subtest: 43. Registro diário de quilometragem diferencia distância real da cobrada
+ok 57 - 43. Registro diário de quilometragem diferencia distância real da cobrada
+  ---
+  duration_ms: 5.485877
+  ...
+# Subtest: 44. Troca de óleo calcula próxima quilometragem e alimenta despesa real
+ok 58 - 44. Troca de óleo calcula próxima quilometragem e alimenta despesa real
+  ---
+  duration_ms: 2.333433
+  ...
+# Subtest: 45. Alerta preventivo de manutenção no WhatsApp sem envio duplicado
+ok 59 - 45. Alerta preventivo de manutenção no WhatsApp sem envio duplicado
+  ---
+  duration_ms: 5.636998
+  ...
+# Subtest: 46. Resumo financeiro separa mercadoria de receita de serviço
+ok 60 - 46. Resumo financeiro separa mercadoria de receita de serviço
+  ---
+  duration_ms: 1.257627
+  ...
+# Subtest: 47. Cadastro de receita manual e despesa operacional
+ok 61 - 47. Cadastro de receita manual e despesa operacional
+  ---
+  duration_ms: 2.409411
+  ...
+# Subtest: 48. Fechamento financeiro impede que a mesma entrega entre em dois fechamentos
+ok 62 - 48. Fechamento financeiro impede que a mesma entrega entre em dois fechamentos
+  ---
+  duration_ms: 1.97374
+  ...
+# Subtest: 49. Pagamento parcial e integral do fechamento
+ok 63 - 49. Pagamento parcial e integral do fechamento
+  ---
+  duration_ms: 1.907191
+  ...
+# Subtest: 50. Envio do demonstrativo de fechamento por WhatsApp
+ok 64 - 50. Envio do demonstrativo de fechamento por WhatsApp
+  ---
+  duration_ms: 2.542776
+  ...
+# Subtest: 51. Rentabilidade por farmácia informa o critério de rateio utilizado
+ok 65 - 51. Rentabilidade por farmácia informa o critério de rateio utilizado
+  ---
+  duration_ms: 1.303778
+  ...
+# Subtest: 52. Relatório gerencial com métricas de tempo e exportação CSV
+ok 66 - 52. Relatório gerencial com métricas de tempo e exportação CSV
+  ---
+  duration_ms: 2.545127
+  ...
+# Subtest: 53. Backup completo e registros de auditoria
+ok 67 - 53. Backup completo e registros de auditoria
+  ---
+  duration_ms: 3.457676
+  ...
+# Subtest: 54. Dashboard administrativo expõe os 17 indicadores reais
+ok 68 - 54. Dashboard administrativo expõe os 17 indicadores reais
+  ---
+  duration_ms: 1.960446
+  ...
+# Subtest: 55. Bloqueio temporário após tentativas excessivas de login
+ok 69 - 55. Bloqueio temporário após tentativas excessivas de login
+  ---
+  duration_ms: 91.775835
+  ...
+# Subtest: 56. Leitura de números no padrão brasileiro diferencia vazio de zero
+ok 70 - 56. Leitura de números no padrão brasileiro diferencia vazio de zero
+  ---
+  duration_ms: 0.152941
+  ...
+# Subtest: 57. Valores monetários persistem corretamente após edição (sem zero travado)
+ok 71 - 57. Valores monetários persistem corretamente após edição (sem zero travado)
+  ---
+  duration_ms: 1.558502
+  ...
+# Subtest: 58. Arquivos obrigatórios do PWA e da arquitetura existem
+ok 72 - 58. Arquivos obrigatórios do PWA e da arquitetura existem
+  ---
+  duration_ms: 5.915033
+  ...
+# Subtest: 59. Manifesto PWA válido e service worker com cache e push
+ok 73 - 59. Manifesto PWA válido e service worker com cache e push
+  ---
+  duration_ms: 0.711902
+  ...
+# Subtest: 60. Identidade visual e status oficiais presentes no CSS
+ok 74 - 60. Identidade visual e status oficiais presentes no CSS
+  ---
+  duration_ms: 0.623607
+  ...
+# Subtest: 61. Campos numéricos são texto editável (sem máscara que trava digitação)
+ok 75 - 61. Campos numéricos são texto editável (sem máscara que trava digitação)
+  ---
+  duration_ms: 0.915236
+  ...
+# Subtest: 62. Fechamento financeiro no painel da farmácia exibe apenas seus próprios dados
+ok 76 - 62. Fechamento financeiro no painel da farmácia exibe apenas seus próprios dados
+  ---
+  duration_ms: 26.417321
+  ...
+# Subtest: 63. Rota real é armazenada em cache e reutilizada (sem nova consulta externa)
+ok 77 - 63. Rota real é armazenada em cache e reutilizada (sem nova consulta externa)
+  ---
+  duration_ms: 3.48076
+  ...
+# Subtest: 64. Provedor de mapas inválido não cai em cálculo local e retorna erro explícito
+ok 78 - 64. Provedor de mapas inválido não cai em cálculo local e retorna erro explícito
+  ---
+  duration_ms: 0.795201
+  ...
+# Subtest: 65. Teste de conectividade dos mapas consulta o provedor (real HTTP) e informa falha quando fora do ar
+ok 79 - 65. Teste de conectividade dos mapas consulta o provedor (real HTTP) e informa falha quando fora do ar
+  ---
+  duration_ms: 3.278343
+  ...
+# Subtest: 66. Confirmação manual de distância exige administrador, motivo e fica auditada
+ok 80 - 66. Confirmação manual de distância exige administrador, motivo e fica auditada
+  ---
+  duration_ms: 6.065723
+  ...
+# Subtest: 67. Webhook da Evolution confirma entrega e recusa token inválido
+ok 81 - 67. Webhook da Evolution confirma entrega e recusa token inválido
+  ---
+  duration_ms: 7.829321
+  ...
+# Subtest: 68. WhatsApp fora do ar NÃO perde entregas: fila persistente com reenvio posterior
+ok 82 - 68. WhatsApp fora do ar NÃO perde entregas: fila persistente com reenvio posterior
+  ---
+  duration_ms: 8.476326
+  ...
+# Subtest: 69. Tentativas e erros ficam registrados no histórico de notificações
+ok 83 - 69. Tentativas e erros ficam registrados no histórico de notificações
+  ---
+  duration_ms: 0.207607
+  ...
+# Subtest: 70. Chaves VAPID são geradas e nunca expostas em texto puro ao cliente
+ok 84 - 70. Chaves VAPID são geradas e nunca expostas em texto puro ao cliente
+  ---
+  duration_ms: 2.802834
+  ...
+# Subtest: 71. Inscrição de dispositivo é persistida e o push é enviado com criptografia válida
+ok 85 - 71. Inscrição de dispositivo é persistida e o push é enviado com criptografia válida
+  ---
+  duration_ms: 10.839074
+  ...
+# Subtest: 72. Notificação de nova entrega dispara Web Push para o administrador
+ok 86 - 72. Notificação de nova entrega dispara Web Push para o administrador
+  ---
+  duration_ms: 10.115927
+  ...
+# Subtest: 73. Inscrição expirada (HTTP 410) é desativada automaticamente
+ok 87 - 73. Inscrição expirada (HTTP 410) é desativada automaticamente
+  ---
+  duration_ms: 10.530278
+  ...
+# Subtest: 74. Chave VAPID não pode ser regenerada sem confirmação explícita
+ok 88 - 74. Chave VAPID não pode ser regenerada sem confirmação explícita
+  ---
+  duration_ms: 5.213737
+  ...
+# Subtest: 75. Encerramento: banco consistente, sem exclusão destrutiva e mocks encerrados
+ok 89 - 75. Encerramento: banco consistente, sem exclusão destrutiva e mocks encerrados
+  ---
+  duration_ms: 0.18698
+  ...
+1..89
+# tests 89
+# suites 0
+# pass 89
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1234.553907
