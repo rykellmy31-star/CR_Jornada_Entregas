@@ -864,7 +864,11 @@ export async function handleApiRequest(request, env) {
 
   if(path.startsWith('/api/private/') || path.startsWith('/api/admin/private/')) return privateRoute(db,{path,method,body,user:currentUser,origin:url.origin,onOfferChange});
   if(currentUser.role==='private_client' && !['/api/push/config','/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path))return jsonResponse({error:'Acesso negado.'},403);
-  if(path.startsWith('/api/courier/') || path.startsWith('/api/admin/couriers')) return courierRoute(db,{path,method,body,user:currentUser,origin:url.origin});
+  if(path.startsWith('/api/courier/') || path.startsWith('/api/admin/couriers')) {
+    const response=await courierRoute(db,{path,method,body,user:currentUser,origin:url.origin});
+    if(response.ok&&method==='POST'&&/^\/api\/courier\/deliveries\/\d+\/counter$/.test(path))await onOfferChange();
+    return response;
+  }
   if(currentUser.role==='courier' && !['/api/push/config','/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path)) return jsonResponse({error:'Acesso negado.'},403);
 
   // ===========================================================================
