@@ -133,7 +133,38 @@ async function notify(db,d,u,status){
  await run(db,"INSERT INTO internal_notifications(target_role,target_pharmacy_id,type,title,message,delivery_id) VALUES('pharmacy',?,'STATUS_ENTREGA',?,?,?)",d.pharmacy_id,'Pedido '+d.order_code+': '+status.replaceAll('_',' '),'Acompanhe no painel.',d.id);
  try{await sendPushToAudience(db,{audience:{role:'pharmacy',pharmacyId:d.pharmacy_id},notificationType:'STATUS_ENTREGA',deliveryId:d.id,payload:{title:'Atualização '+d.order_code,body:status.replaceAll('_',' '),url:'/?deliveryId='+d.id,deliveryId:d.id}})}catch(e){console.error(e.message)}
 }
+export const NATIVE_DEFAULTS=Object.freeze({tone:'standard',vibration:'standard',online_color:'#009568',offline_color:'#70757E',bubble_top:'CR',bubble_bottom:'ENTREGAS',offer_title:'Nova entrega',gps_capture_seconds:15,gps_moving_seconds:10,gps_stopped_seconds:30});
+export function nativePreferences(body={}){
+ const out={...NATIVE_DEFAULTS};
+ for(const k of Object.keys(out)){
+  if(!Object.hasOwn(body,k))continue;
+  const v=body[k];if(k==='tone'||k==='vibration'){if(!['standard','gentle','strong'].includes(v))throw Error('Perfil inválido: '+k);}
+  else if(k.endsWith('_color')){if(typeof v!=='string'||!/^#[0-9a-f]{6}$/i.test(v))throw Error('Cor inválida.');}
+  else if(['bubble_top','bubble_bottom','offer_title'].includes(k)){if(typeof v!=='string'||v.trim().length<1||v.length>(k==='offer_title'?40:10)||/[\x00-\x1f\x7f]/.test(v))throw Error('Texto inválido: '+k);}
+  else {const ranges={gps_capture_seconds:[5,30],gps_moving_seconds:[10,30],gps_stopped_seconds:[30,60]},[lo,hi]=ranges[k];if(!Number.isInteger(v)||v<lo||v>hi)throw Error('Intervalo inválido: '+k);}
+  out[k]=typeof v==='string'?v.trim():v;
+ }
+ return out;
+}
+async function nativeConfig(db){
+ const exists=await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='courier_native_config'");
+ if(!exists)return {...NATIVE_DEFAULTS};
+ const row=await one(db,'SELECT config_json FROM courier_native_config WHERE id=1');
+ try{return nativePreferences(JSON.parse(row?.config_json||'{}'))}catch{return {...NATIVE_DEFAULTS}}
+}
+
 export async function route(db,{path,method,body,user,origin}){
+ if(path==='/api/admin/couriers/native-config'){
+  if(user.role!=='admin')return err('Acesso negado.',403);
+  if(method==='GET')return ok({config:await nativeConfig(db),defaults:NATIVE_DEFAULTS});
+  if(method==='PUT'){
+   let config;try{config=nativePreferences({...await nativeConfig(db),...body});}catch(e){return err(e.message);}
+   await db.prepare("CREATE TABLE IF NOT EXISTS courier_native_config (id INTEGER PRIMARY KEY CHECK(id=1),config_json TEXT NOT NULL)").run();
+   await run(db,'INSERT INTO courier_native_config(id,config_json) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET config_json=excluded.config_json',JSON.stringify(config));
+   return ok({ok:true,config});
+  }
+  return err('Método inválido.',405);
+ }
  if(path==='/api/admin/couriers/initialize'&&method==='POST'){
   if(user.role!=='admin')return err('Acesso negado.',403);
   if(await ready(db))return ok({ok:true,already:true});
@@ -235,7 +266,7 @@ export async function route(db,{path,method,body,user,origin}){
  if(path==='/api/courier/native-state'&&method==='GET'){
   const c=await one(db,'SELECT available,push_enabled FROM couriers WHERE user_id=?',uid);
   const jobs=await one(db,"SELECT count(*) AS total FROM deliveries WHERE courier_user_id=? AND status IN "+active,uid);
-  return ok({available:!!c?.available,active_count:Number(jobs?.total||0),alerts:!!c?.push_enabled});
+  return ok({available:!!c?.available,active_count:Number(jobs?.total||0),alerts:!!c?.push_enabled,native_config:await nativeConfig(db).catch(()=>({...NATIVE_DEFAULTS}))});
  }
  if(path==='/api/courier/me'&&method==='GET')return ok({courier:await one(db,'SELECT * FROM couriers WHERE user_id=?',uid)});
  if(path==='/api/courier/availability'&&method==='PUT'){await run(db,'UPDATE couriers SET available=? WHERE user_id=?',body.available?1:0,uid);if(!body.available)await run(db,"UPDATE courier_offers SET state='EXPIRED',expires_at=datetime('now') WHERE courier_user_id=? AND state='OPEN'",uid);else {const cfg=await settings(db);if(cfg.mode!=='MANUAL')await processOffers(db,origin)}return ok({ok:true})}

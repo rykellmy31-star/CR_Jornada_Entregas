@@ -1948,3 +1948,6 @@ test('versão visível corresponde ao bundle carregado e ao service worker',()=>
 
 
 test('crédito do desenvolvedor aparece no rodapé e no menu',()=>{const app=fs.readFileSync(path.join(ROOT,'public/app.js'),'utf8');assert.ok(app.includes('Desenvolvido por Carlos Rykellmy Santos Correia'));assert.ok(app.includes('${mobileItems}${developerCredit}${versionLabel}'));assert.ok(app.includes('cr-sidebar-credit'));});
+
+
+test('configuração nativa limita valores e rejeita perfis inválidos',async()=>{const {nativePreferences,NATIVE_DEFAULTS}=await import('../src/backend/couriers.js');assert.deepEqual(nativePreferences(),NATIVE_DEFAULTS);assert.equal(nativePreferences({gps_capture_seconds:5,tone:'gentle'}).tone,'gentle');for(const b of [{gps_moving_seconds:1},{gps_stopped_seconds:90},{online_color:'url(foo)'},{tone:'https://bad'},{bubble_top:'xxxxxxxxxxx'},{offer_title:'bad\ntext'}])assert.throws(()=>nativePreferences(b));});

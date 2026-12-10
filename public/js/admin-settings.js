@@ -6,13 +6,26 @@ import { api, checked, dateTimeBR, downloadText, emptyState, esc, field, playChi
 import {enablePushNotifications} from './push-client.js';
 
 export async function render(root) {
-  const [audit, settings, push] = await Promise.all([
+  const [audit, settings, push, native] = await Promise.all([
     api('/api/system/audit-logs'),
     api('/api/notifications'),
-    api('/api/push/config')
+    api('/api/push/config'),
+    api('/api/admin/couriers/native-config')
   ]);
 
+  const nc=native.config, profiles=[['standard','Padrão'],['gentle','Suave'],['strong','Intenso']];
+  const profile=(key,label)=>'<div class="form-group"><label class="form-label">'+label+'</label><select class="form-input" data-native="'+key+'">'+profiles.map(([v,l])=>'<option value="'+v+'" '+(nc[key]===v?'selected':'')+'>'+l+'</option>').join('')+'</select></div>';
+  const nf=(key,label,type,min,max)=>'<div class="form-group"><label class="form-label">'+label+'</label><input class="form-input" data-native="'+key+'" type="'+type+'" value="'+esc(nc[key])+'" '+(type==='number'?'min="'+min+'" max="'+max+'" step="1"':type==='text'?'maxlength="'+max+'"':'')+'></div>';
   root.innerHTML = `
+    <div class="card">
+      <div class="card-header"><div class="card-title">📱 Aplicativo do entregador — configuração remota</div></div>
+      <div class="card-body">
+       <p class="form-hint">Disponível no APK 1.0.5 ou posterior. As alterações chegam com a próxima consulta do aplicativo. Permissões, modo silencioso e Não Perturbe são respeitados.</p>
+       <div class="form-grid">${profile('tone','Toque de oferta')}${profile('vibration','Vibração')}${nf('online_color','Bolinha online','color')}${nf('offline_color','Bolinha offline','color')}${nf('bubble_top','Texto superior','text',0,10)}${nf('bubble_bottom','Texto inferior','text',0,10)}${nf('offer_title','Título do alerta','text',0,40)}${nf('gps_capture_seconds','Captura GPS (5–30 s)','number',5,30)}${nf('gps_moving_seconds','Envio em movimento (10–30 s)','number',10,30)}${nf('gps_stopped_seconds','Envio parado (30–60 s)','number',30,60)}</div>
+       <button class="btn btn-accent" id="st-native-save">Salvar configuração</button> <button class="btn btn-outline" id="st-native-reset">Restaurar padrão</button>
+       <p class="form-hint">Os três perfis de toque são incorporados no APK; não há upload de áudio externo.</p>
+      </div>
+    </div>
     <div class="card">
       <div class="card-header"><div class="card-title">🔔 Notificações Push (app fechado)</div></div>
       <div class="card-body">
@@ -127,6 +140,11 @@ export async function render(root) {
       </div>
     </div>`;
 
+  document.getElementById('st-native-reset').onclick=()=>root.querySelectorAll('[data-native]').forEach(el=>el.value=native.defaults[el.dataset.native]);
+  document.getElementById('st-native-save').onclick=async e=>{
+   const btn=e.currentTarget,body={};for(const el of root.querySelectorAll('[data-native]')){if(!el.checkValidity()||!el.value.trim()){el.reportValidity();return toast('Confira os campos.','error')}body[el.dataset.native]=el.type==='number'?Number(el.value):el.value;}
+   btn.disabled=true;try{await api('/api/admin/couriers/native-config',{method:'PUT',body});toast('Configuração do aplicativo salva.');}catch(err){toast(err.message,'error')}finally{btn.disabled=false}
+  };
   document.getElementById('st-real-push-enable').onclick=async e=>{
     const btn=e.currentTarget,enable=!(push.enabled&&push.has_keys);
     if(!enable&&!window.confirm('Desativar as notificações Push para todos os dispositivos?'))return;
