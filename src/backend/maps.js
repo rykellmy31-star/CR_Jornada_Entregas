@@ -191,7 +191,13 @@ async function fetchOsrmRoute(db, cfg, originLat, originLng, destLat, destLng) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const resp = await fetch(url, { headers: { 'User-Agent': USER_AGENT }, signal: controller.signal });
+    const headers = { 'User-Agent': USER_AGENT };
+    // A chave OSRM dedicada só sai para o domínio próprio, nunca para o servidor público.
+    if (cfg?.maps_provider === 'osrm' && new URL(base).origin === 'https://rotas.crjornada.com') {
+      const key = String(cfg?.maps_api_key || '').trim();
+      if (key) headers.Authorization = 'Bearer ' + key;
+    }
+    const resp = await fetch(url, { headers, redirect: 'error', signal: controller.signal });
 
     if (!resp.ok) {
       const errText = await resp.text().catch(() => '');

@@ -55,10 +55,10 @@ export async function render(root) {
             ],
             value: c.maps_provider
           })}
-          ${field('Chave da API (OpenRouteService)', 'mp-key', {
+          ${field('Chave da API (OpenRouteService ou OSRM próprio)', 'mp-key', {
             value: '',
             attrs: 'placeholder="Deixe em branco para manter"',
-            hint: c.has_api_key ? `Chave atual: ${c.masked_api_key}` : 'Gratuita em openrouteservice.org'
+            hint: c.has_api_key ? `Chave atual: ${c.masked_api_key}` : 'Para OSRM próprio, use a chave gerada na VPS'
           })}
           ${field('URL base OpenRouteService', 'mp-ors-url', { value: c.maps_base_url })}
           ${field('URL base OSRM', 'mp-osrm-url', { value: c.osrm_base_url })}
