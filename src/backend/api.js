@@ -706,11 +706,25 @@ export async function handleApiRequest(request, env) {
   }
 
   if (path === '/api/auth/login' && method === 'POST') {
-    const username = String(body.username || '').trim().toLowerCase();
+    let username = String(body.username || '').trim().toLowerCase();
     const password = String(body.password || '');
 
     if (!username || !password) {
       return jsonResponse({ error: 'Informe o usuário e a senha.' }, 400);
+    }
+
+    // Preserve existing staff usernames and email logins; only clients get phone aliases.
+    let user = await db.prepare("SELECT * FROM users WHERE lower(username) = ? OR (email IS NOT NULL AND email != '' AND lower(email) = ?)").bind(username, username).first();
+    if (/^\+?[\d\s().-]+$/.test(username)) {
+      const digits = username.replace(/\D/g, '');
+      const phone = digits.length === 10 || digits.length === 11 ? '55'+digits : digits;
+      if (/^55\d{10,11}$/.test(phone)) {
+        if (!user) {
+          const candidate = await db.prepare('SELECT * FROM users WHERE username = ?').bind(phone).first();
+          if(candidate && await privateProfile(db,candidate.id))user=candidate;
+        }
+        if(user && user.username===phone && await privateProfile(db,user.id))username=phone;
+      }
     }
 
     // Proteção contra tentativas excessivas de login (Rate Limit / Lockout)
@@ -732,11 +746,6 @@ export async function handleApiRequest(request, env) {
         );
       }
     }
-
-    const user = await db
-      .prepare("SELECT * FROM users WHERE lower(username) = ? OR (email IS NOT NULL AND email != '' AND lower(email) = ?)")
-      .bind(username, username)
-      .first();
 
     let valid = false;
     if (user && user.is_active) {
