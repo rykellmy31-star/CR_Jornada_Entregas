@@ -85,7 +85,7 @@ export async function ready(db){return Boolean(await one(db,"SELECT name FROM sq
 export async function isCourier(db,id){return await ready(db)&&Boolean(await one(db,'SELECT user_id FROM couriers WHERE user_id=?',id))}
 async function settings(db){return one(db,'SELECT * FROM courier_settings WHERE id=1')}
 async function ensureDeclines(db){await db.prepare("CREATE TABLE IF NOT EXISTS courier_offer_declines(delivery_id INTEGER NOT NULL REFERENCES deliveries(id) ON DELETE CASCADE,user_id INTEGER NOT NULL REFERENCES couriers(user_id) ON DELETE CASCADE,PRIMARY KEY(delivery_id,user_id))").run()}
-async function offer(db,id,uid,cfg){await ensureDeclines(db);if(await one(db,'SELECT 1 FROM courier_offer_declines WHERE delivery_id=? AND user_id=?',id,uid))return;await run(db,"INSERT INTO courier_offers(delivery_id,courier_user_id,whatsapp_at,expires_at) SELECT ?,?,datetime('now',?),datetime('now',?) WHERE EXISTS(SELECT 1 FROM deliveries WHERE id=? AND status='AGUARDANDO_ATENDIMENTO' AND courier_user_id IS NULL) AND (?<>'AUTO' OR NOT EXISTS(SELECT 1 FROM courier_offers WHERE delivery_id=? AND state='OPEN' AND expires_at>datetime('now'))) ON CONFLICT(delivery_id,courier_user_id) DO UPDATE SET state='OPEN',expires_at=excluded.expires_at WHERE courier_offers.state IN ('EXPIRED','CLOSED')",id,uid,'+'+cfg.whatsapp_delay_seconds+' seconds','+'+Math.max(cfg.mode==='FREE'?180:30,cfg.offer_timeout_seconds)+' seconds',id,cfg.mode,id)}
+async function offer(db,id,uid,cfg){await ensureDeclines(db);if(await one(db,'SELECT 1 FROM courier_offer_declines WHERE delivery_id=? AND user_id=?',id,uid))return;await run(db,"INSERT INTO courier_offers(delivery_id,courier_user_id,whatsapp_at,expires_at) SELECT ?,?,datetime('now',?),datetime('now',?) WHERE EXISTS(SELECT 1 FROM deliveries WHERE id=? AND status='AGUARDANDO_ATENDIMENTO' AND courier_user_id IS NULL) AND (?<>'AUTO' OR NOT EXISTS(SELECT 1 FROM courier_offers WHERE delivery_id=? AND state='OPEN' AND expires_at>datetime('now'))) ON CONFLICT(delivery_id,courier_user_id) DO UPDATE SET state='OPEN',expires_at=excluded.expires_at,whatsapp_at=CASE WHEN courier_offers.whatsapp_state='PENDING' THEN excluded.whatsapp_at ELSE courier_offers.whatsapp_at END WHERE courier_offers.state IN ('EXPIRED','CLOSED')",id,uid,'+'+cfg.whatsapp_delay_seconds+' seconds','+'+Math.max(cfg.mode==='FREE'?180:30,cfg.offer_timeout_seconds)+' seconds',id,cfg.mode,id)}
 export async function distribute(db,id){
  if(!await ready(db))return;
  const cfg=await settings(db);if(!cfg||cfg.mode==='MANUAL')return;await ensureDeclines(db);
@@ -306,6 +306,28 @@ export async function route(db,{path,method,body,user,origin}){
   const expected=body?.expected_pay===undefined?null:Number(body.expected_pay);if(expected!==null&&(!Number.isFinite(expected)||expected<0))return err('Valor de aceite inválido.');
   if(!changed(await run(db,"UPDATE deliveries AS d SET courier_user_id=?,courier_pay=(SELECT "+pay+" FROM couriers c WHERE c.user_id=?),status='ENTREGA_ACEITA',accepted_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND status=? AND courier_user_id IS NULL AND EXISTS(SELECT 1 FROM courier_offers o JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id WHERE o.delivery_id=d.id AND o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND c.available=1 AND u.is_active=1) AND (? IS NULL OR round((SELECT "+pay+" FROM couriers c WHERE c.user_id=?),2)=?)",uid,uid,id,P,uid,expected,uid,expected)))return err('Oferta encerrada, aceita por outro motoboy ou valor alterado. Atualize a lista.',409);
   await run(db,"UPDATE courier_offers SET state=CASE WHEN courier_user_id=? THEN 'ACCEPTED' ELSE 'CLOSED' END WHERE delivery_id=? AND state='OPEN'",uid,id);await notify(db,d,user,'ENTREGA_ACEITA');return ok({ok:true});
+ }
+ const abandon=path.match(/^\/api\/courier\/deliveries\/(\d+)\/abandon$/);
+ if(abandon&&method==='POST'){
+  const id=Number(abandon[1]),reasons={MISTAKE:'Aceitei por engano',PAY:'Valor da corrida',UNEXPECTED:'Imprevisto pessoal',VEHICLE:'Problema com o veículo',ADDRESS:'Problema com o endereço',OTHER:'Outro motivo'};
+  const reason=body?.reason,detail=typeof body?.detail==='string'?body.detail.trim():'';
+  if(typeof reason!=='string'||!Object.hasOwn(reasons,reason)||detail.length>300||(reason==='OTHER'&&!detail))return err('Informe um motivo válido para abandonar a corrida.');
+  const d=await one(db,'SELECT * FROM deliveries WHERE id=? AND courier_user_id=?',id,uid);
+  if(!d)return err('Entrega não encontrada.',404);
+  if(d.status!=='ENTREGA_ACEITA'||d.collected_at)return err('Após a coleta, solicite ajuda à administração para transferir a encomenda com segurança.',409);
+  await ensureDeclines(db);await dispatchPolicy(db);
+  const note='Corrida abandonada: '+reasons[reason]+(detail?' — '+detail:'');
+  const result=await db.batch([
+   q(db,"UPDATE deliveries SET courier_user_id=NULL,courier_pay=0,status='AGUARDANDO_ATENDIMENTO',accepted_at=NULL,updated_at=datetime('now') WHERE id=? AND courier_user_id=? AND status='ENTREGA_ACEITA' AND collected_at IS NULL",id,uid),
+   q(db,"INSERT INTO delivery_status_history(delivery_id,previous_status,new_status,changed_by_user_id,changed_by_name,notes) SELECT ?,'ENTREGA_ACEITA','AGUARDANDO_ATENDIMENTO',?,?,? WHERE changes()>0",id,uid,user.name,note),
+   q(db,"INSERT INTO courier_offer_declines(delivery_id,user_id) SELECT ?,? WHERE changes()>0 ON CONFLICT(delivery_id,user_id) DO UPDATE SET user_id=excluded.user_id",id,uid),
+   q(db,"INSERT INTO internal_notifications(target_role,type,title,message,delivery_id) SELECT 'admin','CORRIDA_ABANDONADA',?,?,? WHERE changes()>0",'Corrida abandonada: '+d.order_code,note,id),
+   q(db,"INSERT INTO internal_notifications(target_role,target_pharmacy_id,type,title,message,delivery_id) SELECT 'pharmacy',?,'STATUS_ENTREGA',?,?,? WHERE changes()>0",d.pharmacy_id,'Entrega aguardando novo entregador','O entregador desistiu. A entrega não foi cancelada.',id),
+   q(db,"UPDATE courier_offers SET state='CLOSED',push_state='PENDING',whatsapp_state='PENDING' WHERE delivery_id=? AND changes()>0",id)
+  ]);
+  if(!changed(result[0]))return err('A entrega mudou de situação. Atualize a lista.',409);
+  try{await run(db,'DELETE FROM courier_offer_reminders WHERE offer_id IN (SELECT id FROM courier_offers WHERE delivery_id=?)',id);await distribute(db,id);await processOffers(db,origin)}catch(e){console.error('Redistribuição da corrida:',e.message)}
+  return ok({ok:true,status:P});
  }
  const st=path.match(/^\/api\/courier\/deliveries\/(\d+)\/status$/);
  if(st&&method==='PATCH'){

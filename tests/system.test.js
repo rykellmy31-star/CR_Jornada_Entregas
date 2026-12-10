@@ -1710,6 +1710,19 @@ test('Entregadores: cadastro, isolamento e aceite atômico de oferta concorrente
  assert.equal((await call('PATCH','/api/courier/deliveries/1/status',{status:'PEDIDO_COLETADO'},logins[loser].data.token)).status,404);
  assert.equal((await call('PATCH','/api/courier/deliveries/1/status',{status:'PEDIDO_COLETADO'},logins[winner].data.token)).status,200);
  assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=1').first()).courier_pay,7);
+ assert.equal((await call('POST','/api/courier/deliveries/1/abandon',{reason:'PAY'},logins[winner].data.token)).status,409);
+ await local.prepare("UPDATE courier_settings SET mode='FREE' WHERE id=1").run();
+ await local.prepare("INSERT INTO deliveries(id,order_code,pharmacy_id,customer_name,street,origin_lat,origin_lng,dest_lat,dest_lng,billing_mode,billed_distance_km,status,courier_user_id,courier_pay,accepted_at) VALUES(2,'T2',1,'Cliente','Rua',1,1,2,2,'PER_KM',2,'ENTREGA_ACEITA',?,7,datetime('now'))").bind(logins[winner].data.user.id).run();
+ assert.equal((await call('POST','/api/courier/deliveries/2/abandon',{reason:'PAY'},logins[loser].data.token)).status,404);
+ assert.equal((await call('POST','/api/courier/deliveries/2/abandon',{reason:'OTHER'},logins[winner].data.token)).status,400);
+ assert.equal((await call('POST','/api/courier/deliveries/2/abandon',{reason:'MISTAKE'},logins[winner].data.token)).status,200);
+ const abandoned=await local.prepare('SELECT status,courier_user_id,courier_pay,accepted_at FROM deliveries WHERE id=2').first();
+ assert.equal(abandoned.status,'AGUARDANDO_ATENDIMENTO');assert.equal(abandoned.courier_user_id,null);assert.equal(abandoned.courier_pay,0);assert.equal(abandoned.accepted_at,null);
+ const history=await local.prepare('SELECT notes FROM delivery_status_history WHERE delivery_id=2 ORDER BY id DESC LIMIT 1').first();assert.match(history.notes,/Aceitei por engano/);
+ assert.equal((await call('POST','/api/courier/deliveries/2/abandon',{reason:'PAY'},logins[winner].data.token)).status,404);
+ assert.equal((await call('POST','/api/courier/deliveries/2/accept',{},logins[winner].data.token)).status,409);
+ assert.equal((await call('POST','/api/courier/deliveries/2/accept',{},logins[loser].data.token)).status,200);
+
  assert.equal((await call('DELETE','/api/admin/couriers/'+logins[winner].data.user.id,undefined,token)).status,409);
  assert.equal((await call('DELETE','/api/admin/couriers/'+logins[loser].data.user.id,undefined,logins[loser].data.token)).status,403);
  assert.equal((await call('POST','/api/admin/couriers',{name:'Sem histórico',username:'mototres',password:'SenhaForte#2026',whatsapp:'5573999991111',pay_mode:'FIXED',pay_rate:7},token)).status,201);
