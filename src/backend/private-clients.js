@@ -2,7 +2,7 @@ import {generateSalt,hashPassword,generateSessionToken} from './crypto.js';
 import {calculateFullStreetRoute,searchAddresses,reverseAddress} from './maps.js';
 import {enqueueWhatsAppNotification} from './whatsapp.js';
 import {sendPushToAudience} from './push.js';
-import {distribute,processOffers,dispatchPolicy,ready as courierReady} from './couriers.js';
+import {distribute,processOffers,dispatchPolicy,ready as courierReady,counterList,decideCounter} from './couriers.js';
 const schema=["CREATE TABLE IF NOT EXISTS private_settings (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0, group_id INTEGER REFERENCES pharmacies(id), pricing_json TEXT NOT NULL DEFAULT '{\"mode\":\"BAND\",\"fixed\":4,\"km_rate\":3,\"minimum\":0,\"max_km\":4,\"bands\":[{\"up_to\":4,\"price\":4}],\"extra_package\":0,\"max_packages\":5,\"medium_extra\":0,\"large_extra\":0,\"max_weight_kg\":10}')","INSERT OR IGNORE INTO private_settings(id) VALUES(1)","CREATE TABLE IF NOT EXISTS private_clients (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, phone TEXT NOT NULL UNIQUE, approved INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')))","CREATE TABLE IF NOT EXISTS private_quotes (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, details_json TEXT NOT NULL, expires_at TEXT NOT NULL)","CREATE INDEX IF NOT EXISTS idx_private_quotes_user ON private_quotes(user_id,expires_at)","CREATE TABLE IF NOT EXISTS private_orders (delivery_id INTEGER PRIMARY KEY REFERENCES deliveries(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), pickup_address TEXT NOT NULL, pickup_contact TEXT NOT NULL, pickup_phone TEXT NOT NULL, package_count INTEGER NOT NULL, package_size TEXT NOT NULL, weight_kg REAL NOT NULL, package_description TEXT NOT NULL, price_json TEXT NOT NULL)","CREATE INDEX IF NOT EXISTS idx_private_orders_user ON private_orders(user_id,delivery_id)","CREATE TABLE IF NOT EXISTS private_registration_limits (bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at TEXT NOT NULL)"];
 const q=(db,s,...p)=>db.prepare(s).bind(...p);
 const one=(db,s,...p)=>q(db,s,...p).first();
@@ -83,8 +83,16 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   const p=JSON.parse(c.pricing_json);
   return json({enabled:true,approved:true,pricing:{max_packages:p.max_packages,max_weight_kg:p.max_weight_kg,max_km:p.max_km}});
  }
- if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track','/api/guest/address','/api/guest/reverse','/api/guest/cancel','/api/guest/boost'].includes(path))return err('Rota não encontrada.',404);
+ if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track','/api/guest/address','/api/guest/reverse','/api/guest/cancel','/api/guest/boost','/api/guest/counter'].includes(path))return err('Rota não encontrada.',404);
  if(!await privateReady(db))return err('Serviço indisponível.',503);
+ if(path==='/api/guest/counter'){
+  const token=str(body.token,100);if(!/^crj_[0-9a-f]{64}$/.test(token))return err('Link inválido.',404);
+  if(!await guestLimit(db,'counter',ip,30))return err('Muitas tentativas.',429);
+  const u=await guestUser(db);if(!u)return err('Pedido não encontrado.',404);
+  const d=await one(db,'SELECT d.id FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+token,u.id);
+  if(!d)return err('Pedido não encontrado.',404);
+  return decideCounter(db,d.id,u.id,Number(body.proposal_id),body.decision,body.expected_total);
+ }
  if(path==='/api/guest/boost'){
   const token=str(body.token,100);if(!/^crj_[0-9a-f]{64}$/.test(token))return err('Link inválido.',404);
   if(!await guestLimit(db,'boost',ip,30))return err('Muitas tentativas.',429);
@@ -107,8 +115,8 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   if(!/^crj_[0-9a-f]{64}$/.test(token))return err('Link inválido.',404);
   if(!await guestLimit(db,'track',ip,180))return err('Muitas consultas. Tente mais tarde.',429);
   const u=await guestUser(db);if(!u)return err('Pedido não encontrado.',404);
-  const d=await one(db,'SELECT d.order_code,d.status,d.final_delivery_fee,d.billed_distance_km,d.created_at,d.updated_at FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+token,u.id);
-  return d?json({delivery:{...d,...await boostInfo(db,d)}}):err('Pedido não encontrado.',404);
+  const d=await one(db,'SELECT d.id,d.order_code,d.status,d.final_delivery_fee,d.billed_distance_km,d.created_at,d.updated_at FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+token,u.id);
+  return d?json({delivery:{...d,...await boostInfo(db,d),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[]}}):err('Pedido não encontrado.',404);
  }
  if(!await guestEnabled(db))return err('Pedidos sem cadastro indisponíveis.',403);
  if(path==='/api/guest/reverse'){
@@ -216,8 +224,10 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false}
  if(path==='/api/private/me'&&method==='GET')return json({approved:!!profile.approved,enabled:!!c.enabled,pricing:JSON.parse(c.pricing_json)});
  if(path==='/api/private/orders'&&method==='GET'){
   const list=await all(db,'SELECT d.id,d.order_code,d.status,d.street,d.address_number,d.neighborhood,d.customer_name,d.final_delivery_fee,d.billed_distance_km,d.created_at,o.pickup_address,o.package_count,o.package_size FROM private_orders o JOIN deliveries d ON d.id=o.delivery_id WHERE o.user_id=? ORDER BY d.id DESC LIMIT 100',user.id);
-  const policy=await dispatchPolicy(db);const enriched=await Promise.all(list.map(async d=>({...d,...await boostInfo(db,d,policy)})));return json({orders:enriched});
+  const policy=await dispatchPolicy(db);const enriched=await Promise.all(list.map(async d=>({...d,...await boostInfo(db,d,policy),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[]})));return json({orders:enriched});
  }
+ const counter=path.match(/^\/api\/private\/orders\/(\d+)\/counter$/);
+ if(counter&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return decideCounter(db,Number(counter[1]),user.id,Number(body.proposal_id),body.decision,body.expected_total)}
  const boost=path.match(/^\/api\/private\/orders\/(\d+)\/boost$/);
  if(boost&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return boostPrivateOrder(db,Number(boost[1]),user.id,body,origin)}
  if(!profile.approved||(!c.enabled&&!path.endsWith('/cancel')))return err('Novas solicitações indisponíveis. Aguarde a aprovação ou contate o administrador.',403);
