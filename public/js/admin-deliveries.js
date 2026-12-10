@@ -65,8 +65,8 @@ export async function render(root) {
             ],
             value: filters.status
           })}
-          ${field('Farmácia', 'f-pharmacy', {
-            options: [{ value: '', label: 'Todas as farmácias' }, ...pharmacies.map((p) => ({ value: p.id, label: p.trade_name }))],
+          ${field('Estabelecimento', 'f-pharmacy', {
+            options: [{ value: '', label: 'Todas as estabelecimentos' }, ...pharmacies.map((p) => ({ value: p.id, label: p.trade_name }))],
             value: filters.pharmacyId
           })}
           ${field('Data inicial', 'f-start', { type: 'date', value: filters.startDate })}
@@ -86,7 +86,7 @@ export async function render(root) {
           ${list.length
             ? `<table class="data-table">
               <thead><tr>
-                <th>Pedido</th><th>Farmácia</th><th>Cliente</th><th>Endereço</th><th>Distância</th>
+                <th>Pedido</th><th>Estabelecimento</th><th>Cliente</th><th>Endereço</th><th>Distância</th>
                 <th>Valor entrega</th><th>Status</th><th>Espera</th><th>Ações</th>
               </tr></thead>
               <tbody>${list
@@ -247,6 +247,7 @@ export async function openDetailModal(deliveryId, root) {
         <span class="status-badge status-ENTREGA_ACEITA">${esc(BILLING_LABELS[d.billing_mode] || d.billing_mode)}</span>
       </div>
 
+      ${d.private_pickup?`<div class="card" style="margin:12px 0"><div class="card-body"><strong>Ponto de coleta</strong><p>${esc(d.private_pickup.pickup_address)}</p><p>${esc(d.private_pickup.pickup_contact)} · ${esc(d.private_pickup.pickup_phone)}</p><p>${d.private_pickup.package_count} pacote(s) · ${esc(d.private_pickup.package_size)} · ${d.private_pickup.weight_kg} kg</p><p>${esc(d.private_pickup.package_description)}</p><a class="btn btn-outline btn-sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.origin_lat+','+d.origin_lng)}" target="_blank" rel="noopener">Mapa da coleta</a></div></div>`:''}
       <div class="form-grid">
         <div><div class="kpi-label">Cliente</div><div style="font-weight:700">${esc(d.customer_name)}</div>
              <div class="form-hint">${esc(d.customer_phone || 'Sem telefone')}</div></div>
@@ -302,9 +303,9 @@ export async function openDetailModal(deliveryId, root) {
     footer: `
       ${action ? `<button class="btn ${action.css}" id="dt-action">${action.label}</button>` : ''}
       ${d.status !== 'CANCELADA' && d.status !== 'ENTREGUE' ? '<button class="btn btn-danger" id="dt-cancel">Cancelar entrega</button>' : ''}
-      <button class="btn btn-outline" id="dt-edit">Editar informações</button>
+      ${d.private_pickup?'':'<button class="btn btn-outline" id="dt-edit">Editar informações</button>'}
       ${
-        state.user?.role === 'admin' && !d.closing_id && d.status !== 'CANCELADA'
+        state.user?.role === 'admin' && !d.private_pickup && !d.closing_id && d.status !== 'CANCELADA'
           ? '<button class="btn btn-outline" id="dt-manual-distance">📐 Confirmar distância manual</button>'
           : ''
       }
@@ -362,7 +363,7 @@ export async function openDetailModal(deliveryId, root) {
   document.getElementById('dt-cancel')?.addEventListener('click', async () => {
     await changeStatus(d.id, 'CANCELADA', root);
   });
-  document.getElementById('dt-edit').onclick = () => openEditModal(d, root);
+  if(document.getElementById('dt-edit'))document.getElementById('dt-edit').onclick = () => openEditModal(d, root);
 }
 
 async function openEditModal(d, root) {

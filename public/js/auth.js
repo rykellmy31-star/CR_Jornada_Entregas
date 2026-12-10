@@ -48,12 +48,14 @@ export async function renderAuth(onAuthenticated) {
       </div>
       <button class="btn btn-accent btn-lg" type="submit" style="width:100%" id="login-btn">Entrar no sistema</button>
       <p class="form-hint" style="text-align:center;margin-top:12px">
-        Acesso restrito ao proprietário, às farmácias e aos entregadores cadastrados.
+        Acesso para estabelecimentos, entregadores e clientes.
       </p>
+      ${bootstrap.private_signup_enabled?'<button class="btn btn-outline" type="button" id="client-register" style="width:100%;margin-top:12px">Criar conta de cliente</button>':''}
     </form>`,
     `<span>Sistema seguro · LGPD</span><span>${esc(bootstrap.timezone || 'America/Bahia')}</span>`
   );
 
+  document.getElementById('client-register')?.addEventListener('click',()=>renderClientRegistration(onAuthenticated));
   document.getElementById('login-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const btn = document.getElementById('login-btn');
@@ -134,4 +136,11 @@ function renderSetup(onAuthenticated) {
       btn.textContent = 'Criar conta e acessar';
     }
   });
+}
+
+function renderClientRegistration(onAuthenticated){
+ const app=document.getElementById('app');
+ app.innerHTML=shell('<form id="client-signup"><div class="form-group"><label class="form-label" for="cs-name">Nome completo</label><input class="form-input" id="cs-name" required autocomplete="name"></div><div class="form-group"><label class="form-label" for="cs-phone">WhatsApp com DDD</label><input class="form-input" id="cs-phone" type="tel" required autocomplete="tel"></div><div class="form-group"><label class="form-label" for="cs-pass">Senha (mínimo 10 caracteres)</label><input class="form-input" id="cs-pass" type="password" minlength="10" required autocomplete="new-password"></div><p class="form-hint">O cadastro fica pendente até o administrador confirmar o seu contato. Use o WhatsApp com 55 + DDD + número para entrar.</p><button class="btn btn-accent" type="submit">Criar conta</button> <button class="btn btn-outline" type="button" id="cs-back">Voltar</button></form>');
+ document.getElementById('cs-back').onclick=()=>renderAuth(onAuthenticated);
+ document.getElementById('client-signup').onsubmit=async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('button[type=submit]');btn.disabled=true;try{await api('/api/auth/register-client',{method:'POST',body:{name:document.getElementById('cs-name').value,phone:document.getElementById('cs-phone').value,password:document.getElementById('cs-pass').value}});toast('Cadastro enviado. Aguarde a aprovação.');await renderAuth(onAuthenticated)}catch(e){toast(e.message,'error')}finally{btn.disabled=false}};
 }

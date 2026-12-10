@@ -116,6 +116,9 @@ export async function route(db,{path,method,body,user,origin}){
  if(path==='/api/courier/deliveries'&&method==='GET'){
   const offers=await all(db,"SELECT d.id,d.order_code,d.neighborhood,d.billed_distance_km,p.trade_name AS pharmacy_name,"+pay+" AS courier_pay,o.expires_at FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id JOIN couriers c ON c.user_id=o.courier_user_id WHERE o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status=? AND d.courier_user_id IS NULL AND c.available=1",uid,P);
   const deliveries=await all(db,'SELECT d.id,d.order_code,d.status,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.complement,d.reference_point,d.payment_method,d.merchandise_value,d.change_needed,d.dest_lat,d.dest_lng,d.courier_pay,p.trade_name AS pharmacy_name,p.street AS pharmacy_street,p.address_number AS pharmacy_number FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.courier_user_id=? ORDER BY d.id DESC LIMIT 100',uid);
+  if(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")){
+   for(const d of deliveries){const p=await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',d.id);if(p){d.private_pickup=p;d.pharmacy_street=p.pickup_address;d.pharmacy_number='';}}
+  }
   return ok({offers,deliveries});
  }
  const accept=path.match(/^\/api\/courier\/deliveries\/(\d+)\/accept$/);

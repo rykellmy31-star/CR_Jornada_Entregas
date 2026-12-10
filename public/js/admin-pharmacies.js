@@ -1,5 +1,5 @@
 // =============================================================================
-// CR JORNADA ENTREGAS — ABA FARMÁCIAS (CADASTRO, TARIFAS, USUÁRIOS E PERMISSÕES)
+// CR JORNADA ENTREGAS — ABA ESTABELECIMENTOS (CADASTRO, TARIFAS, USUÁRIOS E PERMISSÕES)
 // =============================================================================
 
 import {
@@ -25,20 +25,20 @@ import { createPickerMap } from './maps-ui.js';
 
 export async function render(root) {
   const data = await api('/api/pharmacies');
-  const list = data.pharmacies || [];
+  const list = (data.pharmacies || []).filter(p=>!p.internal_private_group);
 
   root.innerHTML = `
     <div class="card">
       <div class="card-header">
-        <div class="card-title">🏥 Farmácias cadastradas</div>
-        <button class="btn btn-accent btn-sm" id="new-pharmacy">➕ Cadastrar farmácia</button>
+        <div class="card-title">🏥 Estabelecimentos cadastradas</div>
+        <button class="btn btn-accent btn-sm" id="new-pharmacy">➕ Cadastrar estabelecimento</button>
       </div>
       <div class="card-body">
         <div class="table-responsive">
           ${list.length
             ? `<table class="data-table">
                 <thead><tr>
-                  <th>Farmácia</th><th>Contato</th><th>Modalidade</th><th>Tarifas</th>
+                  <th>Estabelecimento</th><th>Contato</th><th>Modalidade</th><th>Tarifas</th>
                   <th>Contrato</th><th>Usuários</th><th>Entregas</th><th>Situação</th><th>Ações</th>
                 </tr></thead>
                 <tbody>${list
@@ -80,7 +80,7 @@ export async function render(root) {
                   )
                   .join('')}</tbody>
               </table>`
-            : emptyState('Nenhuma farmácia cadastrada. Clique em “Cadastrar farmácia” para começar.')}
+            : emptyState('Nenhum estabelecimento cadastrado. Clique em “Cadastrar estabelecimento” para começar.')}
         </div>
       </div>
     </div>`;
@@ -100,8 +100,8 @@ export async function render(root) {
       const p = list.find((x) => x.id === Number(b.dataset.toggle));
       confirmDialog(
         p.is_active
-          ? `Desativar a farmácia ${p.trade_name}? Os usuários perderão acesso imediatamente.`
-          : `Ativar a farmácia ${p.trade_name}?`,
+          ? `Desativar o estabelecimento ${p.trade_name}? Os usuários perderão acesso imediatamente.`
+          : `Ativar o estabelecimento ${p.trade_name}?`,
         async () => {
           try {
             await api(`/api/pharmacies/${p.id}`, { method: 'PUT', body: { is_active: !p.is_active } });
@@ -111,7 +111,7 @@ export async function render(root) {
             toast(err.message, 'error');
           }
         },
-        { danger: p.is_active, title: p.is_active ? 'Desativar farmácia' : 'Ativar farmácia' }
+        { danger: p.is_active, title: p.is_active ? 'Desativar estabelecimento' : 'Ativar estabelecimento' }
       );
     };
   });
@@ -135,7 +135,7 @@ export function openPharmacyModal(pharmacy, root) {
   };
 
   modal({
-    title: isEdit ? `Editar farmácia — ${esc(p.trade_name)}` : 'Cadastrar farmácia',
+    title: isEdit ? `Editar estabelecimento — ${esc(p.trade_name)}` : 'Cadastrar estabelecimento',
     size: 'lg',
     body: `
       <form id="pharm-form">
@@ -155,7 +155,7 @@ export function openPharmacyModal(pharmacy, root) {
           ${field('CEP', 'pf-postal', { value: p.postal_code || '45970-000' })}
           ${field('Cidade', 'pf-city', { value: p.city || 'Itanhém' })}
           ${field('Estado', 'pf-state', { value: p.state || 'BA' })}
-          <div class="form-group"><label class="form-label">Farmácia ativa</label>
+          <div class="form-group"><label class="form-label">Estabelecimento ativo</label>
             <label style="display:flex;align-items:center;gap:8px;padding:10px 0">
               <input type="checkbox" id="pf-active" ${p.is_active ? 'checked' : ''} style="width:18px;height:18px" />
               <span style="font-size:0.9rem">Permitir acesso e solicitações</span>
@@ -226,7 +226,7 @@ export function openPharmacyModal(pharmacy, root) {
             options: [
               { value: 'PROPORCIONAL_KM_COBRADO', label: 'Proporcional à quilometragem cobrada' },
               { value: 'PROPORCIONAL_ENTREGAS', label: 'Proporcional às entregas concluídas' },
-              { value: 'DIRETO', label: 'Custo direto atribuído à farmácia' }
+              { value: 'DIRETO', label: 'Custo direto atribuído ao estabelecimento' }
             ],
             value: p.cost_allocation_mode || 'PROPORCIONAL_KM_COBRADO'
           })}
@@ -240,7 +240,7 @@ export function openPharmacyModal(pharmacy, root) {
 
         ${isEdit
           ? ''
-          : `<h4 style="margin:22px 0 10px;font-size:0.95rem;color:var(--navy-900)">Primeiro usuário da farmácia (opcional)</h4>
+          : `<h4 style="margin:22px 0 10px;font-size:0.95rem;color:var(--navy-900)">Primeiro usuário do estabelecimento (opcional)</h4>
              <div class="form-grid">
                ${field('Nome do responsável', 'pf-username-name', { value: '' })}
                ${field('Login de acesso', 'pf-username-login', { value: '' })}
@@ -249,7 +249,7 @@ export function openPharmacyModal(pharmacy, root) {
              </div>`}
       </form>`,
     footer: `<button class="btn btn-outline" id="pf-cancel">Cancelar</button>
-             <button class="btn btn-accent" id="pf-save">${isEdit ? 'Salvar alterações' : 'Cadastrar farmácia'}</button>`
+             <button class="btn btn-accent" id="pf-save">${isEdit ? 'Salvar alterações' : 'Cadastrar estabelecimento'}</button>`
   });
 
   const picker = createPickerMap('pf-map', {
@@ -327,13 +327,13 @@ export function openPharmacyModal(pharmacy, root) {
     try {
       if (isEdit) await api(`/api/pharmacies/${p.id}`, { method: 'PUT', body });
       else await api('/api/pharmacies', { method: 'POST', body });
-      toast(isEdit ? 'Farmácia e tarifas atualizadas.' : 'Farmácia cadastrada com sucesso.');
+      toast(isEdit ? 'Estabelecimento e tarifas atualizadas.' : 'Estabelecimento cadastrada com sucesso.');
       closeModal();
       render(root);
     } catch (err) {
       toast(err.message, 'error', 6500);
       btn.disabled = false;
-      btn.textContent = isEdit ? 'Salvar alterações' : 'Cadastrar farmácia';
+      btn.textContent = isEdit ? 'Salvar alterações' : 'Cadastrar estabelecimento';
     }
   };
 
@@ -363,7 +363,7 @@ async function openUsersModal(pharmacy, root) {
             </tr>`
           )
           .join('')}</tbody></table>`
-      : emptyState('Nenhum usuário cadastrado para esta farmácia.');
+      : emptyState('Nenhum usuário cadastrado para esto estabelecimento.');
     document.querySelectorAll('[data-edit-user]').forEach((b) => {
       b.onclick = () => openEditUserModal(pharmacy, users.find((u) => u.id === Number(b.dataset.editUser)), async () => {
         const fresh = await api(`/api/pharmacies/${pharmacy.id}/users`);

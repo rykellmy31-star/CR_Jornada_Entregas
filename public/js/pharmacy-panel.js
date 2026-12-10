@@ -1,6 +1,6 @@
 // =============================================================================
-// CR JORNADA ENTREGAS — PAINEL OPERACIONAL DA FARMÁCIA
-// Solicitação rápida de entregas, acompanhamento e fechamentos da própria farmácia
+// CR JORNADA ENTREGAS — PAINEL OPERACIONAL DA ESTABELECIMENTO
+// Solicitação rápida de entregas, acompanhamento e fechamentos da próprio estabelecimento
 // =============================================================================
 
 import {
@@ -39,7 +39,7 @@ export async function render(root, ctx = {}) {
 async function renderRequest(root) {
   const pharm = state.user?.pharmacy;
   if (!pharm) {
-    root.innerHTML = `<div class="card"><div class="card-body">Farmácia não identificada. Contate o administrador.</div></div>`;
+    root.innerHTML = `<div class="card"><div class="card-body">Estabelecimento não identificada. Contate o administrador.</div></div>`;
     return;
   }
 
@@ -56,7 +56,7 @@ async function renderRequest(root) {
 
   root.innerHTML = `
     <div class="kpi-grid">
-      <div class="kpi-card kpi-blue"><div class="kpi-label">Farmácia</div><div class="kpi-value" style="font-size:1.05rem">${esc(pharm.trade_name)}</div>
+      <div class="kpi-card kpi-blue"><div class="kpi-label">Estabelecimento</div><div class="kpi-value" style="font-size:1.05rem">${esc(pharm.trade_name)}</div>
         <div class="kpi-sub">${esc(pharm.street || '')}${pharm.address_number ? ', ' + esc(pharm.address_number) : ''}</div></div>
       <div class="kpi-card"><div class="kpi-label">Modalidade de cobrança</div><div class="kpi-value" style="font-size:1rem">${esc(
         BILLING_LABELS[pharm.billing_mode] || pharm.billing_mode
@@ -134,7 +134,7 @@ async function renderDeliveries(root) {
             : emptyState('Nenhuma entrega registrada ainda. Use a aba “Nova entrega” para solicitar.')}
         </div>
         <p class="form-hint" style="margin-top:12px">
-          A farmácia pode editar ou cancelar solicitações somente enquanto estiverem <strong>aguardando atendimento</strong>.
+          A estabelecimento pode editar ou cancelar solicitações somente enquanto estiverem <strong>aguardando atendimento</strong>.
           Após a aceitação, alterações dependem da autorização do administrador.
         </p>
       </div>
@@ -284,7 +284,7 @@ async function renderSettings(root) {
   const pharm = state.user?.pharmacy || {};
   root.innerHTML = `
     <div class="card">
-      <div class="card-header"><div class="card-title">🏥 Dados da farmácia</div></div>
+      <div class="card-header"><div class="card-title">🏥 Dados do estabelecimento</div></div>
       <div class="card-body">
         <div class="form-grid">
           <div><div class="kpi-label">Nome comercial</div><div style="font-weight:700">${esc(pharm.trade_name || '—')}</div></div>

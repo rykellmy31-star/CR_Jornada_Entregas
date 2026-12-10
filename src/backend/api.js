@@ -41,6 +41,7 @@ import {
 import { generateVapidKeys, sendPushToAudience } from './push.js';
 import { buildPdf, buildCsv } from './pdf.js';
 import { isCourier, route as courierRoute, distribute, processOffers } from './couriers.js';
+import {privateProfile,privateRoute,registerPrivate,publicEnabled,isInternalGroup,privatePickup} from './private-clients.js';
 
 // Termos bloqueados pela LGPD no campo de observações/endereço (Seção 11 e 23: proibido armazenar dados de medicamentos/prescrições)
 const PROHIBITED_MEDICAL_PATTERNS = /\b(receita\s+m[eé]dica|prescri[cç][aã]o|diagn[oó]stico|cid[-\s]?\d+|tarja\s+preta|antibiótico|psicotr[oó]pico|uso\s+controlado)\b/i;
@@ -207,8 +208,9 @@ async function authenticateRequest(db, request) {
   if (!session || !session.user_is_active) return null;
 
   if (session.user_role === 'pharmacy' && !session.user_pharmacy_id) {
-    if (!await isCourier(db,session.user_id)) return null;
-    session.user_role = 'courier';
+    if(await isCourier(db,session.user_id)) session.user_role='courier';
+    else if(await privateProfile(db,session.user_id)) session.user_role='private_client';
+    else return null;
   }
   let pharmacy = null;
   if (session.user_role === 'pharmacy' && session.user_pharmacy_id) {
@@ -628,12 +630,14 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({
       needs_initial_setup: !adminRow,
       has_admin: Boolean(adminRow),
+      private_signup_enabled: Boolean(adminRow)&&await publicEnabled(db),
       timezone: cfg?.timezone || 'America/Bahia',
       city_default: cfg?.city_default || 'Itanhém',
       state_default: cfg?.state_default || 'BA'
     });
   }
 
+  if(path==='/api/auth/register-client' && method==='POST')return registerPrivate(db,body,clientIp);
   // Webhook da Evolution API (público, autenticado por token secreto da instância)
   if (path === '/api/webhooks/evolution' && method === 'POST') {
     const result = await handleEvolutionWebhook(db, body, url.searchParams.get('token') || '');
@@ -751,7 +755,7 @@ export async function handleApiRequest(request, env) {
       return jsonResponse({ error: 'Usuário ou senha inválidos.' }, 401);
     }
 
-    if(user.role==='pharmacy' && !user.pharmacy_id && await isCourier(db,user.id)) user.role='courier';
+    if(user.role==='pharmacy' && !user.pharmacy_id){if(await isCourier(db,user.id))user.role='courier';else if(await privateProfile(db,user.id))user.role='private_client';}
     // Se usuário for de farmácia, verifica se a farmácia está ativa
     let pharmacy = null;
     if (user.role === 'pharmacy') {
@@ -841,6 +845,8 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ user: currentUser });
   }
 
+  if(path.startsWith('/api/private/') || path.startsWith('/api/admin/private/')) return privateRoute(db,{path,method,body,user:currentUser,origin:url.origin});
+  if(currentUser.role==='private_client' && !['/api/push/config','/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path))return jsonResponse({error:'Acesso negado.'},403);
   if(path.startsWith('/api/courier/') || path.startsWith('/api/admin/couriers')) return courierRoute(db,{path,method,body,user:currentUser,origin:url.origin});
   if(currentUser.role==='courier' && !['/api/push/config','/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path)) return jsonResponse({error:'Acesso negado.'},403);
 
@@ -992,7 +998,9 @@ export async function handleApiRequest(request, env) {
       )
       .all();
 
-    return jsonResponse({ pharmacies: rows.results || [] });
+    const establishments=rows.results||[];
+    for(const p of establishments)if(p.document==='CRJ_INTERNAL_PRIVATE' && await isInternalGroup(db,p.id))p.internal_private_group=true;
+    return jsonResponse({ pharmacies: establishments });
   }
 
   const pharmDetailMatch = path.match(/^\/api\/pharmacies\/(\d+)$/);
@@ -1216,6 +1224,7 @@ export async function handleApiRequest(request, env) {
     const existing = await db.prepare('SELECT * FROM pharmacies WHERE id = ?').bind(pharmId).first();
     if (!existing) return jsonResponse({ error: 'Farmácia não encontrada.' }, 404);
 
+    if(await isInternalGroup(db,pharmId))return jsonResponse({error:'Configure os clientes particulares na aba Clientes.'},403);
     const tradeName = String(body.trade_name ?? existing.trade_name).trim();
     if (!tradeName) return jsonResponse({ error: 'Nome comercial não pode ficar vazio.' }, 400);
 
@@ -1405,6 +1414,7 @@ export async function handleApiRequest(request, env) {
       return jsonResponse({ error: 'Apenas o administrador pode criar usuários.' }, 403);
     }
     const pharmId = Number(pharmUsersMatch[1]);
+    if(await isInternalGroup(db,pharmId))return jsonResponse({error:'Grupo interno. Use a aba Clientes.'},403);
     const name = String(body.name || '').trim();
     const username = String(body.username || '').trim().toLowerCase();
     const email = String(body.email || '').trim();
@@ -1862,6 +1872,7 @@ export async function handleApiRequest(request, env) {
       .bind(delivId)
       .all();
 
+    if(currentUser.role==='admin'){const pickup=await privatePickup(db,delivery.id);if(pickup)delivery.private_pickup=pickup;}
     if(currentUser.role==='pharmacy') delete delivery.courier_pay;
     return jsonResponse({
       delivery,
@@ -1885,6 +1896,7 @@ export async function handleApiRequest(request, env) {
       return jsonResponse({ error: 'Farmácia inválida ou inativa.' }, 400);
     }
 
+    if(await isInternalGroup(db,pharmacyId))return jsonResponse({error:'Use o painel de clientes particulares.'},403);
     // Proteção contra solicitações duplicadas (Idempotência)
     if (body.idempotency_key) {
       const dup = await db
@@ -2200,6 +2212,7 @@ export async function handleApiRequest(request, env) {
     const delivId = Number(deliveryIdMatch[1]);
     const existing = await db.prepare('SELECT * FROM deliveries WHERE id = ?').bind(delivId).first();
     if (!existing) return jsonResponse({ error: 'Entrega não encontrada.' }, 404);
+    if(await privatePickup(db,delivId))return jsonResponse({error:'Endereços e tarifa da encomenda particular ficam congelados. Cancele e solicite uma nova entrega.'},409);
 
     if (currentUser.role === 'pharmacy') {
       if (Number(existing.pharmacy_id) !== Number(currentUser.pharmacy_id)) {
@@ -2725,6 +2738,7 @@ export async function handleApiRequest(request, env) {
     const revId = Number(revIdMatch[1]);
     const existing = await db.prepare('SELECT * FROM financial_revenues WHERE id = ?').bind(revId).first();
     if (!existing) return jsonResponse({ error: 'Receita não encontrada.' }, 404);
+    if(await privatePickup(db,Number(manualDistMatch[1])))return jsonResponse({error:'Tarifa particular congelada na cotação.'},409);
 
     const billed = body.billed_amount !== undefined ? roundCurrency(parseBrNumber(body.billed_amount, false)) : existing.billed_amount;
     const received = body.received_amount !== undefined ? roundCurrency(parseBrNumber(body.received_amount, false)) : existing.received_amount;
