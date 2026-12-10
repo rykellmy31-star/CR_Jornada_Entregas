@@ -38,6 +38,14 @@ export async function dispatchPolicy(db){
  if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='courier_offer_reminders'"))await db.batch(dispatchSchema.map(s=>db.prepare(s)));
  return await one(db,'SELECT * FROM courier_dispatch_policy WHERE id=1');
 }
+const liveSchema="CREATE TABLE IF NOT EXISTS courier_live_location (user_id INTEGER PRIMARY KEY REFERENCES couriers(user_id) ON DELETE CASCADE,lat REAL NOT NULL,lng REAL NOT NULL,accuracy REAL NOT NULL,updated_at TEXT NOT NULL DEFAULT (datetime('now')))";
+async function ensureLive(db){if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='courier_live_location'"))await db.prepare(liveSchema).run()}
+export async function liveTracking(db,d){
+ if(!['ENTREGA_ACEITA','PEDIDO_COLETADO','SAIU_PARA_ENTREGA'].includes(d.status))return null;
+ await ensureLive(db);
+ const row=await one(db,"SELECT d.origin_lat,d.origin_lng,d.dest_lat,d.dest_lng,l.lat,l.lng,l.accuracy,l.updated_at AS location_at FROM deliveries d LEFT JOIN courier_live_location l ON l.user_id=d.courier_user_id AND l.updated_at>=datetime('now','-90 seconds') AND l.updated_at>=d.accepted_at WHERE d.id=? AND d.status IN "+active+" AND d.courier_user_id IS NOT NULL",d.id);
+ return row?{pickup:row.origin_lat==null||row.origin_lng==null?null:[row.origin_lat,row.origin_lng],dropoff:row.dest_lat==null||row.dest_lng==null?null:[row.dest_lat,row.dest_lng],courier:row.lat==null||row.lng==null?null:{lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.location_at}}:null;
+}
 const counterSchema="CREATE TABLE IF NOT EXISTS courier_counteroffers (id INTEGER PRIMARY KEY AUTOINCREMENT, delivery_id INTEGER NOT NULL REFERENCES deliveries(id) ON DELETE CASCADE, courier_user_id INTEGER NOT NULL REFERENCES couriers(user_id), base_total REAL NOT NULL, base_pay REAL NOT NULL, desired_pay REAL NOT NULL, proposed_total REAL NOT NULL, state TEXT NOT NULL DEFAULT 'PENDING' CHECK(state IN ('PENDING','REJECTED','ACCEPTED')), created_at TEXT NOT NULL DEFAULT (datetime('now')), expires_at TEXT NOT NULL, UNIQUE(delivery_id,courier_user_id))";
 async function ensureCounter(db){if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='courier_counteroffers'"))await db.prepare(counterSchema).run()}
 const offerEligible="EXISTS(SELECT 1 FROM courier_offers o WHERE o.delivery_id=d.id AND o.courier_user_id=c.user_id AND o.state='OPEN' AND o.expires_at>datetime('now'))";
@@ -85,6 +93,7 @@ export async function processOffers(db,origin){
  if(!await ready(db))return;
  const policy=await dispatchPolicy(db),pay=await payFor(db),meta=await offerMeta(db),dispatch=await settings(db);
  if(dispatch.mode==='FREE')await run(db,"UPDATE courier_offers SET expires_at=datetime('now',?) WHERE state='OPEN' AND expires_at<datetime('now','+120 seconds') AND EXISTS(SELECT 1 FROM deliveries d JOIN couriers c ON c.user_id=courier_offers.courier_user_id JOIN users u ON u.id=c.user_id WHERE d.id=courier_offers.delivery_id AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL AND c.available=1 AND u.is_active=1)",'+'+Math.max(dispatch.offer_timeout_seconds,180)+' seconds');
+ await ensureLive(db);await run(db,"DELETE FROM courier_live_location WHERE updated_at<datetime('now','-3 minutes') OR NOT EXISTS(SELECT 1 FROM deliveries d WHERE d.courier_user_id=courier_live_location.user_id AND d.status IN "+active+")");
  const old=await all(db,"SELECT DISTINCT delivery_id FROM courier_offers WHERE state='OPEN' AND expires_at<=datetime('now')");
  await run(db,"UPDATE courier_offers SET state='EXPIRED' WHERE state='OPEN' AND (expires_at<=datetime('now') OR NOT EXISTS(SELECT 1 FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.user_id=courier_offers.courier_user_id AND c.available=1 AND u.is_active=1))");
  await run(db,"UPDATE courier_offers SET state='CLOSED' WHERE state='OPEN' AND NOT EXISTS(SELECT 1 FROM deliveries d WHERE d.id=courier_offers.delivery_id AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL)");
@@ -184,13 +193,27 @@ export async function route(db,{path,method,body,user,origin}){
  }
  if(user.role!=='courier')return err('Acesso negado.',403);
  const uid=user.id;
+ if(path==='/api/courier/location'&&method==='POST'){
+  const lat=body.lat,lng=body.lng,accuracy=body.accuracy;
+  if(typeof lat!=='number'||typeof lng!=='number'||typeof accuracy!=='number'||!Number.isFinite(lat)||!Number.isFinite(lng)||!Number.isFinite(accuracy)||Math.abs(lat)>90||Math.abs(lng)>180||accuracy<0||accuracy>200)return err('Localização inválida.');
+  await ensureLive(db);
+  const r=await run(db,"INSERT INTO courier_live_location(user_id,lat,lng,accuracy,updated_at) SELECT ?,?,?,?,datetime('now') WHERE EXISTS(SELECT 1 FROM deliveries WHERE courier_user_id=? AND status IN "+active+") ON CONFLICT(user_id) DO UPDATE SET lat=excluded.lat,lng=excluded.lng,accuracy=excluded.accuracy,updated_at=excluded.updated_at WHERE courier_live_location.updated_at<=datetime('now','-8 seconds')",uid,lat,lng,accuracy,uid);
+  return ok({ok:true,stored:!!changed(r)});
+ }
+ if(path==='/api/courier/location'&&method==='DELETE'){await ensureLive(db);await run(db,'DELETE FROM courier_live_location WHERE user_id=?',uid);return ok({ok:true})}
+ if(path==='/api/courier/native-state'&&method==='GET'){
+  const c=await one(db,'SELECT available,push_enabled FROM couriers WHERE user_id=?',uid);
+  const jobs=await one(db,"SELECT count(*) AS total FROM deliveries WHERE courier_user_id=? AND status IN "+active,uid);
+  return ok({available:!!c?.available,active_count:Number(jobs?.total||0),alerts:!!c?.push_enabled});
+ }
  if(path==='/api/courier/me'&&method==='GET')return ok({courier:await one(db,'SELECT * FROM couriers WHERE user_id=?',uid)});
  if(path==='/api/courier/availability'&&method==='PUT'){await run(db,'UPDATE couriers SET available=? WHERE user_id=?',body.available?1:0,uid);if(!body.available)await run(db,"UPDATE courier_offers SET state='EXPIRED',expires_at=datetime('now') WHERE courier_user_id=? AND state='OPEN'",uid);else {const cfg=await settings(db);if(cfg.mode!=='MANUAL')await processOffers(db,origin)}return ok({ok:true})}
- if(path==='/api/courier/deliveries'&&method==='GET'){
+ if(['/api/courier/deliveries','/api/courier/native-offers'].includes(path)&&method==='GET'){
   await ensureCounter(db);
   const hasPrivate=!!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'");
   const preview=hasPrivate?"coalesce(nullif(trim((SELECT po.pickup_address FROM private_orders po WHERE po.delivery_id=d.id)),''),nullif(trim(coalesce(p.street,'')||' '||coalesce(p.address_number,'')||' '||coalesce(p.neighborhood,'')),''),p.trade_name) AS pickup_preview,(SELECT po.package_count FROM private_orders po WHERE po.delivery_id=d.id) AS package_count":"trim(coalesce(p.street,'')||' '||coalesce(p.address_number,'')||' '||coalesce(p.neighborhood,'')) AS pickup_preview,NULL AS package_count";
   const offers=await all(db,"SELECT d.id,d.order_code,d.neighborhood,d.billed_distance_km,p.trade_name AS pharmacy_name,"+preview+",trim(coalesce(d.street,'')||' '||coalesce(d.address_number,'')||CASE WHEN coalesce(d.neighborhood,'')<>'' THEN ' - '||d.neighborhood ELSE '' END) AS dropoff_preview,"+pay+" AS courier_pay,"+meta+","+(hasPrivate?"CASE WHEN "+privateExists+" THEN d.final_delivery_fee ELSE NULL END":"NULL")+" AS customer_total,(SELECT CASE WHEN k.state='PENDING' AND (k.expires_at<=datetime('now') OR k.base_total<>round(d.final_delivery_fee,2) OR k.base_pay<>round(("+pay+"),2)) THEN 'EXPIRED' ELSE k.state END FROM courier_counteroffers k WHERE k.delivery_id=d.id AND k.courier_user_id=c.user_id) AS counter_state,o.expires_at FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id JOIN couriers c ON c.user_id=o.courier_user_id WHERE o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status=? AND d.courier_user_id IS NULL AND c.available=1",uid,P);
+  if(path==='/api/courier/native-offers')return ok({offers});
   const deliveries=await all(db,"SELECT d.id,d.order_code,d.final_delivery_fee,d.status,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.complement,d.reference_point,d.payment_method,d.merchandise_value,d.change_needed,d.origin_lat,d.origin_lng,d.dest_lat,d.dest_lng,d.courier_pay,p.trade_name AS pharmacy_name,p.street AS pharmacy_street,p.address_number AS pharmacy_number,"+preview+",trim(coalesce(d.street,'')||' '||coalesce(d.address_number,'')||CASE WHEN coalesce(d.neighborhood,'')<>'' THEN ' - '||d.neighborhood ELSE '' END) AS dropoff_preview FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.courier_user_id=? ORDER BY CASE WHEN d.status IN "+active+" THEN 0 ELSE 1 END,d.id DESC LIMIT 100",uid);
   if(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")){
    for(const d of deliveries){const p=await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',d.id);if(p){d.private_pickup=p;d.pharmacy_street=p.pickup_address;d.pharmacy_number='';d.private_delivery_fee=d.final_delivery_fee;}}

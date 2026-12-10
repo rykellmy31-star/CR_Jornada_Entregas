@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS courier_live_location (user_id INTEGER PRIMARY KEY REFERENCES couriers(user_id) ON DELETE CASCADE,lat REAL NOT NULL,lng REAL NOT NULL,accuracy REAL NOT NULL,updated_at TEXT NOT NULL DEFAULT (datetime('now')));
