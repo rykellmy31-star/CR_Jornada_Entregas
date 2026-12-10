@@ -1,0 +1,23 @@
+name: Importar projeto final
+on:
+  push:
+    paths:
+      - '.github/workflows/import-project.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair projeto
+        run: |
+          unzip -t CR-Jornada-Entregas-FINAL.zip
+          unzip -o CR-Jornada-Entregas-FINAL.zip
+          test -f package.json
+          git add -A
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git diff --cached --quiet || git commit -m 'Importar projeto final'
+          git push origin HEAD:main
