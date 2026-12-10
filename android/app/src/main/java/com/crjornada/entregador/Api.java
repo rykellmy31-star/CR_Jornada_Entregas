@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets;
 final class Api {
  static JSONObject request(String token,String path,String method,JSONObject body)throws Exception{
  HttpURLConnection c=(HttpURLConnection)new URL(MainActivity.BASE+path).openConnection();
- c.setInstanceFollowRedirects(false);c.setConnectTimeout(6000);c.setReadTimeout(6000);c.setRequestMethod(method);
+ c.setInstanceFollowRedirects(false);c.setConnectTimeout(6000);c.setReadTimeout(path.startsWith("/api/courier/events")?27000:6000);c.setRequestMethod(method);
  c.setRequestProperty("Authorization","Bearer "+token);
  try{
  if(body!=null){c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");try(OutputStream o=c.getOutputStream()){o.write(body.toString().getBytes(StandardCharsets.UTF_8));}}

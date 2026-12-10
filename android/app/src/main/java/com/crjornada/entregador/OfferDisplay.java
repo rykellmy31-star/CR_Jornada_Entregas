@@ -8,25 +8,26 @@ import android.view.*;
 import android.widget.*;
 import org.json.*;
 final class OfferDisplay {
- final DeliveryService svc; final WindowManager wm; final NotificationManager nm;
+ final DeliveryService svc; final WindowManager wm; final NotificationManager nm; final OfferAlarm alarm;
  View overlay; String shown="",dismissed="",notified=""; long noticeAt; static final long REMINDER_MS=30000;
- OfferDisplay(DeliveryService s){svc=s;wm=(WindowManager)s.getSystemService(Context.WINDOW_SERVICE);nm=s.getSystemService(NotificationManager.class);}
+ OfferDisplay(DeliveryService s){svc=s;wm=(WindowManager)s.getSystemService(Context.WINDOW_SERVICE);nm=s.getSystemService(NotificationManager.class);alarm=new OfferAlarm(s);}
  String money(double v){return String.format(new java.util.Locale("pt","BR"),"R$ %.2f",v);}
  void hide(){if(overlay!=null){try{wm.removeView(overlay);}catch(Exception ignored){}overlay=null;}shown="";}
- void clear(){hide();nm.cancel(2);svc.refreshBubble();}
+ void clear(){alarm.stop();hide();nm.cancel(2);svc.refreshBubble();}
  // Acorda brevemente a tela, sem desbloquear ou abrir atividade por cima da proteção.
  @SuppressWarnings("deprecation") void wakeScreen(){try{if(!svc.getSharedPreferences("native_alerts",0).getBoolean("wake_screen",false))return;PowerManager pm=svc.getSystemService(PowerManager.class);if(pm==null||pm.isInteractive())return;PowerManager.WakeLock wake=pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK|PowerManager.ACQUIRE_CAUSES_WAKEUP,"CRJ:offer");wake.setReferenceCounted(false);wake.acquire(3000L);}catch(Exception ignored){}}
  void show(JSONArray list){if(svc.stopped)return;JSONObject x=null;String key="";
  if(list!=null)for(int i=0;i<list.length();i++){JSONObject o=list.optJSONObject(i);if(o==null)continue;String k=o.optLong("id")+":"+o.optDouble("courier_pay");if(!k.equals(dismissed)){x=o;key=k;break;}}
  if(x==null){clear();if(list==null||list.length()==0){dismissed="";notified="";}return;}
  final JSONObject d=x;final String k=key;String title="Nova entrega • "+money(d.optDouble("courier_pay",0)),route="Coleta: "+d.optString("pickup_preview")+"\nEntrega: "+d.optString("dropoff_preview");
+ alarm.start(k);
  boolean fresh=!k.equals(notified);
  if(fresh||SystemClock.elapsedRealtime()-noticeAt>=REMINDER_MS){
   notified=k;noticeAt=SystemClock.elapsedRealtime();
-  Notification publicNotice=new Notification.Builder(svc,"offers_v2").setSmallIcon(R.drawable.ic_launcher).setContentTitle("Nova entrega disponível").setContentText("Desbloqueie para conferir a oferta.").build();
-  Notification notice=new Notification.Builder(svc,"offers_v2").setSmallIcon(R.drawable.ic_launcher).setContentTitle(title).setContentText(route).setStyle(new Notification.BigTextStyle().bigText(route)).setContentIntent(svc.launch()).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicNotice).setCategory(Notification.CATEGORY_EVENT).setPriority(Notification.PRIORITY_HIGH).setOnlyAlertOnce(false).setTimeoutAfter(60000).setAutoCancel(true).build();
+  Notification publicNotice=new Notification.Builder(svc,"offers_v3").setSmallIcon(R.drawable.ic_launcher).setContentTitle("Nova entrega disponível").setContentText("Desbloqueie para conferir a oferta.").build();
+  Notification notice=new Notification.Builder(svc,"offers_v3").setSmallIcon(R.drawable.ic_launcher).setContentTitle(title).setContentText(route).setStyle(new Notification.BigTextStyle().bigText(route)).setContentIntent(svc.launch()).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicNotice).setCategory(Notification.CATEGORY_EVENT).setPriority(Notification.PRIORITY_HIGH).setOnlyAlertOnce(false).setTimeoutAfter(60000).setAutoCancel(true).build();
   nm.notify(2,notice);
-  NotificationChannel channel=nm.getNotificationChannel("offers_v2");
+  NotificationChannel channel=nm.getNotificationChannel("offers_v3");
   if(fresh&&nm.areNotificationsEnabled()&&channel!=null&&channel.getImportance()>=NotificationManager.IMPORTANCE_HIGH&&nm.getCurrentInterruptionFilter()==NotificationManager.INTERRUPTION_FILTER_ALL)wakeScreen();
  }
  KeyguardManager lock=svc.getSystemService(KeyguardManager.class);
