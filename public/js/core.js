@@ -244,13 +244,13 @@ export function barChart(items, { height = 190, colorFn } = {}) {
 // -----------------------------------------------------------------------------
 // ÁUDIO (Web Audio API — aviso sonoro de nova entrega)
 // -----------------------------------------------------------------------------
-export function playChime(times = 2) {
+export async function playChime(times = 2) {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
+    if (!Ctx) return false;
     if (!state.audioCtx) state.audioCtx = new Ctx();
     const ctx = state.audioCtx;
-    if (ctx.state === 'suspended') ctx.resume();
+    if(ctx.state!=='running'){await Promise.race([ctx.resume(),new Promise(resolve=>setTimeout(resolve,500))]);if(ctx.state!=='running')return false;}
     for (let i = 0; i < times; i++) {
       const start = ctx.currentTime + i * 0.42;
       [880, 1174].forEach((freq, idx) => {
@@ -266,8 +266,9 @@ export function playChime(times = 2) {
         osc.stop(start + idx * 0.14 + 0.32);
       });
     }
+    return true;
   } catch {
-    /* silencioso */
+    return false;
   }
 }
 

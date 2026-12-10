@@ -19,7 +19,7 @@ import * as whatsapp from './js/admin-whatsapp.js';
 import * as mapsConfig from './js/admin-maps.js';
 import * as settings from './js/admin-settings.js';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js?v=2.4.4';
+import * as couriers from './js/couriers.js?v=2.4.5';
 import * as privateClients from './js/private-clients.js';
 const PRIVATE_TABS=[{id:'private-request',label:'Nova encomenda',icon:'📦',module:privateClients,view:'request'},{id:'private-orders',label:'Minhas encomendas',icon:'🧾',module:privateClients,view:'orders'}];
 const COURIER_TABS=[{id:'courier',label:'Minhas entregas',icon:'🏍️',module:couriers}];
@@ -171,11 +171,11 @@ export function switchTab(tabId) {
   if (sidebar) sidebar.classList.remove('open');
 }
 
-async function renderCurrentTab() {
+async function renderCurrentTab({quiet=false}={}) {
   const tab = currentTab();
   const container = document.getElementById('tab-content');
   if (!container) return;
-  container.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-light)">Carregando ${esc(tab.label)}...</div>`;
+  if(!quiet)container.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-light)">Carregando ${esc(tab.label)}...</div>`;
   try {
     await tab.module.render(container, { view: tab.view });
   } catch (err) {
@@ -212,10 +212,15 @@ async function logout() {
 // -----------------------------------------------------------------------------
 // NOTIFICAÇÕES INTERNAS / PUSH / SOM
 // -----------------------------------------------------------------------------
-let lastAdminChime=0;
+let lastAdminChime=0,refreshingRole=false;
 async function refreshNotificationBadge({ alertOnNew = true } = {}) {
-  if(state.user?.role==='private_client'){if(alertOnNew && state.tab==='private-orders'&&!document.hidden&&!privateClients.isBusy())await renderCurrentTab();return;}
-  if(state.user?.role==='courier') { if(alertOnNew && state.tab==='courier' && !document.hidden && !couriers.isBusy()) await renderCurrentTab(); return; }
+  if(['private_client','courier'].includes(state.user?.role)){
+   const courier=state.user.role==='courier',tab=courier?'courier':'private-orders',module=courier?couriers:privateClients;
+   if(alertOnNew&&state.tab===tab&&!document.hidden&&!module.isBusy()&&!refreshingRole&&!document.querySelector('.modal-backdrop')){
+    refreshingRole=true;try{await renderCurrentTab({quiet:true})}finally{refreshingRole=false}
+   }
+   return;
+  }
   try {
     const data = await api('/api/notifications');
     state.notifications = {

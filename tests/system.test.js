@@ -1794,6 +1794,15 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  await local.prepare("UPDATE courier_offer_reminders SET last_attempt=datetime('now','-3 minutes') WHERE offer_id IN (SELECT id FROM courier_offers WHERE delivery_id=?)").bind(id).run();
  await processOffers(local,'http://test.local');
  const renewed=await local.prepare("SELECT count(*) AS total FROM courier_offers o JOIN courier_offer_reminders r ON r.offer_id=o.id WHERE o.delivery_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND r.last_attempt>datetime('now','-1 minute')").bind(id).first();assert.equal(renewed.total,2);
+ const autoId=created.data.delivery.id;
+ await local.prepare("UPDATE courier_offers SET state='EXPIRED' WHERE delivery_id=?").bind(autoId).run();
+ await local.prepare("UPDATE courier_settings SET mode='AUTO' WHERE id=1").run();
+ const {distribute}=await import('../src/backend/couriers.js');
+ await Promise.all([distribute(local,autoId),distribute(local,autoId)]);
+ assert.equal((await local.prepare("SELECT count(*) AS total FROM courier_offers WHERE delivery_id=? AND state='OPEN'").bind(autoId).first()).total,1);
+ await local.prepare("UPDATE courier_settings SET mode='FREE' WHERE id=1").run();
+ await processOffers(local,'http://test.local');
+ assert.equal((await local.prepare("SELECT count(*) AS total FROM courier_offers WHERE delivery_id=? AND state='OPEN'").bind(autoId).first()).total,2);
  const offered=await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token);assert.equal(offered.data.offers.find(x=>x.id===id).courier_pay,1);
  const preview=offered.data.offers.find(x=>x.id===id);
  assert.equal(preview.pickup_preview,'Rua A, nº 12');assert.equal(preview.dropoff_preview,'Rua B 34');assert.equal(preview.package_count,2);
