@@ -13,7 +13,7 @@ function openChat(endpoint,extra,side){
   try{let body={...extra,action:'read'};if(send){const msg=input.value.trim();if(!msg)return;if(msg!==sendText){sendText=msg;sendNonce=nonce()}body={...extra,action:'send',message:msg,nonce:sendNonce};btn.disabled=true;input.readOnly=true;}
    const data=await api(endpoint,{method:'POST',body});if(!form.isConnected)return;draw(data);if(send){if(input.value.trim()===sendText)input.value='';sendNonce=null;sendText='';list.scrollTop=list.scrollHeight;}
   }catch(e){if(!form.isConnected)return;status.textContent=e.message;if([401,403,404,409].includes(e.status)){closed=true;input.disabled=true;btn.disabled=true;}if(e.status===429)delay=15000;if(send)toast(e.message,'error');}
-  finally{pending=false;if(!closed&&form.isConnected){input.readOnly=false;btn.disabled=false;if(queued){queued=false;timer=setTimeout(()=>run(true),0);}else timer=setTimeout(()=>run(),document.hidden?15000:delay);}}
+  finally{pending=false;if(!closed&&form.isConnected){if(queued){queued=false;timer=setTimeout(()=>run(true),delay===15000?delay:0);}else{input.readOnly=false;btn.disabled=false;timer=setTimeout(()=>run(),document.hidden?15000:delay);}}}
  };
  form.onsubmit=e=>{e.preventDefault();if(input.value.trim()&&!btn.disabled)run(true);};run();
 }

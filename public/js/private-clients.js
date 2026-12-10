@@ -1,4 +1,4 @@
-import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.16';
+import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.17';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.12';
 import {freshPosition} from './fresh-location.js';
@@ -189,7 +189,8 @@ function markTrackingUnavailable(root){
  }
 }
 async function orders(root){
- const data=await api('/api/private/orders');
+ let data;try{data=await api('/api/private/orders')}catch(e){if(root.isConnected&&root.querySelector('[data-live-map]')&&![401,403,404].includes(e.status)){markTrackingUnavailable(root);return}throw e}
+ if(!root.isConnected)return;
  const saved=preserveMaps(root);
  root.innerHTML='<div class="card"><div class="card-header"><div class="card-title">Minhas encomendas</div><button class="btn btn-outline btn-sm" id="orders-refresh">Atualizar</button></div><div class="card-body">'+(data.orders.length?data.orders.map(d=>'<article class="courier-list-item"><div class="courier-list-main"><strong>'+esc(d.order_code)+'</strong> '+statusBadge(d.status)+'<p>Coleta: '+esc(d.pickup_address)+'</p><p>Entrega: '+esc(d.street)+' '+esc(d.address_number)+' · '+esc(d.neighborhood)+'</p><p>'+d.package_count+' pacote(s) · '+money(d.final_delivery_fee)+'</p>'+counterCards(d)+trackingMarkup(d)+chatButton(d)+'</div>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<div class="courier-list-actions">'+boostButton(d,'data-boost="'+d.id+'"')+'<button class="btn btn-danger btn-sm" data-cancel="'+d.id+'">Cancelar</button></div>':'')+'</article>').join(''):emptyState('Nenhuma encomenda solicitada.'))+'</div></div>';
  restoreMaps(root,saved);mountTracking(root,data.orders);bindChat(root,id=>'/api/private/orders/'+id+'/chat');notifyChat(data.orders,'client');
