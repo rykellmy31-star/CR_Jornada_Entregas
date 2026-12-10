@@ -19,7 +19,7 @@ import * as whatsapp from './js/admin-whatsapp.js';
 import * as mapsConfig from './js/admin-maps.js';
 import * as settings from './js/admin-settings.js';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js?v=2.4.10';
+import * as couriers from './js/couriers.js?v=2.4.11';
 import * as privateClients from './js/private-clients.js';
 const PRIVATE_TABS=[{id:'private-request',label:'Nova encomenda',icon:'📦',module:privateClients,view:'request'},{id:'private-orders',label:'Minhas encomendas',icon:'🧾',module:privateClients,view:'orders'}];
 const COURIER_TABS=[{id:'courier',label:'Minhas entregas',icon:'🏍️',module:couriers},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];

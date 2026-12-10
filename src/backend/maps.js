@@ -689,3 +689,13 @@ export async function reverseAddress(db,lat,lng){
   return result;
  }catch(e){await logMapError(db,'nominatim','/reverse',String(e?.message||e));return {ok:false,address:'',error:'Não foi possível identificar o endereço.'}}finally{clearTimeout(timer)}
 }
+
+// Pre-accept GPS is transient: never write it to persistent route cache or live tracking.
+export async function courierApproachRoute(db,lat,lng,toLat,toLng){
+ if(![lat,lng,toLat,toLng].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lng)>180||Math.abs(toLat)>90||Math.abs(toLng)>180)return null;
+ const cfg=await db.prepare('SELECT * FROM api_configurations WHERE id=1').first();
+ if(!cfg||cfg.maps_provider==='manual_only')return null;
+ const quota=await checkAndIncrementMapQuota(db,1);if(!quota.allowed)return null;
+ if(cfg.maps_provider==='openrouteservice'||cfg.maps_provider==='openrouteservice_or_osrm'){const r=await fetchOpenRouteServiceRoute(db,cfg,lat,lng,toLat,toLng);if(r||cfg.maps_provider==='openrouteservice')return r;}
+ return fetchOsrmRoute(db,cfg,lat,lng,toLat,toLng);
+}
