@@ -19,7 +19,7 @@ import * as whatsapp from './js/admin-whatsapp.js';
 import * as mapsConfig from './js/admin-maps.js';
 import * as settings from './js/admin-settings.js';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js?v=2.4.6';
+import * as couriers from './js/couriers.js?v=2.4.7';
 import * as privateClients from './js/private-clients.js';
 const PRIVATE_TABS=[{id:'private-request',label:'Nova encomenda',icon:'📦',module:privateClients,view:'request'},{id:'private-orders',label:'Minhas encomendas',icon:'🧾',module:privateClients,view:'orders'}];
 const COURIER_TABS=[{id:'courier',label:'Minhas entregas',icon:'🏍️',module:couriers},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
@@ -116,6 +116,7 @@ function renderShell() {
             <div class="sidebar-brand-title">CR JORNADA</div>
             <div class="sidebar-brand-sub">Entregas</div>
           </div>
+          <button type="button" class="sidebar-close" id="menu-close" aria-label="Fechar menu lateral">×</button>
         </div>
         <nav class="sidebar-nav">${navItems}</nav>
         <div class="sidebar-footer">
@@ -126,11 +127,12 @@ function renderShell() {
           <button class="btn btn-outline btn-sm" style="margin-top:10px;width:100%" id="logout-btn">Sair</button>
         </div>
       </aside>
+      <button type="button" class="sidebar-backdrop" id="menu-backdrop" aria-label="Fechar menu lateral" tabindex="-1" hidden></button>
 
       <div class="main-area">
         <header class="topbar">
           <div class="topbar-left">
-            <button class="mobile-menu-btn" id="menu-toggle">☰</button>
+            <button type="button" class="mobile-menu-btn" id="menu-toggle" aria-label="Abrir menu lateral" aria-controls="sidebar" aria-expanded="false">☰</button>
             <div class="topbar-title" id="page-title">${esc(currentTab().label)}</div>
           </div>
           <div class="topbar-right">
@@ -148,14 +150,29 @@ function renderShell() {
     <nav class="mobile-bottom-nav">${mobileItems}</nav>`;
 
   document.querySelectorAll('[data-tab]').forEach((btn) => {
-    btn.onclick = () => switchTab(btn.dataset.tab);
+    btn.onclick = () => {
+      setSidebarOpen(false);
+      if(btn.dataset.tab!==state.tab)switchTab(btn.dataset.tab);
+    };
   });
   document.getElementById('logout-btn').onclick = logout;
   if(['courier','private_client'].includes(state.user.role)) document.getElementById('notif-btn').style.display='none';
   else document.getElementById('notif-btn').onclick = openNotificationCenter;
-  document.getElementById('menu-toggle').onclick = () => {
-    document.getElementById('sidebar').classList.toggle('open');
-  };
+  const sidebar=document.getElementById('sidebar');
+  document.getElementById('menu-toggle').onclick=()=>setSidebarOpen(!sidebar.classList.contains('open'));
+  document.getElementById('menu-close').onclick=()=>setSidebarOpen(false,{restoreFocus:true});
+  document.getElementById('menu-backdrop').onclick=()=>setSidebarOpen(false,{restoreFocus:true});
+  sidebar.onkeydown=e=>{if(e.key==='Escape'&&sidebar.classList.contains('open')){e.preventDefault();setSidebarOpen(false,{restoreFocus:true})}};
+}
+function setSidebarOpen(open,{restoreFocus=false}={}){
+  const sidebar=document.getElementById('sidebar'),toggle=document.getElementById('menu-toggle'),backdrop=document.getElementById('menu-backdrop');
+  if(!sidebar||!toggle||!backdrop)return;
+  const visible=Boolean(open&&window.matchMedia('(max-width: 960px)').matches);
+  sidebar.classList.toggle('open',visible);
+  backdrop.hidden=!visible;
+  toggle.setAttribute('aria-expanded',String(visible));
+  if(visible)document.getElementById('menu-close')?.focus({preventScroll:true});
+  else if(restoreFocus)toggle.focus({preventScroll:true});
 }
 
 export function switchTab(tabId) {
@@ -167,8 +184,7 @@ export function switchTab(tabId) {
   }
   renderShell();
   renderCurrentTab();
-  const sidebar = document.getElementById('sidebar');
-  if (sidebar) sidebar.classList.remove('open');
+  setSidebarOpen(false);
 }
 
 async function renderCurrentTab({quiet=false}={}) {

@@ -906,3 +906,17 @@ html, body {
 .offer-code{overflow-wrap:anywhere;margin:3px 0 12px}.offer-route{display:grid;gap:12px;padding:12px 0;border-top:1px solid var(--border-color);border-bottom:1px solid var(--border-color)}.offer-stop{display:flex;gap:10px;align-items:flex-start;min-width:0}.offer-stop>div{min-width:0;overflow-wrap:anywhere}.offer-stop .form-hint,.offer-stop strong{display:block}.offer-dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none}.offer-dot.pickup{background:#009568}.offer-dot.dropoff{background:#dc2626}.offer-summary{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.offer-summary strong{color:#087b48}
 
 .courier-home-status{display:flex;align-items:center;justify-content:space-between;gap:10px}.courier-home-status .form-hint,.courier-state{display:block}.courier-state.is-online{color:#087b48}.courier-state.is-offline{color:var(--text-light)}.courier-settings-actions{display:grid;gap:8px;margin:16px 0}.courier-settings-actions .btn{width:100%}
+
+/* Menu lateral móvel: fechamento explícito e toque fora. */
+.sidebar-close,.sidebar-backdrop{display:none}
+@media(max-width:960px){
+ .sidebar{width:min(300px,88vw);visibility:hidden}
+ .sidebar.open{visibility:visible}
+ .sidebar-brand{padding:14px 12px;gap:10px}
+ .sidebar-brand>div{flex:1;min-width:0}
+ .sidebar-brand-title{overflow-wrap:anywhere}
+ .sidebar-close{display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;border:1px solid rgba(255,255,255,.25);border-radius:10px;background:transparent;color:#fff;font-size:28px;line-height:1;cursor:pointer}
+ .sidebar-backdrop:not([hidden]){display:block;position:fixed;inset:0;z-index:99;border:0;padding:0;background:rgba(6,16,30,.48);touch-action:none;cursor:pointer}
+}
+@media(prefers-reduced-motion:reduce){.sidebar{transition:none}}
+@media print{.sidebar-backdrop{display:none!important}}
