@@ -90,7 +90,7 @@ async function buildVapidHeaders(endpoint, publicKeyB64, privateKeyJson, subject
   );
 
   const jwt = `${signingInput}.${b64u.encode(new Uint8Array(signature))}`;
-  return `WebPush ${jwt}, k=${publicKeyB64}`;
+  return `vapid t=${jwt}, k=${publicKeyB64}`;
 }
 
 async function hkdfExtract(salt, ikm) {
@@ -267,6 +267,7 @@ export async function sendPushToAudience(db, { audience, payload, notificationTy
 
   let sent = 0;
   let failed = 0;
+  const errors = [];
 
   for (const sub of list) {
     const result = await sendWebPush(sub, payload, vapid);
@@ -282,6 +283,7 @@ export async function sendPushToAudience(db, { audience, payload, notificationTy
         .run();
     } else {
       failed++;
+      errors.push({status:result.status||0,expired:!!result.expired,error:String(result.error||'').slice(0,300)});
       await db
         .prepare(
           `UPDATE push_subscriptions
@@ -312,5 +314,5 @@ export async function sendPushToAudience(db, { audience, payload, notificationTy
       .run();
   }
 
-  return { ok: sent > 0, sent, failed, total_subscriptions: list.length };
+  return { ok: sent > 0, sent, failed, total_subscriptions: list.length, errors };
 }

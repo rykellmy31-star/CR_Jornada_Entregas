@@ -1574,7 +1574,13 @@ test('71. Inscrição de dispositivo é persistida e o push é enviado com cript
   assert.ok(mockPush.received.length > before);
 
   const payload = mockPush.received[mockPush.received.length - 1];
-  assert.match(String(payload.headers.authorization), /^WebPush .+, k=.+/);
+  assert.match(String(payload.headers.authorization), /^vapid t=[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+, k=[A-Za-z0-9_-]+$/);
+  const [,jwt,publicKey]=String(payload.headers.authorization).match(/^vapid t=(.+), k=(.+)$/);
+  const [h,claims,sig]=jwt.split('.');
+  const decode=s=>new Uint8Array(Buffer.from(s,'base64url'));
+  assert.equal(JSON.parse(Buffer.from(claims,'base64url').toString()).aud,new URL(mockPush.url).origin);
+  const verifier=await crypto.subtle.importKey('raw',decode(publicKey),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  assert.equal(await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},verifier,decode(sig),new TextEncoder().encode(h+'.'+claims)),true);
   assert.equal(payload.headers['content-encoding'], 'aes128gcm');
 
   const decrypted = await decryptPushBody(payload.body, device);

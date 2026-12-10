@@ -4140,9 +4140,11 @@ export async function handleApiRequest(request, env) {
       ok: res.sent > 0,
       ...res,
       note:
-        res.total_subscriptions === 0
+        res.skipped ? 'Serviço Push desativado no servidor.'
+          : res.total_subscriptions === 0
           ? 'Nenhum dispositivo inscrito para este usuário. Ative as notificações neste dispositivo primeiro.'
-          : 'Envio real executado via protocolo Web Push (VAPID).'
+          : res.sent > 0 ? 'Envio aceito pelo provedor Push. Confira o aparelho.'
+          : 'Falha no envio Push: '+(res.errors||[]).map(e=>(e.status?'HTTP '+e.status+': ':'')+e.error).join('; ').slice(0,450)
     });
   }
 
