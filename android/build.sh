@@ -7,7 +7,7 @@ PL="$(find "$SDK/platforms" -name android.jar | sort -V | tail -1)"
 test -f "$PL"
 mkdir -p out gen classes dex
 "$BT/aapt2" compile --dir app/src/main/res -o out/resources.zip
-"$BT/aapt2" link -o out/unsigned.apk -I "$PL" --manifest app/src/main/AndroidManifest.xml --java gen --min-sdk-version 26 --target-sdk-version 34 --version-code 1 --version-name 1.0.0 out/resources.zip
+"$BT/aapt2" link -o out/unsigned.apk -I "$PL" --manifest app/src/main/AndroidManifest.xml --java gen --min-sdk-version 26 --target-sdk-version 34 --version-code 2 --version-name 1.0.1 out/resources.zip
 javac -encoding UTF-8 -source 8 -target 8 -classpath "$PL" -d classes $(find app/src/main/java gen -name '*.java')
 "$BT/d8" --lib "$PL" --min-api 26 --output dex $(find classes -name '*.class')
 (cd dex && zip -q ../out/unsigned.apk classes.dex)

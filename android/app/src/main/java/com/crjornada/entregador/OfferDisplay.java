@@ -9,17 +9,29 @@ import android.widget.*;
 import org.json.*;
 final class OfferDisplay {
  final DeliveryService svc; final WindowManager wm; final NotificationManager nm;
- View overlay; String shown="",dismissed="",notified=""; long noticeAt;
+ View overlay; String shown="",dismissed="",notified=""; long noticeAt; static final long REMINDER_MS=30000;
  OfferDisplay(DeliveryService s){svc=s;wm=(WindowManager)s.getSystemService(Context.WINDOW_SERVICE);nm=s.getSystemService(NotificationManager.class);}
  String money(double v){return String.format(new java.util.Locale("pt","BR"),"R$ %.2f",v);}
  void hide(){if(overlay!=null){try{wm.removeView(overlay);}catch(Exception ignored){}overlay=null;}shown="";}
  void clear(){hide();nm.cancel(2);}
+ // Acorda brevemente a tela, sem desbloquear ou abrir atividade por cima da proteção.
+ @SuppressWarnings("deprecation") void wakeScreen(){try{if(!svc.getSharedPreferences("native_alerts",0).getBoolean("wake_screen",false))return;PowerManager pm=svc.getSystemService(PowerManager.class);if(pm==null||pm.isInteractive())return;PowerManager.WakeLock wake=pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK|PowerManager.ACQUIRE_CAUSES_WAKEUP,"CRJ:offer");wake.setReferenceCounted(false);wake.acquire(3000L);}catch(Exception ignored){}}
  void show(JSONArray list){if(svc.stopped)return;JSONObject x=null;String key="";
  if(list!=null)for(int i=0;i<list.length();i++){JSONObject o=list.optJSONObject(i);if(o==null)continue;String k=o.optLong("id")+":"+o.optDouble("courier_pay");if(!k.equals(dismissed)){x=o;key=k;break;}}
  if(x==null){clear();if(list==null||list.length()==0){dismissed="";notified="";}return;}
  final JSONObject d=x;final String k=key;String title="Nova entrega • "+money(d.optDouble("courier_pay",0)),route="Coleta: "+d.optString("pickup_preview")+"\nEntrega: "+d.optString("dropoff_preview");
- if(!k.equals(notified)||SystemClock.elapsedRealtime()-noticeAt>=120000){notified=k;noticeAt=SystemClock.elapsedRealtime();nm.notify(2,new Notification.Builder(svc,"offers").setSmallIcon(R.drawable.ic_launcher).setContentTitle(title).setContentText(route).setStyle(new Notification.BigTextStyle().bigText(route)).setContentIntent(svc.launch()).setTimeoutAfter(120000).setAutoCancel(true).build());}
- if(DeliveryService.appVisible||!Settings.canDrawOverlays(svc)){hide();return;}if(k.equals(shown)&&overlay!=null)return;hide();
+ boolean fresh=!k.equals(notified);
+ if(fresh||SystemClock.elapsedRealtime()-noticeAt>=REMINDER_MS){
+  notified=k;noticeAt=SystemClock.elapsedRealtime();
+  Notification publicNotice=new Notification.Builder(svc,"offers_v2").setSmallIcon(R.drawable.ic_launcher).setContentTitle("Nova entrega disponível").setContentText("Desbloqueie para conferir a oferta.").build();
+  Notification notice=new Notification.Builder(svc,"offers_v2").setSmallIcon(R.drawable.ic_launcher).setContentTitle(title).setContentText(route).setStyle(new Notification.BigTextStyle().bigText(route)).setContentIntent(svc.launch()).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicNotice).setCategory(Notification.CATEGORY_EVENT).setPriority(Notification.PRIORITY_HIGH).setOnlyAlertOnce(false).setTimeoutAfter(60000).setAutoCancel(true).build();
+  nm.notify(2,notice);
+  NotificationChannel channel=nm.getNotificationChannel("offers_v2");
+  if(fresh&&nm.areNotificationsEnabled()&&channel!=null&&channel.getImportance()>=NotificationManager.IMPORTANCE_HIGH&&nm.getCurrentInterruptionFilter()==NotificationManager.INTERRUPTION_FILTER_ALL)wakeScreen();
+ }
+ KeyguardManager lock=svc.getSystemService(KeyguardManager.class);
+ PowerManager power=svc.getSystemService(PowerManager.class);
+ if(DeliveryService.appVisible||!Settings.canDrawOverlays(svc)||(lock!=null&&lock.isKeyguardLocked())||(power!=null&&!power.isInteractive())){hide();return;}if(k.equals(shown)&&overlay!=null)return;hide();
  LinearLayout box=new LinearLayout(svc);box.setOrientation(1);box.setPadding(24,20,24,20);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(Color.rgb(12,25,45));bg.setCornerRadius(24);box.setBackground(bg);
  TextView t=new TextView(svc);t.setText(title+"\n"+route+"\n"+d.optDouble("billed_distance_km",0)+" km");t.setTextColor(Color.WHITE);t.setTextSize(18);box.addView(t);
  Button accept=new Button(svc),open=new Button(svc),close=new Button(svc);accept.setText("Aceitar entrega");accept.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0,149,104)));accept.setTextColor(Color.WHITE);open.setText("Abrir / negociar");close.setText("× Fechar");box.addView(accept);box.addView(open);box.addView(close);
