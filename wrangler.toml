@@ -18,7 +18,7 @@ not_found_handling = "single-page-application"
 [[d1_databases]]
 binding = "DB"
 database_name = "cr-jornada-entregas-db"
-database_id = "SUBSTITUA_PELO_ID_DA_SUA_DATABASE_D1"
+database_id = "5fc30dc1-32bd-4040-9c2b-3be7d57a3521"
 migrations_dir = "migrations"
 
 # Tarefas agendadas (fila persistente de notificações WhatsApp / alertas)
