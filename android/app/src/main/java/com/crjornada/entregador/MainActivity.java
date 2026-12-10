@@ -11,7 +11,7 @@ import android.graphics.Color;
 import org.json.*;
 public class MainActivity extends Activity {
  static final String BASE="https://cr-jornada-entregas.netssh3-0.workers.dev";
- WebView web; Handler h=new Handler(Looper.getMainLooper()); boolean resumed=false,requested=false; String last=""; boolean lastOnline,locationReminder; long lastUpdateCheck=0;
+ PermissionRequest audioRequest; WebView web; Handler h=new Handler(Looper.getMainLooper()); boolean resumed=false,requested=false; String last=""; boolean lastOnline,locationReminder; long lastUpdateCheck=0;
  final Runnable sync=new Runnable(){public void run(){if(!resumed)return;syncSession();h.postDelayed(this,4000);}};
  boolean trusted(String url){try{Uri u=Uri.parse(url);return "https".equals(u.getScheme())&&Uri.parse(BASE).getHost().equals(u.getHost())&&(u.getPort()==-1||u.getPort()==443);}catch(Exception e){return false;}}
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(Color.rgb(12,25,45));getWindow().setNavigationBarColor(Color.rgb(12,25,45));
@@ -19,14 +19,17 @@ public class MainActivity extends Activity {
  web.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){if(!r.isForMainFrame())return !trusted(r.getUrl().toString());return navigate(r.getUrl().toString());}
  @Override public void onPageFinished(WebView v,String url){if(trusted(url))syncSession();}
  @Override public void onReceivedSslError(WebView v,SslErrorHandler handler,android.net.http.SslError e){handler.cancel();}});
- web.setWebChromeClient(new WebChromeClient());
+ web.setWebChromeClient(new WebChromeClient(){
+ @Override public void onPermissionRequest(PermissionRequest p){runOnUiThread(()->{if(!resumed||!trusted(p.getOrigin().toString())||!trusted(web.getUrl())||p.getResources().length!=1||!PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(p.getResources()[0])){p.deny();return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED){p.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});return;}if(audioRequest!=null){p.deny();return;}audioRequest=p;requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},9);});}
+ @Override public void onPermissionRequestCanceled(PermissionRequest p){runOnUiThread(()->{if(audioRequest==p)audioRequest=null;});}
+ });
  web.loadUrl(BASE+"/");showConsent();
  }
  boolean navigate(String url){if(trusted(url))return false;try{Uri u=Uri.parse(url);if("https".equals(u.getScheme())||"geo".equals(u.getScheme())||"tel".equals(u.getScheme()))startActivity(new Intent(Intent.ACTION_VIEW,u));}catch(Exception ignored){}return true;}
  void showConsent(){if(getPreferences(0).getBoolean("consent",false))return;
  new AlertDialog.Builder(this).setTitle("Entregas e localização").setMessage("Ao ficar online, o aplicativo verifica ofertas e usa sua localização para calcular o caminho até a coleta. Antes do aceite, a posição não é compartilhada com o cliente. Durante uma entrega aceita, sua posição recente é compartilhada com o cliente. Ao encerrar, o compartilhamento termina. Você pode desativar permissões nos ajustes do Android.").setNegativeButton("Agora não",(d,w)->{}).setPositiveButton("Autorizar",(d,w)->{getPreferences(0).edit().putBoolean("consent",true).apply();permissions();}).show();}
  void permissions(){java.util.ArrayList<String> p=new java.util.ArrayList<>();if(checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=PackageManager.PERMISSION_GRANTED){p.add(Manifest.permission.ACCESS_FINE_LOCATION);p.add(Manifest.permission.ACCESS_COARSE_LOCATION);}if(Build.VERSION.SDK_INT>=33&&checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED)p.add(Manifest.permission.POST_NOTIFICATIONS);if(!p.isEmpty()){requestPermissions(p.toArray(new String[0]),8);}else overlayPrompt();}
- @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==8){overlayPrompt();syncSession();}}
+ @Override public void onRequestPermissionsResult(int r,String[] p,int[] g){super.onRequestPermissionsResult(r,p,g);if(r==8){overlayPrompt();syncSession();}if(r==9&&audioRequest!=null){PermissionRequest pending=audioRequest;audioRequest=null;if(g.length>0&&g[0]==PackageManager.PERMISSION_GRANTED&&trusted(web.getUrl())&&trusted(pending.getOrigin().toString()))pending.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});else pending.deny();}}
  void wakePrompt(){if(getSharedPreferences("native_alerts",0).contains("wake_screen"))return;new AlertDialog.Builder(this).setTitle("Avisos com tela bloqueada").setMessage("Permitir que uma nova oferta acenda brevemente a tela, sem desbloquear o aparelho? Você pode desativar os avisos nos ajustes de notificações.").setNegativeButton("Não",(d,w)->getSharedPreferences("native_alerts",0).edit().putBoolean("wake_screen",false).apply()).setPositiveButton("Permitir",(d,w)->getSharedPreferences("native_alerts",0).edit().putBoolean("wake_screen",true).apply()).show();}
  void overlayPrompt(){if(Settings.canDrawOverlays(this)){wakePrompt();return;}if(requested)return;requested=true;new AlertDialog.Builder(this).setTitle("Ofertas sobre outros apps").setMessage("Permita a exibição sobre outros aplicativos para ver ofertas enquanto usa WhatsApp ou mapas. Sem essa permissão, você recebe notificações normais.").setNegativeButton("Depois",null).setPositiveButton("Abrir ajustes",(d,w)->{try{startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){}}).show();}
  void syncSession(){if(!resumed||web==null||!trusted(web.getUrl())||!getPreferences(0).getBoolean("consent",false))return;
