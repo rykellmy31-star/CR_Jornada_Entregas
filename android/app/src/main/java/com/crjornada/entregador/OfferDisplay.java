@@ -35,7 +35,7 @@ final class OfferDisplay {
  }
  KeyguardManager lock=svc.getSystemService(KeyguardManager.class);
  PowerManager power=svc.getSystemService(PowerManager.class);
- if(DeliveryService.appVisible||!Settings.canDrawOverlays(svc)||(lock!=null&&lock.isKeyguardLocked())||(power!=null&&!power.isInteractive())){hide();return;}if(k.equals(shown)&&overlay!=null){svc.preview(d,k);return;}hide();
+ if(DeliveryService.appVisible||DeliveryService.permissionInProgress||(svc.bubble!=null&&svc.bubble.isDismissed())||!Settings.canDrawOverlays(svc)||(lock!=null&&lock.isKeyguardLocked())||(power!=null&&!power.isInteractive())){hide();return;}if(k.equals(shown)&&overlay!=null){svc.preview(d,k);return;}hide();
  LinearLayout box=new LinearLayout(svc);box.setOrientation(1);box.setPadding(24,20,24,20);android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();bg.setColor(Color.rgb(12,25,45));bg.setCornerRadius(24);box.setBackground(bg);
  TextView t=new TextView(svc);t.setText(title+"\n"+route);t.setTextColor(Color.WHITE);t.setTextSize(18);box.addView(t);routeText=new TextView(svc);routeText.setTextColor(Color.WHITE);routeText.setTextSize(16);routeText.setText("Calculando percurso real…");box.addView(routeText);
  Button accept=new Button(svc),open=new Button(svc),close=new Button(svc);accept.setText("Aceitar entrega");accept.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(0,149,104)));accept.setTextColor(Color.WHITE);open.setText("Abrir / negociar");close.setText("Recusar entrega");box.addView(accept);box.addView(open);box.addView(close);

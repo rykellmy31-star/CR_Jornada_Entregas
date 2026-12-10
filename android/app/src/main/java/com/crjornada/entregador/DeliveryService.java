@@ -9,11 +9,11 @@ import android.widget.Toast;
 import org.json.*;
 import java.util.concurrent.*;
 public class DeliveryService extends Service {
- static volatile boolean running,appVisible; static volatile DeliveryService instance;
+ static volatile boolean running,appVisible,permissionInProgress; static volatile DeliveryService instance;
  static void refreshVisibility(){DeliveryService s=instance;if(s!=null)s.main.post(s::refreshBubble);}
  boolean online,known; FloatingBubble bubble; volatile RemoteConfig config=new RemoteConfig(null); int gpsCapture=15; boolean locationType; long gpsRetryAt,currentRequestAt; CancellationSignal currentRequest; JSONObject routePosition; long routeAttemptAt; String attemptKey="";
- void refreshBubble(){if(bubble!=null)bubble.refresh(online,known,display!=null&&display.overlay!=null);}
- final Runnable visibilityLoop=new Runnable(){public void run(){if(stopped)return;if(appVisible&&display!=null)display.hide();if(tracking){maintainGps();if(display!=null)display.refreshRoute();}refreshBubble();main.postDelayed(this,1500);}};
+ void refreshBubble(){if((appVisible||permissionInProgress||(bubble!=null&&bubble.isDismissed()))&&display!=null&&display.overlay!=null)display.hide();if(bubble!=null)bubble.refresh(online,known,display!=null&&display.overlay!=null);}
+ final Runnable visibilityLoop=new Runnable(){public void run(){if(stopped)return;if((appVisible||permissionInProgress||(bubble!=null&&bubble.isDismissed()))&&display!=null)display.hide();if(tracking){maintainGps();if(display!=null)display.refreshRoute();}refreshBubble();main.postDelayed(this,1500);}};
  final Handler main=new Handler(Looper.getMainLooper());
  final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
  final ExecutorService routes=Executors.newSingleThreadExecutor(); final ExecutorService events=Executors.newSingleThreadExecutor(); final java.util.concurrent.atomic.AtomicBoolean eventQueued=new java.util.concurrent.atomic.AtomicBoolean();
