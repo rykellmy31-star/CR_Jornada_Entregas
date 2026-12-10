@@ -1795,6 +1795,9 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  await processOffers(local,'http://test.local');
  const renewed=await local.prepare("SELECT count(*) AS total FROM courier_offers o JOIN courier_offer_reminders r ON r.offer_id=o.id WHERE o.delivery_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND r.last_attempt>datetime('now','-1 minute')").bind(id).first();assert.equal(renewed.total,2);
  const offered=await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token);assert.equal(offered.data.offers.find(x=>x.id===id).courier_pay,1);
+ const preview=offered.data.offers.find(x=>x.id===id);
+ assert.equal(preview.pickup_preview,'Rua A, nº 12');assert.equal(preview.dropoff_preview,'Rua B 34');assert.equal(preview.package_count,2);
+ for(const k of ['customer_name','customer_phone','pickup_phone','pickup_contact','private_pickup','origin_lat','dest_lat'])assert.equal(preview[k],undefined);
  const courierId=couriers[0].data.user.id;
  for(const [mode,fee,expected] of [['FULL',0,7],['PERCENT',10,6.4],['FIXED_FEE',0.5,6.5],['INCLUDED',0,1],['FIXED_FEE',100,1]]){
   const edit=await call('PUT','/api/admin/couriers/'+courierId,{private_pay_mode:mode,private_fee:fee},token);assert.equal(edit.status,200,JSON.stringify(edit.data));

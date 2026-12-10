@@ -901,3 +901,6 @@ html, body {
 .simple-counter .btn{min-width:42px}
 .simple-price{text-align:center;padding:12px;border:1px solid var(--border-color);border-radius:12px}
 .simple-price h2{margin:5px 0 10px}
+
+/* Prévia da rota antes do aceite */
+.offer-code{overflow-wrap:anywhere;margin:3px 0 12px}.offer-route{display:grid;gap:12px;padding:12px 0;border-top:1px solid var(--border-color);border-bottom:1px solid var(--border-color)}.offer-stop{display:flex;gap:10px;align-items:flex-start;min-width:0}.offer-stop>div{min-width:0;overflow-wrap:anywhere}.offer-stop .form-hint,.offer-stop strong{display:block}.offer-dot{width:10px;height:10px;border-radius:50%;margin-top:7px;flex:none}.offer-dot.pickup{background:#009568}.offer-dot.dropoff{background:#dc2626}.offer-summary{display:flex;justify-content:space-between;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}.offer-summary strong{color:#087b48}
