@@ -1,4 +1,4 @@
-import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.17';
+import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.18';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.12';
 import {freshPosition} from './fresh-location.js';

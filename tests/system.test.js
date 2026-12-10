@@ -1970,3 +1970,11 @@ test('crédito do desenvolvedor aparece no rodapé e no menu',()=>{const app=fs.
 
 test('configuração nativa limita valores e rejeita perfis inválidos',async()=>{const {nativePreferences,NATIVE_DEFAULTS}=await import('../src/backend/couriers.js');assert.deepEqual(nativePreferences(),NATIVE_DEFAULTS);assert.equal(nativePreferences({gps_capture_seconds:5,tone:'gentle'}).tone,'gentle');for(const b of [{gps_moving_seconds:1},{gps_stopped_seconds:90},{online_color:'url(foo)'},{tone:'https://bad'},{bubble_top:'xxxxxxxxxxx'},{offer_title:'bad\ntext'}])assert.throws(()=>nativePreferences(b));});
 
+
+test('mapas Leaflet ficam isolados abaixo dos modais e avisos',()=>{
+ const css=fs.readFileSync(path.join(ROOT,'public/styles.css'),'utf8');
+ const rule=selector=>css.split(selector+' {')[1]?.split('}')[0]||'';
+ for(const selector of ['.map-box','.leaflet-container']){assert.match(rule(selector),/isolation:\s*isolate/);assert.match(rule(selector),/z-index:\s*0\s*;/);}
+ const z=selector=>Number(rule(selector).match(/z-index:\s*(\d+)/)?.[1]);
+ assert.ok(z('#modal-root')>=1000);assert.ok(z('.modal-backdrop')>=1000);assert.ok(z('.toast-container')>z('#modal-root'));
+});
