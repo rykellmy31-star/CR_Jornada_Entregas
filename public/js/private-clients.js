@@ -116,9 +116,31 @@ function boostModal(d,endpoint,body,refresh){
  input.oninput=calc;calc();
  btn.onclick=async()=>{if(busy||btn.disabled)return;busy=true;btn.disabled=true;try{await api(endpoint,{method:'POST',body:{...body,extra:amount(),expected_total:d.final_delivery_fee}});closeModal();toast('Oferta aumentada.');await refresh()}catch(e){toast(e.message,'error');if(e.status===409){closeModal();await refresh()}}finally{busy=false;calc()}};
 }
+function trackingMarkup(d){
+ if(!d.tracking)return '';
+ return '<div style="margin:12px 0"><strong>Acompanhar entregador</strong><p class="form-hint">'+(d.tracking.courier?'Localização recente do entregador':'Aguardando a localização do entregador.')+'</p><div class="private-map map-box" data-live-map="'+Number(d.id)+'" style="height:250px"></div><p class="form-hint">Verde: coleta · Vermelho: entrega · Azul: motoboy</p></div>';
+}
+const liveMaps=new Map();
+function mountTracking(root,orders){
+ for(const [el,map] of liveMaps)if(!el.isConnected){map.remove();liveMaps.delete(el)}
+ if(!window.L)return;
+ for(const d of orders){
+  const el=root.querySelector('[data-live-map="'+Number(d.id)+'"]');if(!el||!d.tracking||liveMaps.has(el))continue;
+  const t=d.tracking,points=[];
+  const map=L.map(el,{zoomControl:true}).setView([-17.166,-40.33],15);liveMaps.set(el,map);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+  for(const [point,color,label] of [[t.pickup,'#009568','Coleta'],[t.dropoff,'#dc2626','Entrega'],[t.courier?[t.courier.lat,t.courier.lng]:null,'#2563eb','Entregador']]){
+   if(!point||!point.every(x=>typeof x==='number'&&Number.isFinite(x)))continue;
+   points.push(point);L.circleMarker(point,{radius:9,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(map).bindTooltip(label);
+  }
+  if(points.length===1)map.setView(points[0],16);else if(points.length>1)map.fitBounds(points,{padding:[28,28],maxZoom:16});
+  setTimeout(()=>{if(el.isConnected)map.invalidateSize()},100);
+ }
+}
 async function orders(root){
  const data=await api('/api/private/orders');
- root.innerHTML='<div class="card"><div class="card-header"><div class="card-title">Minhas encomendas</div><button class="btn btn-outline btn-sm" id="orders-refresh">Atualizar</button></div><div class="card-body">'+(data.orders.length?data.orders.map(d=>'<article class="courier-list-item"><div class="courier-list-main"><strong>'+esc(d.order_code)+'</strong> '+statusBadge(d.status)+'<p>Coleta: '+esc(d.pickup_address)+'</p><p>Entrega: '+esc(d.street)+' '+esc(d.address_number)+' · '+esc(d.neighborhood)+'</p><p>'+d.package_count+' pacote(s) · '+money(d.final_delivery_fee)+'</p>'+counterCards(d)+'</div>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<div class="courier-list-actions">'+boostButton(d,'data-boost="'+d.id+'"')+'<button class="btn btn-danger btn-sm" data-cancel="'+d.id+'">Cancelar</button></div>':'')+'</article>').join(''):emptyState('Nenhuma encomenda solicitada.'))+'</div></div>';
+ root.innerHTML='<div class="card"><div class="card-header"><div class="card-title">Minhas encomendas</div><button class="btn btn-outline btn-sm" id="orders-refresh">Atualizar</button></div><div class="card-body">'+(data.orders.length?data.orders.map(d=>'<article class="courier-list-item"><div class="courier-list-main"><strong>'+esc(d.order_code)+'</strong> '+statusBadge(d.status)+'<p>Coleta: '+esc(d.pickup_address)+'</p><p>Entrega: '+esc(d.street)+' '+esc(d.address_number)+' · '+esc(d.neighborhood)+'</p><p>'+d.package_count+' pacote(s) · '+money(d.final_delivery_fee)+'</p>'+counterCards(d)+trackingMarkup(d)+'</div>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<div class="courier-list-actions">'+boostButton(d,'data-boost="'+d.id+'"')+'<button class="btn btn-danger btn-sm" data-cancel="'+d.id+'">Cancelar</button></div>':'')+'</article>').join(''):emptyState('Nenhuma encomenda solicitada.'))+'</div></div>';
+ mountTracking(root,data.orders);
  root.querySelector('#orders-refresh').onclick=()=>orders(root);
  bindCounters(root,data.orders,d=>'/api/private/orders/'+d.id+'/counter',{},()=>orders(root));
  root.querySelectorAll('[data-boost]').forEach(el=>el.onclick=()=>{const d=data.orders.find(x=>x.id===Number(el.dataset.boost));boostModal(d,'/api/private/orders/'+d.id+'/boost',{},()=>orders(root))});
@@ -139,7 +161,8 @@ export async function renderGuestTracking(root,token,onBack){
  try{
   const {delivery:d}=await api('/api/guest/track',{method:'POST',body:{token}});
   const link=location.origin+'/#acompanhar='+encodeURIComponent(token);
-  root.innerHTML='<div class="card"><div class="card-body"><h2>Pedido '+esc(d.order_code)+'</h2><p>'+statusBadge(d.status)+'</p><p>'+money(d.final_delivery_fee)+' · '+Number(d.billed_distance_km).toFixed(2).replace('.',',')+' km</p>'+counterCards(d)+'<p class="form-hint">Guarde este link privado para acompanhar seu pedido, sem login. Não compartilhe com desconhecidos.</p><input class="form-input" readonly id="guest-link" value="'+esc(link)+'"><button class="btn btn-outline" id="guest-copy">Copiar link</button> <button class="btn btn-accent" id="guest-refresh">Atualizar</button> <button class="btn btn-outline" id="guest-new">Voltar ao início</button>'+(d.boost_available?'<div style="margin-top:12px"><p class="form-hint">Ainda aguardando? Você pode aumentar o valor para incentivar o aceite.</p>'+boostButton(d,'id="guest-boost"')+'</div>':'')+(d.status==='AGUARDANDO_ATENDIMENTO'?'<button class="btn btn-danger" id="guest-cancel" style="width:100%;margin-top:12px">Cancelar entrega</button>':'')+'</div></div>';
+  root.innerHTML='<div class="card"><div class="card-body"><h2>Pedido '+esc(d.order_code)+'</h2><p>'+statusBadge(d.status)+'</p><p>'+money(d.final_delivery_fee)+' · '+Number(d.billed_distance_km).toFixed(2).replace('.',',')+' km</p>'+counterCards(d)+trackingMarkup(d)+'<p class="form-hint">Guarde este link privado para acompanhar seu pedido, sem login. Não compartilhe com desconhecidos.</p><input class="form-input" readonly id="guest-link" value="'+esc(link)+'"><button class="btn btn-outline" id="guest-copy">Copiar link</button> <button class="btn btn-accent" id="guest-refresh">Atualizar</button> <button class="btn btn-outline" id="guest-new">Voltar ao início</button>'+(d.boost_available?'<div style="margin-top:12px"><p class="form-hint">Ainda aguardando? Você pode aumentar o valor para incentivar o aceite.</p>'+boostButton(d,'id="guest-boost"')+'</div>':'')+(d.status==='AGUARDANDO_ATENDIMENTO'?'<button class="btn btn-danger" id="guest-cancel" style="width:100%;margin-top:12px">Cancelar entrega</button>':'')+'</div></div>';
+  mountTracking(root,[d]);
   bindCounters(root,[d],()=>'/api/guest/counter',{token},()=>renderGuestTracking(root,token,onBack));
   root.querySelector('#guest-copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copiado.')}catch{root.querySelector('#guest-link').select();toast('Selecione e copie o link.')}};
   root.querySelector('#guest-refresh').onclick=()=>renderGuestTracking(root,token,onBack);
