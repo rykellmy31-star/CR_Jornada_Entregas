@@ -1808,6 +1808,11 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('POST','/api/courier/deliveries/'+id+'/accept',{expected_pay:1},couriers[0].data.token)).status,409);
  const accepts=await Promise.all(couriers.map(l=>call('POST','/api/courier/deliveries/'+id+'/accept',{expected_pay:6.4},l.data.token)));assert.deepEqual(accepts.map(x=>x.status).sort(),[200,409]);
  assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=?').bind(id).first()).courier_pay,6.4);
+ const assigned=await local.prepare('SELECT courier_user_id FROM deliveries WHERE id=?').bind(id).first();
+ const ownerCourier=couriers.find(l=>l.data.user.id===assigned.courier_user_id);
+ const assignedView=(await call('GET','/api/courier/deliveries',undefined,ownerCourier.data.token)).data.deliveries.find(x=>x.id===id);
+ assert.equal(assignedView.pickup_preview,'Rua A, nº 12');assert.equal(assignedView.dropoff_preview,'Rua B 34');assert.equal(assignedView.package_count,2);assert.equal(assignedView.private_pickup.pickup_phone,'5573999994455');
+ const adminPayout=(await call('GET','/api/admin/couriers',undefined,token)).data.couriers.find(x=>x.user_id===assigned.courier_user_id);assert.equal(adminPayout.private_pay_mode,'PERCENT');assert.equal(adminPayout.private_fee,10);
  const guestId=guest.data.delivery.id;
  const goffer=(await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token)).data.offers.find(x=>x.id===guestId);
  assert.equal(goffer.customer_total,4.5);assert.equal(goffer.courier_pay,4.1);

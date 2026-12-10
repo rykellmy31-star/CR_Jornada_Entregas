@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.3';
+const SW_VERSION = '2.4.4';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,8 +19,9 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css',
-  '/app.js',
+  '/styles.css?v=2.4.4',
+  '/app.js?v=2.4.4',
+  '/js/couriers.js?v=2.4.4',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -81,7 +82,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         try {
-          const fresh = await fetch(request);
+          const fresh = await fetch(request, {cache:'no-cache'});
           if (isCacheable(fresh)) {
             const cache = await caches.open(CACHE_NAME);
             cache.put('/index.html', fresh.clone());
@@ -107,7 +108,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       try {
-        const fresh = await fetch(request);
+        const fresh = await fetch(request, {cache:'no-cache'});
         if (isCacheable(fresh)) {
           const cache = await caches.open(CACHE_NAME);
           cache.put(request, fresh.clone());

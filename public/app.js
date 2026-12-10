@@ -19,7 +19,7 @@ import * as whatsapp from './js/admin-whatsapp.js';
 import * as mapsConfig from './js/admin-maps.js';
 import * as settings from './js/admin-settings.js';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js';
+import * as couriers from './js/couriers.js?v=2.4.4';
 import * as privateClients from './js/private-clients.js';
 const PRIVATE_TABS=[{id:'private-request',label:'Nova encomenda',icon:'📦',module:privateClients,view:'request'},{id:'private-orders',label:'Minhas encomendas',icon:'🧾',module:privateClients,view:'orders'}];
 const COURIER_TABS=[{id:'courier',label:'Minhas entregas',icon:'🏍️',module:couriers}];
@@ -404,7 +404,7 @@ async function registerServiceWorker() {
   });
 
   try {
-    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache:'none' });
 
     const notifyUpdate = (worker) => {
       if (!worker) return;
@@ -424,8 +424,10 @@ async function registerServiceWorker() {
       });
     });
 
-    // Verificação periódica de novas versões (a cada 30 minutos)
-    setInterval(() => registration.update().catch(() => {}), 30 * 60 * 1000);
+    // Verifica novamente ao voltar ao app e a cada dois minutos.
+    const checkUpdate=()=>registration.update().catch(()=>{});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+    setInterval(checkUpdate,120000);
   } catch {
     /* PWA continua funcionando sem service worker */
   }
