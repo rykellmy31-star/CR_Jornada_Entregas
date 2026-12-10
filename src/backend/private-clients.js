@@ -56,7 +56,7 @@ export async function registerPrivate(db,body,ip){
  if(Number(result?.attempts)>5)return err('Muitas tentativas. Tente mais tarde.',429);
  if(await one(db,'SELECT id FROM users WHERE lower(username)=?',p)||await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p))return err('Não foi possível cadastrar este número. Acesse sua conta ou contate o suporte.',409);
  const salt=generateSalt(),hash=await hashPassword(password,salt);
- await db.batch([q(db,"INSERT INTO users(role,name,username,password_hash,password_salt,permissions_json,is_active) VALUES('pharmacy',?,?,?,?, '{}',1)",name,p,hash,salt),q(db,'INSERT INTO private_clients(user_id,phone) SELECT id,? FROM users WHERE username=?',p)]);
+ await db.batch([q(db,"INSERT INTO users(role,name,username,password_hash,password_salt,permissions_json,is_active) VALUES('pharmacy',?,?,?,?, '{}',1)",name,p,hash,salt),q(db,'INSERT INTO private_clients(user_id,phone) SELECT id,? FROM users WHERE username=?',p,p)]);
  return json({ok:true,pending_approval:true},201);
 }
 export async function privateRoute(db,{path,method,body,user,origin}){
