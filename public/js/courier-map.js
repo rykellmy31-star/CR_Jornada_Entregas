@@ -17,7 +17,7 @@ export function mountCourierMap(root){
  q('cr-theme').onclick=()=>{const p=pref('cr-courier-map-theme','dark');save('cr-courier-map-theme',p==='auto'?'dark':p==='dark'?'light':'auto');theme()};
  q('cr-sheet-toggle').onclick=()=>{c.collapsed=!c.collapsed;shell.querySelector('.cr-courier-sheet').classList.toggle('collapsed',c.collapsed)};
  q('cr-center').onclick=()=>{c.follow=true;if(c.map&&c.fix&&Date.now()-c.lastFixAt<60000)c.map.setView([c.fix.lat,c.fix.lng],Math.max(c.map.getZoom(),16));else{if(c.watch!==null)navigator.geolocation?.clearWatch(c.watch);c.watch=null;startWatch(c);c.status.textContent='Aguardando localização atual…'}};
- if(window.L){c.map=L.map(shell.querySelector('.cr-courier-map'),{zoomControl:false,attributionControl:true}).setView([-17.1653,-40.3306],14);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(c.map);c.map.on('dragstart',()=>{c.follow=false});c.route=L.layerGroup().addTo(c.map);requestAnimationFrame(()=>c.map?.invalidateSize());}
+ if(window.L){c.map=L.map(shell.querySelector('.cr-courier-map'),{zoomControl:false,attributionControl:false}).setView([-17.1653,-40.3306],14);L.control.attribution({position:'topright'}).addTo(c.map);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(c.map);c.map.on('dragstart',()=>{c.follow=false});c.route=L.layerGroup().addTo(c.map);requestAnimationFrame(()=>c.map?.invalidateSize());}
  c.observer=new MutationObserver(()=>{if(!shell.isConnected)dispose(c)});c.observer.observe(document.body,{childList:true,subtree:true});c.timer=setInterval(()=>tick(c),1000);tick(c);return shell;
 }
 function dispose(c){clearInterval(c.timer);if(c.watch!==null)navigator.geolocation?.clearWatch(c.watch);c.observer?.disconnect();c.map?.remove();c.map=null;c.routeToken++}
@@ -32,7 +32,7 @@ function tick(c){if(!c.shell.isConnected)return dispose(c);if(document.hidden){i
  if(fresh&&c.active.length&&!window.__crjNativeApp&&Date.now()-c.lastSent>=10000){c.lastSent=Date.now();const {lat,lng,accuracy}=c.fix;api('/api/courier/location',{method:'POST',body:{lat,lng,accuracy}}).catch(()=>{});}
  if(c.map)refreshRoute(c);
 }
-function refreshRoute(c){const d=c.active[0]||c.offers[0];if(!d){if(c.routeKey){c.route.clearLayers();c.routeKey='';c.routeToken++}return}const key=d.id+':'+(d.status||'offer');if(c.routeKey!==key){c.routeKey=key;c.routeToken++;c.routeAt=0;c.routePending=false;c.route.clearLayers();}
+function refreshRoute(c){const d=c.active[0]||c.offers[0];if(!d){if(c.routeKey){c.route.clearLayers();c.routeKey='';c.routeToken++;c.routePending=false;}return}const key=d.id+':'+(d.status||'offer');if(c.routeKey!==key){c.routeKey=key;c.routeToken++;c.routeAt=0;c.routePending=false;c.route.clearLayers();}
  if(c.routePending||Date.now()-c.routeAt<60000)return;const cached=!d.status?c.previewCache?.get(String(d.id))?.r:null;if(!d.status&&!cached)return;
  c.routeAt=Date.now();c.routePending=true;const token=c.routeToken;const p=c.fix&&Date.now()-c.lastFixAt<60000?{lat:c.fix.lat,lng:c.fix.lng,accuracy:c.fix.accuracy}:{};
  const req=cached?Promise.resolve(cached):api('/api/courier/deliveries/'+d.id+'/route-preview',{method:'POST',body:p});
