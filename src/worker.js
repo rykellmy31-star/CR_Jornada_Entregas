@@ -10,6 +10,7 @@
 
 import { handleApiRequest } from './backend/api.js';
 import { processNotificationQueue } from './backend/whatsapp.js';
+import { purgeChatAudio } from './backend/delivery-chat.js';
 import { processOffers } from './backend/couriers.js';
 import { signalOfferChange } from './backend/courier-events.js';
 export { CourierEvents } from './backend/courier-events.js';
@@ -18,10 +19,10 @@ const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'SAMEORIGIN',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Permissions-Policy': 'geolocation=(self), camera=(), microphone=()',
+  'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(self)',
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-    "img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:; " +
+    "img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https:; " +
     "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
 };
 
@@ -89,6 +90,7 @@ export default {
       (async () => {
         try {
           try { await processOffers(env.DB,env.PUBLIC_BASE_URL||''); await signalOfferChange(env); } catch(e){console.error('[couriers]',e.message)}
+          try{await purgeChatAudio(env.DB)}catch(e){console.error('[chat-audio]',e.message)}
           const result = await processNotificationQueue(env.DB);
           console.log(`[cron] fila processada: ${JSON.stringify(result)}`);
         } catch (err) {

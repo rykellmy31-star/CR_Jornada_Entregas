@@ -614,7 +614,10 @@ export async function handleApiRequest(request, env) {
   let body = {};
   if (['POST', 'PUT', 'PATCH'].includes(method)) {
     try {
+      const chatPath=/^\/api\/(?:guest\/chat|(?:courier\/deliveries|private\/orders)\/\d+\/chat)$/.test(path);
+      if(chatPath&&Number(request.headers.get('Content-Length')||0)>800000)return jsonResponse({error:'Áudio muito grande.'},413);
       const text = await request.text();
+      if(chatPath&&text.length>800000)return jsonResponse({error:'Áudio muito grande.'},413);
       body = text ? JSON.parse(text) : {};
     } catch {
       return jsonResponse({ error: 'Formato JSON inválido na requisição.' }, 400);

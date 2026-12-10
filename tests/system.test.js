@@ -1849,6 +1849,18 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('POST',chatPath,{action:'send',message:'Estou chegando',nonce:'reply_nonce_123456789'},nt)).status,200);
  assert.equal((await call('POST','/api/guest/track',{token:guestKey})).data.delivery.chat.unread,1);
  assert.equal((await call('POST','/api/guest/chat',{action:'read',token:guestKey})).data.messages.length,2);
+ const voice={action:'send_audio',mime:'audio/webm',audio:'GkXfo4EAAAAAAAAB',duration_ms:1500,nonce:'audio_test_nonce_12345',token:guestKey};
+ assert.equal((await call('POST','/api/guest/chat',{...voice,mime:'text/html'})).status,400);
+ const voiceSent=await call('POST','/api/guest/chat',voice);assert.equal(voiceSent.status,200,JSON.stringify(voiceSent.data));
+ const voiceMessage=voiceSent.data.messages.find(m=>m.kind==='audio');assert.ok(voiceMessage);assert.equal(voiceMessage.audio,undefined);
+ assert.equal((await call('POST','/api/guest/chat',voice)).data.messages.filter(m=>m.kind==='audio').length,1);
+ const listened=await call('POST',chatPath,{action:'audio',message_id:voiceMessage.id},nt);assert.equal(listened.status,200);assert.equal(listened.data.audio,voice.audio);
+ assert.equal((await call('POST',chatPath,{action:'audio',message_id:voiceMessage.id},otherCourier)).status,404);
+ await local.prepare("UPDATE delivery_chat_audio SET created_at=datetime('now','-8 days') WHERE message_id=?").bind(voiceMessage.id).run();
+ const {purgeChatAudio}=await import('../src/backend/delivery-chat.js');await purgeChatAudio(local);
+ assert.equal((await call('POST',chatPath,{action:'audio',message_id:voiceMessage.id},nt)).status,404);
+ assert.equal((await local.prepare('SELECT payload FROM delivery_chat_audio WHERE message_id=?').bind(voiceMessage.id).first()).payload,null);
+
  await local.prepare("UPDATE deliveries SET status='ENTREGUE' WHERE id=?").bind(id).run();
  assert.equal((await call('POST','/api/guest/chat',{...chatSend,token:guestKey})).status,409);
  await local.prepare("UPDATE deliveries SET status='ENTREGA_ACEITA' WHERE id=?").bind(id).run();

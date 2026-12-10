@@ -939,3 +939,5 @@ html, body {
 /* Keep Leaflet panes, markers and controls in their own stacking context. */
 .leaflet-container { isolation: isolate; z-index: 0; }
 #modal-root { position: relative; z-index: 2000; isolation: isolate; }
+
+.cr-chat-form #cr-chat-mic{min-width:42px;padding:10px 8px}.cr-chat-msg audio,#cr-audio-draft audio{width:100%;max-width:260px;height:42px}.cr-chat-msg:has(audio){min-width:min(240px,85%)}#cr-audio-draft:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px;background:#eef5f2;border-radius:10px}#cr-audio-draft[hidden]{display:none}
