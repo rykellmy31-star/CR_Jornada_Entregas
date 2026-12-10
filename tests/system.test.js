@@ -1930,3 +1930,11 @@ test('OSRM próprio: compatibilidade Workers e proteção contra redirecionament
   assert.match(log.error_message,/Redirecionamento HTTP 302 bloqueado/);
  }finally{globalThis.fetch=original;local.close()}
 });
+
+
+test('GPS de coleta ignora posição antiga e exige nova leitura precisa',async()=>{
+ const {freshPosition}=await import('../public/js/fresh-location.js');const now=Date.now();let cb,cleared=0;
+ const geo={watchPosition(fn,err,opts){assert.equal(opts.maximumAge,0);assert.equal(opts.enableHighAccuracy,true);cb=fn;return 7},clearWatch(id){assert.equal(id,7);cleared++}};
+ const p=freshPosition(geo,{timeout:100,now:()=>now});cb({timestamp:now-60000,coords:{latitude:-17.1,longitude:-40.1,accuracy:10}});cb({timestamp:now,coords:{latitude:-17.2,longitude:-40.2,accuracy:500}});cb({timestamp:now,coords:{latitude:-17.3,longitude:-40.3,accuracy:12}});assert.equal((await p).coords.latitude,-17.3);assert.equal(cleared,1);
+});
+test('GPS de coleta não aceita posição antiga quando a atualização falha',async()=>{const {freshPosition}=await import('../public/js/fresh-location.js');const now=Date.now();let cb;const p=freshPosition({watchPosition(fn){cb=fn;return 1},clearWatch(){}},{timeout:10,now:()=>now});cb({timestamp:now-120000,coords:{latitude:-17,longitude:-40,accuracy:5}});await assert.rejects(p,/localização atual/);});

@@ -1,5 +1,6 @@
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
-import {createPickerMap} from './maps-ui.js';
+import {createPickerMap} from './maps-ui.js?v=2.4.12';
+import {freshPosition} from './fresh-location.js';
 let busy=false;export const isBusy=()=>busy;
 const num=(id,label,value,step='0.01')=>'<div class="form-group"><label class="form-label" for="'+id+'">'+label+'</label><input class="form-input" id="'+id+'" type="text" inputmode="decimal" value="'+esc(String(value??'').replace('.',','))+'"></div>';
 const field=(id,label,type='text',value='')=>'<div class="form-group"><label class="form-label" for="'+id+'">'+label+'</label><input class="form-input" type="'+type+'" id="'+id+'" value="'+esc(value)+'" required></div>';
@@ -48,7 +49,7 @@ async function request(root,{guest=false,onBack}={}){
  const endpoint=guest?'/api/guest':'/api/private';
  const me=await api(guest?endpoint+'/config':endpoint+'/me');
  if(!me.approved||!me.enabled){root.innerHTML='<div class="card"><div class="card-body"><h2>Nova encomenda</h2><p>'+(!me.approved?'Seu cadastro aguarda aprovação.':'Novas solicitações estão temporariamente indisponíveis.')+'</p><button class="btn btn-outline" id="p-refresh">Atualizar</button></div></div>';root.querySelector('#p-refresh').onclick=()=>request(root,{guest,onBack});return}
- const address=(id,label,person)=>`<div class="simple-stop"><h3>${label}</h3><label class="form-label" for="r-${id}">Endereço completo</label><div class="simple-address"><input class="form-input" id="r-${id}" required placeholder="Rua e bairro" autocomplete="off"><button class="btn btn-outline btn-sm" type="button" id="r-${id}-search">Buscar</button></div><div id="r-${id}-results"></div><div class="simple-location"><span id="r-${id}-status" class="form-hint"></span><button class="btn btn-outline btn-sm" type="button" id="r-${id}-map-toggle">Marcar no mapa</button></div><div hidden id="r-${id}-map-wrap"><div id="r-${id}-map" class="map-box private-map"></div><p class="form-hint">Toque no local exato.</p>${id==='pickup'?'<button id="r-location" class="btn btn-outline btn-sm" type="button">Usar minha localização</button>':''}</div><div class="form-group" id="r-${id}-number-wrap" hidden><label class="form-label" for="r-${id}-number">Número *</label><input class="form-input" id="r-${id}-number" placeholder="Ex.: 123" maxlength="30" disabled required pattern="[0-9][A-Za-z0-9 ]*" title="Informe o número do imóvel, por exemplo 123 ou 123 A"></div>${field('r-'+id+'-name',person)}${field('r-'+id+'-phone',id==='pickup'?'WhatsApp de quem entrega':'WhatsApp de quem recebe','tel')}</div>`;
+ const address=(id,label,person)=>`<div class="simple-stop"><h3>${label}</h3><label class="form-label" for="r-${id}">Endereço completo</label><div class="simple-address"><input class="form-input" id="r-${id}" required placeholder="Rua e bairro" autocomplete="off"><button class="btn btn-outline btn-sm" type="button" id="r-${id}-search">Buscar</button></div><div id="r-${id}-results"></div><div class="simple-location"><span id="r-${id}-status" class="form-hint"></span><button class="btn btn-outline btn-sm" type="button" id="r-${id}-map-toggle">Marcar no mapa</button></div>${id==='pickup'?'<button id="r-location" class="btn btn-outline cr-locate" type="button">◎ Usar minha localização atual</button>':''}<div hidden id="r-${id}-map-wrap"><div id="r-${id}-map" class="map-box private-map cr-picker"></div><p class="form-hint">Toque ou arraste o marcador para confirmar o local exato.</p></div><div class="form-group" id="r-${id}-number-wrap" hidden><label class="form-label" for="r-${id}-number">Número *</label><input class="form-input" id="r-${id}-number" placeholder="Ex.: 123" maxlength="30" disabled required pattern="[0-9][A-Za-z0-9 ]*" title="Informe o número do imóvel, por exemplo 123 ou 123 A"></div>${field('r-'+id+'-name',person)}${field('r-'+id+'-phone',id==='pickup'?'WhatsApp de quem entrega':'WhatsApp de quem recebe','tel')}</div>`;
  root.innerHTML=`<div class="card simple-order"><div class="card-header"><div class="card-title">Enviar encomenda</div></div><div class="card-body"><form id="private-request-form">${address('pickup','De onde?','Quem entrega o pacote?')}${address('dest','Para onde?','Quem recebe o pacote?')}<div class="simple-quantity"><label class="form-label" for="r-count">Quantidade de pacotes</label><div class="simple-counter"><button type="button" class="btn btn-outline" id="r-minus" aria-label="Diminuir quantidade">−</button><input class="form-input" id="r-count" type="number" inputmode="numeric" min="1" max="${me.pricing.max_packages}" step="1" value="1" required><button type="button" class="btn btn-outline" id="r-plus" aria-label="Aumentar quantidade">＋</button></div></div><button class="btn btn-accent" id="r-calculate" type="submit" style="width:100%">Calcular preço</button></form><div id="r-quote" style="margin-top:12px"></div></div></div>`;
  const get=id=>root.querySelector('#'+id),v=id=>get(id).value;
  for(const id of ['pickup','dest']){const el=get('r-'+id+'-phone');el.placeholder='(DDD) 99999-9999';el.autocomplete='tel';el.inputMode='tel';el.maxLength=22;}
@@ -58,9 +59,9 @@ async function request(root,{guest=false,onBack}={}){
  const showNumber=(id,value='')=>{const el=get('r-'+id+'-number');get('r-'+id+'-number-wrap').hidden=false;el.disabled=false;el.value=/^\d+[A-Za-z0-9 ]*$/.test(String(value).trim())?String(value).trim():''};
  const hideNumber=id=>{const el=get('r-'+id+'-number');el.value='';el.disabled=true;get('r-'+id+'-number-wrap').hidden=true};
  const confirmed=(id,lat,lng,number='')=>{points[id]={lat:Number(lat),lng:Number(lng),fromMap:false};showNumber(id,number);get('r-'+id+'-status').textContent='Local confirmado ✓';get('r-'+id+'-results').innerHTML='';clear()};
- const selectPoint=(id,lat,lng)=>{
+ const selectPoint=(id,lat,lng,accuracy=null)=>{
   const stamp=++seq[id],input=get('r-'+id),status=get('r-'+id+'-status');
-  clearTimeout(reverseTimer[id]);confirmed(id,lat,lng);points[id].fromMap=true;pending[id]=true;
+  clearTimeout(reverseTimer[id]);maps[id]?.setAccuracy?.(accuracy);confirmed(id,lat,lng);points[id].fromMap=true;pending[id]=true;
   input.value='';status.textContent='Identificando endereço…';
   reverseTimer[id]=setTimeout(async()=>{
    try{
@@ -85,7 +86,18 @@ async function request(root,{guest=false,onBack}={}){
    if(!results.length)openMap(id);
   }catch(e){if(stamp===seq[id]&&root.isConnected&&get('r-'+id+'-status')){get('r-'+id+'-status').textContent='Não foi possível buscar. Marque no mapa.';openMap(id)}}finally{btn.disabled=false}};
  }
- get('r-location').onclick=()=>{if(!navigator.geolocation)return toast('Localização indisponível.','error');navigator.geolocation.getCurrentPosition(pos=>{if(!get('r-pickup-map'))return;const {latitude,longitude}=pos.coords;openMap('pickup',latitude,longitude);selectPoint('pickup',latitude,longitude)},()=>toast('Não foi possível acessar sua localização.','error'),{enableHighAccuracy:true,timeout:10000})};
+ get('r-location').onclick=async()=>{
+  const id='pickup',btn=get('r-location'),input=get('r-pickup'),status=get('r-pickup-status'),stamp=++seq[id];
+  clearTimeout(reverseTimer[id]);pending[id]=true;points[id]=null;input.value='';hideNumber(id);get('r-pickup-results').innerHTML='';clear();
+  btn.disabled=true;btn.textContent='Localizando…';status.textContent='Obtendo GPS atual. Não use o endereço anterior.';
+  try{
+   const p=await freshPosition(navigator.geolocation);if(stamp!==seq[id]||!input.isConnected)return;
+   const {latitude,longitude,accuracy}=p.coords;
+   const map=openMap(id,latitude,longitude);map?.setPosition(latitude,longitude,{pan:true});map?.map?.setZoom(Math.max(map.map.getZoom(),17));
+   selectPoint(id,latitude,longitude,accuracy);
+  }catch(e){if(stamp===seq[id]&&input.isConnected){pending[id]=false;status.textContent=e.message;toast(e.message,'error');openMap(id);}}
+  finally{if(btn.isConnected){btn.disabled=false;btn.textContent='◎ Usar minha localização atual';}}
+ };
  const changeCount=delta=>{const el=get('r-count');el.value=Math.max(1,Math.min(me.pricing.max_packages,(Number(el.value)||1)+delta));clear()};
  get('r-minus').onclick=()=>changeCount(-1);get('r-plus').onclick=()=>changeCount(1);
  get('private-request-form').addEventListener('input',clear);
@@ -116,31 +128,70 @@ function boostModal(d,endpoint,body,refresh){
  input.oninput=calc;calc();
  btn.onclick=async()=>{if(busy||btn.disabled)return;busy=true;btn.disabled=true;try{await api(endpoint,{method:'POST',body:{...body,extra:amount(),expected_total:d.final_delivery_fee}});closeModal();toast('Oferta aumentada.');await refresh()}catch(e){toast(e.message,'error');if(e.status===409){closeModal();await refresh()}}finally{busy=false;calc()}};
 }
+const liveMaps=new Map();
+const trackingTime=t=>{const raw=String(t?.courier?.updated_at||'').replace(' ','T');const n=Date.parse(raw.endsWith('Z')?raw:raw+'Z');return Number.isFinite(n)?n:null};
+const trackingLabel=t=>{const at=trackingTime(t);return t?.courier&&at!==null&&Date.now()-at<=90000?'Última posição às '+new Date(at).toLocaleTimeString('pt-BR',{timeZone:'America/Bahia',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Aguardando localização atualizada do entregador.'};
 function trackingMarkup(d){
  if(!d.tracking)return '';
- return '<div style="margin:12px 0"><strong>Acompanhar entregador</strong><p class="form-hint">'+(d.tracking.courier?'Localização recente do entregador':'Aguardando a localização do entregador.')+'</p><div class="private-map map-box" data-live-map="'+Number(d.id)+'" style="height:250px"></div><p class="form-hint">Verde: coleta · Vermelho: entrega · Azul: motoboy</p></div>';
+ return '<section class="cr-live"><div class="cr-live-head"><strong>Acompanhe sua entrega</strong><span class="cr-live-badge">● GPS</span></div><p class="form-hint" data-live-status="'+Number(d.id)+'">'+esc(trackingLabel(d.tracking))+'</p><div class="private-map map-box cr-live-map" data-live-map="'+Number(d.id)+'"></div><div class="cr-live-footer"><span>🟢 Coleta</span><span>🔴 Destino</span><span>🏍️ Entregador</span><button class="btn btn-outline btn-sm" data-live-center="'+Number(d.id)+'" type="button">Centralizar</button></div></section>';
 }
-const liveMaps=new Map();
+const markerSvg={
+ pickup:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/></svg>',
+ dropoff:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg>',
+ courier:'<svg viewBox="0 0 32 32" width="27" height="27" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="23" r="4"/><circle cx="25" cy="23" r="4"/><path d="M7 23l7-9h6l5 9M10 14h7l-4 9H7M19 14l-2-6h5M19 8l3 6"/><circle cx="15" cy="6" r="2" fill="white" stroke="none"/><path d="M15 9l-4 5"/></svg>'
+};
+function liveIcon(type){return L.divIcon({className:'cr-map-icon cr-'+type,html:markerSvg[type],iconSize:type==='courier'?[44,44]:[34,34],iconAnchor:type==='courier'?[22,22]:[17,17]})}
+const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>typeof x==='number'&&Number.isFinite(x))&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
+function preserveMaps(root){return [...root.querySelectorAll('[data-live-map]')].map(el=>[el.dataset.liveMap,el])}
+function restoreMaps(root,saved){for(const [id,el] of saved){const fresh=root.querySelector('[data-live-map="'+id+'"]');if(fresh)fresh.replaceWith(el)}}
+function centerTracking(entry){const points=Object.values(entry.markers).filter(Boolean).map(m=>m.getLatLng());if(points.length>1)entry.map.fitBounds(points,{padding:[36,36],maxZoom:17});else if(points.length===1)entry.map.setView(points[0],17)}
+function moveCourier(entry,target){
+ const m=entry.markers.courier;if(!m)return;
+ if(entry.frame)cancelAnimationFrame(entry.frame);
+ const from=m.getLatLng(),to=L.latLng(target),started=performance.now();
+ const animate=now=>{if(!entry.el.isConnected||!entry.markers.courier)return;const f=Math.min(1,(now-started)/900),e=f*f*(3-2*f);m.setLatLng([from.lat+(to.lat-from.lat)*e,from.lng+(to.lng-from.lng)*e]);if(f<1)entry.frame=requestAnimationFrame(animate);else entry.frame=null;};
+ entry.frame=requestAnimationFrame(animate);
+}
 function mountTracking(root,orders){
- for(const [el,map] of liveMaps)if(!el.isConnected){map.remove();liveMaps.delete(el)}
+ for(const [el,entry] of liveMaps)if(!el.isConnected){if(entry.frame)cancelAnimationFrame(entry.frame);entry.map.remove();liveMaps.delete(el)}
  if(!window.L)return;
  for(const d of orders){
-  const el=root.querySelector('[data-live-map="'+Number(d.id)+'"]');if(!el||!d.tracking||liveMaps.has(el))continue;
-  const t=d.tracking,points=[];
-  const map=L.map(el,{zoomControl:true}).setView([-17.166,-40.33],15);liveMaps.set(el,map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
-  for(const [point,color,label] of [[t.pickup,'#009568','Coleta'],[t.dropoff,'#dc2626','Entrega'],[t.courier?[t.courier.lat,t.courier.lng]:null,'#2563eb','Entregador']]){
-   if(!point||!point.every(x=>typeof x==='number'&&Number.isFinite(x)))continue;
-   points.push(point);L.circleMarker(point,{radius:9,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(map).bindTooltip(label);
+  const el=root.querySelector('[data-live-map="'+Number(d.id)+'"]');if(!el||!d.tracking)continue;
+  const t=d.tracking;let entry=liveMaps.get(el),fresh=!entry;
+  if(!entry){
+   const map=L.map(el,{zoomControl:true}).setView([-17.1653,-40.3306],15);
+   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+   entry={el,map,markers:{},route:L.layerGroup().addTo(map),routeKey:'',frame:null,lastFix:null};liveMaps.set(el,entry);
   }
-  if(points.length===1)map.setView(points[0],16);else if(points.length>1)map.fitBounds(points,{padding:[28,28],maxZoom:16});
-  setTimeout(()=>{if(el.isConnected)map.invalidateSize()},100);
+  const at=trackingTime(t),courier=at!==null&&Date.now()-at<=90000&&t.courier?[t.courier.lat,t.courier.lng]:null;
+  for(const [type,point,label] of [['pickup',t.pickup,'Coleta'],['dropoff',t.dropoff,'Destino'],['courier',courier,'Entregador']]){
+   if(!validPoint(point)){if(entry.markers[type]){if(type==='courier'&&entry.frame)cancelAnimationFrame(entry.frame);entry.map.removeLayer(entry.markers[type]);delete entry.markers[type];if(type==='courier')entry.lastFix=null;}continue;}
+   if(!entry.markers[type])entry.markers[type]=L.marker(point,{icon:liveIcon(type),zIndexOffset:type==='courier'?1000:0}).addTo(entry.map).bindTooltip(label);
+   else if(type==='courier'&&entry.lastFix!==at)moveCourier(entry,point);
+   else if(type!=='courier')entry.markers[type].setLatLng(point);
+  }
+  entry.lastFix=at;
+  const route=Array.isArray(t.route_geometry)?t.route_geometry.filter(validPoint):[];
+  const routeKey=JSON.stringify(route);
+  if(routeKey!==entry.routeKey){entry.route.clearLayers();if(route.length>1){L.polyline(route,{color:'#fff',weight:8,opacity:.95}).addTo(entry.route);L.polyline(route,{color:'#009568',weight:5,opacity:.9}).addTo(entry.route);}entry.routeKey=routeKey;}
+  if(fresh)centerTracking(entry);
+  const center=root.querySelector('[data-live-center="'+Number(d.id)+'"]');if(center)center.onclick=()=>centerTracking(entry);
+  setTimeout(()=>{if(el.isConnected)entry.map.invalidateSize({pan:false})},100);
+ }
+}
+function markTrackingUnavailable(root){
+ for(const el of root.querySelectorAll('[data-live-map]')){
+  const entry=liveMaps.get(el);if(!entry)continue;
+  const label=root.querySelector('[data-live-status="'+el.dataset.liveMap+'"]');
+  if(label)label.textContent='Conexão instável. Tentando atualizar…';
+  if(entry.lastFix!==null&&Date.now()-entry.lastFix>90000&&entry.markers.courier){if(entry.frame)cancelAnimationFrame(entry.frame);entry.map.removeLayer(entry.markers.courier);delete entry.markers.courier;entry.lastFix=null;}
  }
 }
 async function orders(root){
  const data=await api('/api/private/orders');
+ const saved=preserveMaps(root);
  root.innerHTML='<div class="card"><div class="card-header"><div class="card-title">Minhas encomendas</div><button class="btn btn-outline btn-sm" id="orders-refresh">Atualizar</button></div><div class="card-body">'+(data.orders.length?data.orders.map(d=>'<article class="courier-list-item"><div class="courier-list-main"><strong>'+esc(d.order_code)+'</strong> '+statusBadge(d.status)+'<p>Coleta: '+esc(d.pickup_address)+'</p><p>Entrega: '+esc(d.street)+' '+esc(d.address_number)+' · '+esc(d.neighborhood)+'</p><p>'+d.package_count+' pacote(s) · '+money(d.final_delivery_fee)+'</p>'+counterCards(d)+trackingMarkup(d)+'</div>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<div class="courier-list-actions">'+boostButton(d,'data-boost="'+d.id+'"')+'<button class="btn btn-danger btn-sm" data-cancel="'+d.id+'">Cancelar</button></div>':'')+'</article>').join(''):emptyState('Nenhuma encomenda solicitada.'))+'</div></div>';
- mountTracking(root,data.orders);
+ restoreMaps(root,saved);mountTracking(root,data.orders);
  root.querySelector('#orders-refresh').onclick=()=>orders(root);
  bindCounters(root,data.orders,d=>'/api/private/orders/'+d.id+'/counter',{},()=>orders(root));
  root.querySelectorAll('[data-boost]').forEach(el=>el.onclick=()=>{const d=data.orders.find(x=>x.id===Number(el.dataset.boost));boostModal(d,'/api/private/orders/'+d.id+'/boost',{},()=>orders(root))});
@@ -157,18 +208,19 @@ export async function renderGuestRequest(onBack){
 let guestPoll=null;
 export async function renderGuestTracking(root,token,onBack){
  clearTimeout(guestPoll);
- root.innerHTML='<div class="card"><div class="card-body"><h2>Acompanhar entrega</h2><p>Carregando...</p></div></div>';
+ const already=root.querySelector('#guest-refresh');if(!already)root.innerHTML='<div class="card"><div class="card-body"><h2>Acompanhar entrega</h2><p>Carregando...</p></div></div>';
  try{
   const {delivery:d}=await api('/api/guest/track',{method:'POST',body:{token}});
+  if(!root.isConnected)return;const saved=preserveMaps(root);
   const link=location.origin+'/#acompanhar='+encodeURIComponent(token);
   root.innerHTML='<div class="card"><div class="card-body"><h2>Pedido '+esc(d.order_code)+'</h2><p>'+statusBadge(d.status)+'</p><p>'+money(d.final_delivery_fee)+' · '+Number(d.billed_distance_km).toFixed(2).replace('.',',')+' km</p>'+counterCards(d)+trackingMarkup(d)+'<p class="form-hint">Guarde este link privado para acompanhar seu pedido, sem login. Não compartilhe com desconhecidos.</p><input class="form-input" readonly id="guest-link" value="'+esc(link)+'"><button class="btn btn-outline" id="guest-copy">Copiar link</button> <button class="btn btn-accent" id="guest-refresh">Atualizar</button> <button class="btn btn-outline" id="guest-new">Voltar ao início</button>'+(d.boost_available?'<div style="margin-top:12px"><p class="form-hint">Ainda aguardando? Você pode aumentar o valor para incentivar o aceite.</p>'+boostButton(d,'id="guest-boost"')+'</div>':'')+(d.status==='AGUARDANDO_ATENDIMENTO'?'<button class="btn btn-danger" id="guest-cancel" style="width:100%;margin-top:12px">Cancelar entrega</button>':'')+'</div></div>';
-  mountTracking(root,[d]);
+  restoreMaps(root,saved);mountTracking(root,[d]);
   bindCounters(root,[d],()=>'/api/guest/counter',{token},()=>renderGuestTracking(root,token,onBack));
   root.querySelector('#guest-copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copiado.')}catch{root.querySelector('#guest-link').select();toast('Selecione e copie o link.')}};
   root.querySelector('#guest-refresh').onclick=()=>renderGuestTracking(root,token,onBack);
   const boost=root.querySelector('#guest-boost');if(boost)boost.onclick=()=>boostModal(d,'/api/guest/boost',{token},()=>renderGuestTracking(root,token,onBack));
   const poll=()=>{if(!root.isConnected||!location.hash.includes(encodeURIComponent(token)))return;if(busy||document.querySelector('.modal-backdrop')||document.hidden){guestPoll=setTimeout(poll,30000);return}renderGuestTracking(root,token,onBack)};
-  if(!['ENTREGUE','CANCELADA'].includes(d.status))guestPoll=setTimeout(poll,30000);
+  if(!['ENTREGUE','CANCELADA'].includes(d.status))guestPoll=setTimeout(poll,d.tracking?15000:30000);
   const cancel=root.querySelector('#guest-cancel');
   if(cancel)cancel.onclick=()=>confirmDialog('Deseja cancelar esta entrega? Esta ação não pode ser desfeita.',async()=>{
    if(cancel.disabled)return;cancel.disabled=true;
@@ -177,5 +229,5 @@ export async function renderGuestTracking(root,token,onBack){
    finally{cancel.disabled=false}
   },{danger:true,title:'Cancelar entrega'});
   root.querySelector('#guest-new').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()};
- }catch(e){root.innerHTML='<div class="card"><div class="card-body"><p>'+esc(e.message)+'</p><button class="btn btn-outline" id="guest-return">Voltar ao início</button></div></div>';root.querySelector('#guest-return').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()}}
+ }catch(e){if(already&&root.isConnected&&e.status!==404&&e.status!==403){markTrackingUnavailable(root);guestPoll=setTimeout(()=>{if(root.isConnected&&location.hash.includes(encodeURIComponent(token)))renderGuestTracking(root,token,onBack)},e.status===429?60000:15000);return}root.innerHTML='<div class="card"><div class="card-body"><p>'+esc(e.message)+'</p><button class="btn btn-outline" id="guest-return">Voltar ao início</button></div></div>';root.querySelector('#guest-return').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()}}
 }

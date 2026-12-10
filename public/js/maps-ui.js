@@ -34,10 +34,12 @@ export function createPickerMap(container, { lat, lng, onPick, zoom = 16 } = {})
   });
   tiles.addTo(map);
 
-  const marker = L.marker(start, { draggable: true }).addTo(map);
+  const marker = L.marker(start, { draggable: true, icon: L.divIcon({className:'cr-picker-pin',html:'<span></span>',iconSize:[34,42],iconAnchor:[17,39]}) }).addTo(map);
+  let accuracyCircle=null;
   const routeLayer = L.layerGroup().addTo(map);
 
   const report = () => {
+    if(accuracyCircle){map.removeLayer(accuracyCircle);accuracyCircle=null;}
     const p = marker.getLatLng();
     if (typeof onPick === 'function') onPick(Number(p.lat.toFixed(6)), Number(p.lng.toFixed(6)));
   };
@@ -60,6 +62,7 @@ export function createPickerMap(container, { lat, lng, onPick, zoom = 16 } = {})
       if (pan) map.setView([Number(newLat), Number(newLng)], Math.max(map.getZoom(), 16));
       setTimeout(() => map.invalidateSize(), 120);
     },
+    setAccuracy(meters){if(accuracyCircle){map.removeLayer(accuracyCircle);accuracyCircle=null;}if(typeof meters==='number'&&Number.isFinite(meters)&&meters>0){accuracyCircle=L.circle(marker.getLatLng(),{radius:meters,color:'#2563eb',weight:1,fillOpacity:.12,interactive:false}).addTo(map);}},
     getPosition() {
       const p = marker.getLatLng();
       return { lat: Number(p.lat.toFixed(6)), lng: Number(p.lng.toFixed(6)) };
