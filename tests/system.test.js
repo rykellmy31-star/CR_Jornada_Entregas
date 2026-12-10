@@ -1822,6 +1822,24 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  const assignedView=(await call('GET','/api/courier/deliveries',undefined,ownerCourier.data.token)).data.deliveries.find(x=>x.id===id);
  assert.equal(assignedView.pickup_preview,'Rua A, nº 12');assert.equal(assignedView.dropoff_preview,'Rua B 34');assert.equal(assignedView.package_count,2);assert.equal(assignedView.private_pickup.pickup_phone,'5573999994455');
  const nt=ownerCourier.data.token;
+ const chatPath='/api/courier/deliveries/'+id+'/chat',guestKey=simpleOrder.data.tracking_token;
+ const otherCourier=couriers.find(l=>l.data.user.id!==assigned.courier_user_id).data.token;
+ const chatSend={action:'send',message:'Portão azul',nonce:'test_nonce_123456789'};
+ assert.equal((await call('POST',chatPath,{action:'read'},otherCourier)).status,404);
+ assert.equal((await call('POST','/api/guest/chat',{...chatSend,token:'crj_'+'0'.repeat(64)})).status,404);
+ assert.equal((await call('POST','/api/guest/chat',{...chatSend,token:guest.data.tracking_token})).status,409);
+ const msg=await call('POST','/api/guest/chat',{...chatSend,token:guestKey});assert.equal(msg.status,200,JSON.stringify(msg.data));
+ assert.equal((await call('POST','/api/guest/chat',{...chatSend,token:guestKey})).status,200);
+ assert.equal((await call('GET','/api/courier/deliveries',undefined,nt)).data.deliveries.find(d=>d.id===id).chat.unread,1);
+ const inbox=await call('POST',chatPath,{action:'read'},nt);assert.equal(inbox.status,200);assert.equal(inbox.data.messages.filter(m=>m.body==='Portão azul').length,1);
+ assert.equal((await call('GET','/api/courier/deliveries',undefined,nt)).data.deliveries.find(d=>d.id===id).chat.unread,0);
+ assert.equal((await call('POST',chatPath,{action:'send',message:'Estou chegando',nonce:'reply_nonce_123456789'},nt)).status,200);
+ assert.equal((await call('POST','/api/guest/track',{token:guestKey})).data.delivery.chat.unread,1);
+ assert.equal((await call('POST','/api/guest/chat',{action:'read',token:guestKey})).data.messages.length,2);
+ await local.prepare("UPDATE deliveries SET status='ENTREGUE' WHERE id=?").bind(id).run();
+ assert.equal((await call('POST','/api/guest/chat',{...chatSend,token:guestKey})).status,409);
+ await local.prepare("UPDATE deliveries SET status='ENTREGA_ACEITA' WHERE id=?").bind(id).run();
+
  assert.equal((await call('GET','/api/courier/native-state',undefined,nt)).data.active_count,1);
  assert.equal((await call('GET','/api/courier/native-offers',undefined,nt)).data.deliveries,undefined);
  assert.equal((await call('POST','/api/courier/location',{lat:100,lng:0,accuracy:10},nt)).status,400);
@@ -1952,9 +1970,3 @@ test('crédito do desenvolvedor aparece no rodapé e no menu',()=>{const app=fs.
 
 test('configuração nativa limita valores e rejeita perfis inválidos',async()=>{const {nativePreferences,NATIVE_DEFAULTS}=await import('../src/backend/couriers.js');assert.deepEqual(nativePreferences(),NATIVE_DEFAULTS);assert.equal(nativePreferences({gps_capture_seconds:5,tone:'gentle'}).tone,'gentle');for(const b of [{gps_moving_seconds:1},{gps_stopped_seconds:90},{online_color:'url(foo)'},{tone:'https://bad'},{bubble_top:'xxxxxxxxxxx'},{offer_title:'bad\ntext'}])assert.throws(()=>nativePreferences(b));});
 
-
-test('chat de entrega: somente participantes, mensagens idempotentes e encerramento',async()=>{
- const {deliveryChat}=await import('../src/backend/delivery-chat.js');const row=await db.prepare("SELECT d.id,d.status,d.courier_user_id,p.user_id FROM deliveries d JOIN private_orders p ON p.delivery_id=d.id WHERE d.courier_user_id IS NOT NULL LIMIT 1").first();assert.ok(row);await db.prepare("UPDATE deliveries SET status='ENTREGA_ACEITA' WHERE id=?").bind(row.id).run();
- const client={id:row.id,side:'client',userId:row.user_id};const courier={id:row.id,side:'courier',userId:row.courier_user_id};const send={action:'send',message:'Portão azul',nonce:'test_nonce_123456789'};
- try{assert.equal((await deliveryChat(db,{...courier,userId:-1,body:{action:'read'}})).status,404);assert.equal((await deliveryChat(db,{...client,userId:-1,body:send})).status,404);assert.equal((await deliveryChat(db,{...client,body:send})).status,200);assert.equal((await deliveryChat(db,{...client,body:send})).status,200);const {messages}=await (await deliveryChat(db,{...courier,body:{action:'read'}})).json();assert.equal(messages.filter(m=>m.body==='Portão azul').length,1);await db.prepare("UPDATE deliveries SET status='ENTREGUE' WHERE id=?").bind(row.id).run();assert.equal((await deliveryChat(db,{...client,body:send})).status,409);}finally{await db.prepare('DELETE FROM delivery_chat_messages WHERE delivery_id=?').bind(row.id).run();await db.prepare('UPDATE deliveries SET status=? WHERE id=?').bind(row.status,row.id).run();}
-});
