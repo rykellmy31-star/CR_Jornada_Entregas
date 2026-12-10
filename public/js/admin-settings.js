@@ -3,16 +3,31 @@
 // =============================================================================
 
 import { api, checked, dateTimeBR, downloadText, emptyState, esc, field, playChime, state, toast, val } from './core.js';
+import {enablePushNotifications} from './push-client.js';
 
 export async function render(root) {
-  const [audit, settings] = await Promise.all([
+  const [audit, settings, push] = await Promise.all([
     api('/api/system/audit-logs'),
-    api('/api/notifications')
+    api('/api/notifications'),
+    api('/api/push/config')
   ]);
 
   root.innerHTML = `
     <div class="card">
-      <div class="card-header"><div class="card-title">🔔 Notificações internas, som e push</div></div>
+      <div class="card-header"><div class="card-title">🔔 Notificações Push (app fechado)</div></div>
+      <div class="card-body">
+        <p><strong>${push.enabled&&push.has_keys?'Ativado':push.has_keys?'Desativado':'Não configurado'}</strong></p>
+        <p class="form-hint">Chaves VAPID: ${push.has_keys?'Configuradas':'Ainda não geradas'} · Meus dispositivos: ${push.my_devices?.length||0}</p>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px">
+         <button class="btn btn-accent" id="st-real-push-enable">${push.has_keys?(push.enabled?'Desativar serviço Push':'Ativar serviço Push'):'Ativar Push e gerar chaves'}</button>
+         <button class="btn btn-outline" id="st-real-push-device" ${push.enabled&&push.has_keys?'':'disabled'}>Ativar neste aparelho</button>
+         <button class="btn btn-outline" id="st-real-push-test" ${push.enabled&&push.has_keys?'':'disabled'}>Testar envio real</button>
+        </div>
+        <p class="form-hint" style="margin-top:10px">Ative o serviço uma única vez. Depois, cada entregador autoriza notificações no próprio celular. No iPhone, abra o app instalado na tela de início.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">🔔 Notificações internas e som</div></div>
       <div class="card-body">
         <div class="form-grid">
           <div class="form-group"><label class="form-label">Aviso sonoro de nova entrega</label>
@@ -112,6 +127,23 @@ export async function render(root) {
       </div>
     </div>`;
 
+  document.getElementById('st-real-push-enable').onclick=async e=>{
+    const btn=e.currentTarget,enable=!(push.enabled&&push.has_keys);
+    if(!enable&&!window.confirm('Desativar as notificações Push para todos os dispositivos?'))return;
+    btn.disabled=true;
+    try{await api('/api/push/toggle',{method:'PUT',body:{enabled:enable}});toast(enable?'Serviço Push ativado.':'Serviço Push desativado.');await render(root)}
+    catch(err){toast(err.message,'error');btn.disabled=false}
+  };
+  document.getElementById('st-real-push-device').onclick=async e=>{
+    const btn=e.currentTarget;btn.disabled=true;
+    try{await enablePushNotifications();toast('Notificações ativadas neste aparelho.');await render(root)}
+    catch(err){toast(err.message,'error',7000);btn.disabled=false}
+  };
+  document.getElementById('st-real-push-test').onclick=async e=>{
+    const btn=e.currentTarget;btn.disabled=true;
+    try{const result=await api('/api/push/test',{method:'POST'});if(!result.ok)throw Error(result.note||'Nenhum dispositivo recebeu o envio.');toast('Envio aceito pelo serviço Push. Confira a notificação no aparelho.')}
+    catch(err){toast(err.message,'error',7000)}finally{btn.disabled=false}
+  };
   document.getElementById('st-save-notif').onclick = async () => {
     try {
       await api('/api/notifications/settings', {

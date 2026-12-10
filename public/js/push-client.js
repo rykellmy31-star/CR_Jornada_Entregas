@@ -66,26 +66,23 @@ export async function enablePushNotifications({ requestPermission = true } = {})
     );
   }
 
-  const config = await api('/api/push/config');
-  if (!config.enabled) throw new Error('O Web Push está desativado no servidor. Ative em “Notificações Push”.');
-  if (!config.public_key) throw new Error('Chaves VAPID não configuradas no servidor.');
-
+  // iOS exige que o pedido de permissão seja iniciado diretamente pelo toque.
   let permission = Notification.permission;
-  if (permission === 'default' && requestPermission) {
-    permission = await Notification.requestPermission();
-  }
-  if (permission !== 'granted') {
-    throw new Error('Permissão de notificações negada. Habilite nas configurações do navegador/aparelho.');
-  }
+  if (permission === 'default' && requestPermission) permission = await Notification.requestPermission();
+  if (permission !== 'granted') throw new Error('Permissão de notificações negada. Habilite nas configurações do aparelho.');
+  const config = await api('/api/push/config');
+  if (!config.enabled || !config.has_keys || !config.public_key) throw new Error('Peça ao administrador para ativar o serviço Push em Ajustes → Notificações Push.');
 
   const reg = await getRegistration();
   await navigator.serviceWorker.ready;
 
   let subscription = await reg.pushManager.getSubscription();
+  const serverKey=urlBase64ToUint8Array(config.public_key);
+  if(subscription?.options?.applicationServerKey){const old=new Uint8Array(subscription.options.applicationServerKey);if(old.length!==serverKey.length||old.some((v,i)=>v!==serverKey[i])){await subscription.unsubscribe();subscription=null;}}
   if (!subscription) {
     subscription = await reg.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(config.public_key)
+      applicationServerKey: serverKey
     });
   }
 
