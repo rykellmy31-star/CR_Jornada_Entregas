@@ -77,6 +77,13 @@ export async function route(db,{path,method,body,user,origin}){
    await db.batch([q(db,"INSERT INTO users(role,pharmacy_id,name,username,password_hash,password_salt,permissions_json) VALUES('pharmacy',NULL,?,?,?,?, '{}')",name,username,hash,salt),q(db,'INSERT INTO couriers(user_id,whatsapp,pay_mode,pay_rate) SELECT id,?,?,? FROM users WHERE username=?',phone,mode,rate,username)]);return ok({ok:true},201);
   }
   const edit=path.match(/^\/api\/admin\/couriers\/(\d+)$/);
+  if(edit&&method==='DELETE'){
+   const id=Number(edit[1]);
+   if(!await one(db,'SELECT user_id FROM couriers WHERE user_id=?',id))return err('Entregador não encontrado.',404);
+   const result=await run(db,"DELETE FROM users WHERE id=? AND EXISTS(SELECT 1 FROM couriers WHERE user_id=users.id) AND NOT EXISTS(SELECT 1 FROM deliveries WHERE courier_user_id=users.id) AND NOT EXISTS(SELECT 1 FROM courier_offers WHERE courier_user_id=users.id) AND NOT EXISTS(SELECT 1 FROM delivery_status_history WHERE changed_by_user_id=users.id)",id);
+   if(!changed(result))return err('Este entregador possui histórico. Desative o cadastro para preservar os registros.',409);
+   return ok({ok:true});
+  }
   if(edit&&method==='PUT'){
    const id=Number(edit[1]),old=await one(db,'SELECT c.*,u.name,u.is_active FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.user_id=?',id);
    if(!old)return err('Entregador não encontrado.',404);

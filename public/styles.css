@@ -862,3 +862,21 @@ html, body {
   .topbar-title { overflow-wrap: anywhere; }
   .form-group, .kpi-card { min-width: 0; }
 }
+
+/* Lista de entregadores: primeiro a listagem, formulários em modal. */
+.courier-list-header { flex-wrap: wrap; gap:12px; }
+.courier-list-header > div { min-width:0; }
+.courier-list-item { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:14px 0; border-bottom:1px solid var(--border-color); }
+.courier-list-item:first-child { padding-top:0; }
+.courier-list-item:last-child { padding-bottom:0; border-bottom:0; }
+.courier-list-main { min-width:0; overflow-wrap:anywhere; }
+.courier-list-name,.courier-list-details,.courier-list-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.courier-list-details { margin-top:6px; font-size:.86rem; }
+.courier-list-details > span + span { color:var(--text-light); }
+.courier-list-actions { flex-shrink:0; }
+.courier-assignment { padding:12px 0; border-bottom:1px solid var(--border-color); }
+@media(max-width:600px) {
+ .courier-list-item { flex-direction:column; align-items:stretch; gap:10px; }
+ .courier-list-header > button { width:100%; }
+ .courier-list-actions > button { flex:1 1 auto; }
+}

@@ -1704,5 +1704,12 @@ test('Entregadores: cadastro, isolamento e aceite atômico de oferta concorrente
  assert.equal((await call('PATCH','/api/courier/deliveries/1/status',{status:'PEDIDO_COLETADO'},logins[loser].data.token)).status,404);
  assert.equal((await call('PATCH','/api/courier/deliveries/1/status',{status:'PEDIDO_COLETADO'},logins[winner].data.token)).status,200);
  assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=1').first()).courier_pay,7);
+ assert.equal((await call('DELETE','/api/admin/couriers/'+logins[winner].data.user.id,undefined,token)).status,409);
+ assert.equal((await call('DELETE','/api/admin/couriers/'+logins[loser].data.user.id,undefined,logins[loser].data.token)).status,403);
+ assert.equal((await call('POST','/api/admin/couriers',{name:'Sem histórico',username:'mototres',password:'SenhaForte#2026',whatsapp:'5573999991111',pay_mode:'FIXED',pay_rate:7},token)).status,201);
+ const fresh=await local.prepare("SELECT id FROM users WHERE username='mototres'").first();
+ assert.equal((await call('DELETE','/api/admin/couriers/'+fresh.id,undefined,token)).status,200);
+ assert.equal(await local.prepare('SELECT id FROM users WHERE id=?').bind(fresh.id).first(),null);
+
  }finally{local.close()}
 });

@@ -1,4 +1,4 @@
-import {api,esc,toast,state,money} from './core.js';
+import {api,esc,toast,state,money,modal,closeModal,confirmDialog,emptyState,statusBadge} from './core.js';
 import {enablePushNotifications} from './push-client.js';
 let busy=false;export const isBusy=()=>busy;
 const input=(id,label,value='',type='text')=>'<div class="form-group"><label class="form-label" for="'+id+'">'+label+'</label><input class="form-input" id="'+id+'" type="'+type+'" value="'+esc(String(value??''))+'"></div>';
@@ -9,13 +9,69 @@ export async function render(c){
  return courier(c);
 }
 async function admin(c){
- const [data,s]=await Promise.all([api('/api/admin/couriers'),api('/api/admin/couriers/settings')]);const settings=s.settings,refresh=()=>admin(c);
- c.innerHTML='<div class="card"><div class="card-body"><h2>🏍️ Entregadores</h2><p>Cadastre motoboys e distribua as entregas.</p><form id="courier-create" class="form-grid">'+input('cn','Nome')+input('cu','Login')+input('cw','WhatsApp com DDI')+input('cp','Senha (mín. 10 caracteres)','','password')+'<div class="form-group"><label class="form-label">Remuneração</label><select class="form-select" id="cm">'+modes('FIXED')+'</select></div>'+input('cr','Valor (R$)')+'<button class="btn btn-accent" type="submit">Cadastrar entregador</button></form></div></div><div class="card"><div class="card-body"><h3>Distribuição e alertas</h3><div class="form-grid"><select class="form-select" id="c-mode">'+['MANUAL','AUTO','FREE'].map(x=>'<option value="'+x+'" '+(x===settings.mode?'selected':'')+'>'+({MANUAL:'Manual',AUTO:'Automática',FREE:'Livre'})[x]+'</option>').join('')+'</select>'+input('c-delay','WhatsApp após (segundos)',settings.whatsapp_delay_seconds,'number')+input('c-timeout','Expiração da oferta (segundos)',settings.offer_timeout_seconds,'number')+'<button class="btn btn-accent" id="c-save">Salvar</button></div><p class="form-hint">O cron de 2 minutos torna o atraso do WhatsApp aproximado. Use 0 para envio imediato ou expiração acima de 2 minutos.</p></div></div>'+data.couriers.map(x=>'<div class="card"><div class="card-body"><h3>'+esc(x.name)+' · '+(x.is_active?(x.available?'Disponível':'Offline'):'Desativado')+'</h3><p>Login: '+esc(x.username)+' · '+x.completed+' entregas concluídas • '+money(x.earnings)+' acumulado (variável)</p><form class="form-grid" data-edit="'+x.user_id+'">'+input('n'+x.user_id,'Nome',x.name)+input('w'+x.user_id,'WhatsApp',x.whatsapp)+'<select class="form-select" name="mode">'+modes(x.pay_mode)+'</select>'+input('r'+x.user_id,'Valor',x.pay_rate)+input('p'+x.user_id,'Nova senha (opcional)','','password')+'<label><input type="checkbox" name="active" '+(x.is_active?'checked':'')+'> Ativo</label><label><input type="checkbox" name="push" '+(x.push_enabled?'checked':'')+'> Push</label><label><input type="checkbox" name="wa" '+(x.whatsapp_enabled?'checked':'')+'> WhatsApp</label><button class="btn btn-outline" type="submit">Salvar</button></form></div></div>').join('')+'<div class="card"><div class="card-body"><h3>Entregas em aberto</h3>'+data.deliveries.map(d=>'<form class="form-grid" data-assign="'+d.id+'"><p>'+esc(d.order_code)+' • '+esc(d.pharmacy_name)+' • '+esc(d.status)+'</p><select class="form-select" name="courier" required><option value="">Selecione um entregador</option>'+data.couriers.filter(x=>x.is_active&&x.available).map(x=>'<option value="'+x.user_id+'" '+(x.user_id===d.courier_user_id?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select><button class="btn btn-outline" type="submit">Atribuir / transferir</button></form>').join('')+'</div></div>';
- const v=id=>c.querySelector('#'+id).value;
- c.querySelector('#courier-create').onsubmit=e=>{e.preventDefault();act(()=>api('/api/admin/couriers',{method:'POST',body:{name:v('cn'),username:v('cu'),whatsapp:v('cw'),password:v('cp'),pay_mode:v('cm'),pay_rate:v('cr')}}),refresh)};
- c.querySelector('#c-save').onclick=()=>act(()=>api('/api/admin/couriers/settings',{method:'PUT',body:{mode:v('c-mode'),whatsapp_delay_seconds:Number(v('c-delay')),offer_timeout_seconds:Number(v('c-timeout'))}}),refresh);
- c.querySelectorAll('[data-edit]').forEach(f=>f.onsubmit=e=>{e.preventDefault();const id=f.dataset.edit;act(()=>api('/api/admin/couriers/'+id,{method:'PUT',body:{name:v('n'+id),whatsapp:v('w'+id),pay_mode:f.elements.mode.value,pay_rate:v('r'+id),password:v('p'+id),is_active:f.elements.active.checked,push_enabled:f.elements.push.checked,whatsapp_enabled:f.elements.wa.checked}}),refresh)});
- c.querySelectorAll('[data-assign]').forEach(f=>f.onsubmit=e=>{e.preventDefault();act(()=>api('/api/admin/couriers/assign/'+f.dataset.assign,{method:'POST',body:{courier_user_id:Number(f.elements.courier.value)}}),refresh)});
+ const data=await api('/api/admin/couriers'), list=data.couriers||[], refresh=()=>admin(c);
+ const label=x=>x.pay_mode==='MONTHLY'?' / mês':x.pay_mode==='PER_KM'?' / km':' / entrega';
+ c.innerHTML=`
+ <div class="card">
+  <div class="card-header courier-list-header">
+    <div><div class="card-title">🏍️ Entregadores cadastrados</div><span class="form-hint">${list.length} cadastrado(s) · ${list.filter(x=>x.is_active&&x.available).length} disponível(is)</span></div>
+    <button class="btn btn-accent btn-sm" id="new-courier">＋ Novo entregador</button>
+  </div>
+  <div class="card-body">
+   <div class="courier-list">${list.length?list.map(x=>`
+    <article class="courier-list-item">
+     <div class="courier-list-main">
+      <div class="courier-list-name"><strong>${esc(x.name)}</strong><span class="status-badge ${!x.is_active?'status-CANCELADA':x.available?'status-ATIVO':'status-AGUARDANDO_ATENDIMENTO'}">${!x.is_active?'Desativado':x.available?'Disponível':'Offline'}</span></div>
+      <div class="form-hint">Login: ${esc(x.username)} · WhatsApp: ${esc(x.whatsapp)}</div>
+      <div class="courier-list-details"><span>${money(x.pay_rate)}${label(x)}</span><span>${Number(x.completed)} entregas concluídas</span></div>
+     </div>
+     <div class="courier-list-actions">
+      <button class="btn btn-outline btn-sm" data-edit="${x.user_id}">Editar</button>
+      <button class="btn btn-outline btn-sm" data-toggle="${x.user_id}">${x.is_active?'Desativar':'Ativar'}</button>
+      <button class="btn btn-danger btn-sm" data-delete="${x.user_id}">Excluir</button>
+     </div>
+    </article>`).join(''):emptyState('Nenhum entregador cadastrado. Toque em Novo entregador para começar.')}</div>
+  </div>
+ </div>
+ <div class="card"><div class="card-header"><div class="card-title">Distribuição e alertas</div><button class="btn btn-outline btn-sm" id="courier-config">Configurar</button></div><div class="card-body"><p class="form-hint">Defina como as solicitações serão distribuídas e os avisos enviados aos motoboys.</p></div></div>
+ <div class="card"><div class="card-header"><div class="card-title">Entregas em aberto</div><button class="btn btn-outline btn-sm" id="courier-assign">Gerenciar</button></div><div class="card-body"><p>${data.deliveries.length} entrega(s) em aberto</p></div></div>`;
+ const find=id=>list.find(x=>Number(x.user_id)===Number(id));
+ c.querySelector('#new-courier').onclick=()=>courierModal(null,refresh);
+ c.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>courierModal(find(el.dataset.edit),refresh));
+ c.querySelectorAll('[data-toggle]').forEach(el=>el.onclick=()=>{const x=find(el.dataset.toggle);confirmDialog((x.is_active?'Desativar ':'Ativar ')+x.name+'?',()=>act(()=>api('/api/admin/couriers/'+x.user_id,{method:'PUT',body:{is_active:!x.is_active}}),refresh),{danger:!!x.is_active,title:x.is_active?'Desativar entregador':'Ativar entregador'})});
+ c.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>{const x=find(el.dataset.delete);confirmDialog('Excluir '+x.name+'? Cadastros com histórico de entregas ou ofertas devem ser desativados para preservar os registros.',()=>act(()=>api('/api/admin/couriers/'+x.user_id,{method:'DELETE'}),refresh),{danger:true,title:'Excluir entregador'})});
+ c.querySelector('#courier-config').onclick=async()=>{try{const s=await api('/api/admin/couriers/settings');settingsModal(s.settings,refresh)}catch(e){toast(e.message,'error')}};
+ c.querySelector('#courier-assign').onclick=()=>assignModal(data,refresh);
+}
+function courierModal(x,refresh){
+ const editing=!!x;
+ const root=modal({title:editing?'Editar entregador':'Cadastrar novo entregador',body:`
+ <form id="courier-form" class="form-grid">
+ ${input('cn','Nome',x?.name||'')}
+ ${editing?'<div class="form-group"><label class="form-label">Login</label><div>'+esc(x.username)+'</div></div>':input('cu','Login')}
+ ${input('cw','WhatsApp com DDI',x?.whatsapp||'','tel')}
+ ${input('cp',editing?'Nova senha (opcional)':'Senha (mín. 10 caracteres)','','password')}
+ <div class="form-group"><label class="form-label" for="cm">Remuneração</label><select class="form-select" id="cm">${modes(x?.pay_mode||'FIXED')}</select></div>
+ ${input('cr','Valor (R$)',x?.pay_rate??'')}
+ ${editing?`<label><input type="checkbox" id="c-active" ${x.is_active?'checked':''}> Ativo</label><label><input type="checkbox" id="c-push-enabled" ${x.push_enabled?'checked':''}> Push</label><label><input type="checkbox" id="c-wa-enabled" ${x.whatsapp_enabled?'checked':''}> WhatsApp</label>`:''}
+ <div class="form-group full-width"><button class="btn btn-accent" type="submit" id="c-submit">${editing?'Salvar alterações':'Cadastrar entregador'}</button></div>
+ </form>`});
+ const f=root.querySelector('#courier-form'),v=id=>root.querySelector('#'+id).value;
+ for(const id of ['cn','cw','cr',...(editing?[]:['cu','cp'])])root.querySelector('#'+id).required=true;
+ root.querySelector('#cp').minLength=10;root.querySelector('#cr').inputMode='decimal';
+ f.onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;const btn=root.querySelector('#c-submit');btn.disabled=true;try{
+  const body={name:v('cn'),whatsapp:v('cw'),password:v('cp'),pay_mode:v('cm'),pay_rate:v('cr')};
+  if(editing)Object.assign(body,{is_active:root.querySelector('#c-active').checked,push_enabled:root.querySelector('#c-push-enabled').checked,whatsapp_enabled:root.querySelector('#c-wa-enabled').checked});else body.username=v('cu');
+  await api('/api/admin/couriers'+(editing?'/'+x.user_id:''),{method:editing?'PUT':'POST',body});closeModal();toast(editing?'Entregador atualizado.':'Entregador cadastrado.');await refresh();
+ }catch(e){toast(e.message,'error')}finally{busy=false;btn.disabled=false}};
+}
+function settingsModal(settings,refresh){
+ const root=modal({title:'Distribuição e alertas',body:`<div class="form-grid"><div class="form-group"><label class="form-label" for="c-mode">Modalidade</label><select class="form-select" id="c-mode">${['MANUAL','AUTO','FREE'].map(x=>'<option value="'+x+'" '+(x===settings.mode?'selected':'')+'>'+({MANUAL:'Manual',AUTO:'Automática',FREE:'Livre'})[x]+'</option>').join('')}</select></div>${input('c-delay','WhatsApp após (segundos)',settings.whatsapp_delay_seconds,'number')}${input('c-timeout','Expiração da oferta (segundos)',settings.offer_timeout_seconds,'number')}</div><p class="form-hint">O cron de 2 minutos torna o atraso do WhatsApp aproximado. Use 0 para envio imediato ou expiração acima de 2 minutos.</p>`,footer:'<button class="btn btn-accent" id="c-save">Salvar</button>'});
+ root.querySelector('#c-save').onclick=()=>act(async()=>{await api('/api/admin/couriers/settings',{method:'PUT',body:{mode:root.querySelector('#c-mode').value,whatsapp_delay_seconds:Number(root.querySelector('#c-delay').value),offer_timeout_seconds:Number(root.querySelector('#c-timeout').value)}});closeModal()},refresh);
+}
+function assignModal(data,refresh){
+ const root=modal({title:'Distribuir entregas',body:data.deliveries.length?data.deliveries.map(d=>`<form class="form-grid courier-assignment" data-assign="${d.id}"><div><strong>${esc(d.order_code)} · ${esc(d.pharmacy_name)}</strong><div>${statusBadge(d.status)}</div></div><select class="form-select" name="courier" required><option value="">Selecione um entregador</option>${data.couriers.filter(x=>x.is_active&&x.available).map(x=>'<option value="'+x.user_id+'" '+(x.user_id===d.courier_user_id?'selected':'')+'>'+esc(x.name)+'</option>').join('')}</select><button class="btn btn-outline" type="submit">Atribuir / transferir</button></form>`).join(''):emptyState('Nenhuma entrega em aberto.')});
+ root.querySelectorAll('[data-assign]').forEach(f=>f.onsubmit=e=>{e.preventDefault();act(async()=>{await api('/api/admin/couriers/assign/'+f.dataset.assign,{method:'POST',body:{courier_user_id:Number(f.elements.courier.value)}});closeModal()},refresh)});
 }
 async function courier(c){
  const [me,data]=await Promise.all([api('/api/courier/me'),api('/api/courier/deliveries')]);const refresh=()=>courier(c);
