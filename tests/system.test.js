@@ -1821,6 +1821,16 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  const ownerCourier=couriers.find(l=>l.data.user.id===assigned.courier_user_id);
  const assignedView=(await call('GET','/api/courier/deliveries',undefined,ownerCourier.data.token)).data.deliveries.find(x=>x.id===id);
  assert.equal(assignedView.pickup_preview,'Rua A, nº 12');assert.equal(assignedView.dropoff_preview,'Rua B 34');assert.equal(assignedView.package_count,2);assert.equal(assignedView.private_pickup.pickup_phone,'5573999994455');
+ const nt=ownerCourier.data.token;
+ assert.equal((await call('GET','/api/courier/native-state',undefined,nt)).data.active_count,1);
+ assert.equal((await call('GET','/api/courier/native-offers',undefined,nt)).data.deliveries,undefined);
+ assert.equal((await call('POST','/api/courier/location',{lat:100,lng:0,accuracy:10},nt)).status,400);
+ assert.equal((await call('POST','/api/courier/location',{lat:-17.166,lng:-40.331,accuracy:12},nt)).status,200);
+ const live=(await call('POST','/api/guest/track',{token:simpleOrder.data.tracking_token})).data.delivery.tracking;
+ assert.equal(live.courier.lat,-17.166);assert.deepEqual(live.pickup,[-17.165,-40.33]);
+ await local.prepare("UPDATE courier_live_location SET updated_at=datetime('now','-100 seconds') WHERE user_id=?").bind(assigned.courier_user_id).run();
+ assert.equal((await call('POST','/api/guest/track',{token:simpleOrder.data.tracking_token})).data.delivery.tracking.courier,null);
+ assert.equal((await call('POST','/api/guest/track',{token:guest.data.tracking_token})).data.delivery.tracking,null);
  const adminPayout=(await call('GET','/api/admin/couriers',undefined,token)).data.couriers.find(x=>x.user_id===assigned.courier_user_id);assert.equal(adminPayout.private_pay_mode,'PERCENT');assert.equal(adminPayout.private_fee,10);
  const guestId=guest.data.delivery.id;
  const goffer=(await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token)).data.offers.find(x=>x.id===guestId);
