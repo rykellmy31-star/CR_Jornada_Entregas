@@ -1,0 +1,48 @@
+name: Build Android APK
+on:
+  push:
+    branches: [android-piloto]
+    paths: ['android/**','.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: android-piloto
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and sign APK
+        shell: bash
+        env:
+          CRJ_KEYSTORE_B64: ${{ secrets.CRJ_KEYSTORE_B64 }}
+          CRJ_KEYSTORE_PASSWORD: ${{ secrets.CRJ_KEYSTORE_PASSWORD }}
+        run: bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CR-Jornada-Entregador-APK
+          path: android/out/CR-Jornada-Entregador.apk
+      - name: Publish signed update or pilot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if [ -f android/out/android-update.json ]; then
+            VERSION=$(python3 -c 'import json;print(json.load(open("android/out/android-update.json"))["version_name"])')
+            TAG="android-v$VERSION"
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              echo "Release $TAG already exists. Increment version code and name before publishing another stable update."
+              exit 1
+            fi
+            gh release create "$TAG" android/out/CR-Jornada-Entregador.apk android/out/android-update.json --target "$(git rev-parse HEAD)" --latest --title "CR Entregas $VERSION" --notes "Atualização assinada. O aplicativo verifica a integridade e a assinatura antes de solicitar instalação."
+          else
+            gh release create android-pilot-1.0.4-${{ github.run_id }} android/out/CR-Jornada-Entregador.apk --prerelease --target "$GITHUB_SHA" --title "CR Jornada Entregador 1.0.4 (piloto)" --notes "Assinatura de teste. Atualização nativa definitiva depende da chave permanente."
+          fi
