@@ -275,10 +275,14 @@ export async function route(db,{path,method,body,user,origin}){
   return ok({available:!!c?.available,active_count:Number(jobs?.total||0),alerts:!!c?.push_enabled,native_config:await nativeConfig(db).catch(()=>({...NATIVE_DEFAULTS}))});
  }
  if(path==='/api/courier/me'&&method==='GET')return ok({courier:await one(db,'SELECT * FROM couriers WHERE user_id=?',uid)});
+ if(path==='/api/courier/establishments'&&method==='GET'){
+  const establishments=await all(db,"SELECT id,trade_name AS name,street,address_number,neighborhood,latitude AS lat,longitude AS lng FROM pharmacies WHERE is_active=1 AND coalesce(document,'')<>'CRJ_INTERNAL_PRIVATE' AND latitude IS NOT NULL AND longitude IS NOT NULL AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180 AND NOT (latitude=0 AND longitude=0) ORDER BY id");
+  return ok({establishments});
+ }
  if(path==='/api/courier/earnings'&&method==='GET'){
  const earnings=await one(db,"SELECT coalesce(sum(CASE WHEN date(delivered_at,'-3 hours')=date('now','-3 hours') THEN courier_pay ELSE 0 END),0) AS today,coalesce(sum(CASE WHEN date(delivered_at,'-3 hours')>=date('now','-3 hours','-6 days') THEN courier_pay ELSE 0 END),0) AS week,coalesce(sum(CASE WHEN strftime('%Y-%m',delivered_at,'-3 hours')=strftime('%Y-%m','now','-3 hours') THEN courier_pay ELSE 0 END),0) AS month,count(CASE WHEN date(delivered_at,'-3 hours')=date('now','-3 hours') THEN 1 END) AS completed_today FROM deliveries WHERE courier_user_id=? AND status='ENTREGUE' AND delivered_at IS NOT NULL",uid);return ok({earnings});
  }
- if(path==='/api/courier/availability'&&method==='PUT'){await run(db,'UPDATE couriers SET available=? WHERE user_id=?',body.available?1:0,uid);if(!body.available)await run(db,"UPDATE courier_offers SET state='EXPIRED',expires_at=datetime('now') WHERE courier_user_id=? AND state='OPEN'",uid);else {const cfg=await settings(db);if(cfg.mode!=='MANUAL')await processOffers(db,origin)}return ok({ok:true})}
+ if(path==='/api/courier/availability'&&method==='PUT'){if(typeof body.available!=='boolean')return err('Disponibilidade inválida.');await run(db,'UPDATE couriers SET available=? WHERE user_id=?',body.available?1:0,uid);if(!body.available)await run(db,"UPDATE courier_offers SET state='EXPIRED',expires_at=datetime('now') WHERE courier_user_id=? AND state='OPEN'",uid);else {const cfg=await settings(db);if(cfg.mode!=='MANUAL')try{await processOffers(db,origin)}catch(e){console.error('availability dispatch',e.message)}}return ok({ok:true,available:body.available})}
  if(['/api/courier/deliveries','/api/courier/native-offers'].includes(path)&&method==='GET'){
   await ensureCounter(db);
   const hasPrivate=!!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'");

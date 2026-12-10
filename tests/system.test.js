@@ -1702,6 +1702,15 @@ test('Entregadores: cadastro, isolamento e aceite atômico de oferta concorrente
  const logins=await Promise.all(['motoum','motodois'].map(username=>call('POST','/api/auth/login',{username,password:'SenhaForte#2026'})));
  for(const l of logins){assert.equal(l.status,200);assert.equal(l.data.user.role,'courier');assert.equal((await call('GET','/api/pharmacies',undefined,l.data.token)).status,403);assert.equal((await call('GET','/api/admin/couriers',undefined,l.data.token)).status,403);assert.equal((await call('PUT','/api/courier/availability',{available:true},l.data.token)).status,200)}
  await local.prepare("INSERT INTO pharmacies(id,trade_name) VALUES(1,'Teste')").run();
+ await local.prepare("UPDATE pharmacies SET latitude=-17.16,longitude=-40.33 WHERE id=1").run();
+ await local.prepare("INSERT INTO pharmacies(id,trade_name,document,latitude,longitude,is_active) VALUES(90,'Grupo interno','CRJ_INTERNAL_PRIVATE',-17.16,-40.33,1),(91,'Desativado','TEST91',-17.16,-40.33,0)").run();
+ const partners=await call('GET','/api/courier/establishments',undefined,logins[0].data.token);assert.equal(partners.status,200);assert.deepEqual(partners.data.establishments.map(p=>p.id),[1]);assert.equal(partners.data.establishments[0].name,'Teste');assert.equal(partners.data.establishments[0].document,undefined);
+ assert.equal((await call('GET','/api/courier/establishments',undefined,token)).status,403);
+ assert.equal((await call('PUT','/api/courier/availability',{available:'false'},logins[0].data.token)).status,400);
+ assert.equal((await call('PUT','/api/courier/availability',{available:false},logins[0].data.token)).data.available,false);
+ assert.equal((await call('GET','/api/courier/me',undefined,logins[0].data.token)).data.courier.available,0);
+ assert.equal((await call('PUT','/api/courier/availability',{available:true},logins[0].data.token)).data.available,true);
+
  await local.prepare("INSERT INTO deliveries(id,order_code,pharmacy_id,customer_name,street,origin_lat,origin_lng,dest_lat,dest_lng,billing_mode,billed_distance_km) VALUES(1,'T1',1,'Cliente','Rua',1,1,2,2,'PER_KM',2)").run();
  for(const l of logins)await local.prepare("INSERT INTO courier_offers(delivery_id,courier_user_id,whatsapp_at,expires_at) VALUES(1,?,datetime('now'),datetime('now','+5 minutes'))").bind(l.data.user.id).run();
  const accepted=await Promise.all(logins.map(l=>call('POST','/api/courier/deliveries/1/accept',{},l.data.token)));
