@@ -51,6 +51,7 @@ export async function registerPrivate(db,body,ip){
  const p=phone(body.phone),name=str(body.name,100),password=String(body.password||'');
  if(!p||!name||password.length<10||password.length>128)return err('Informe nome, WhatsApp brasileiro e senha de 10 a 128 caracteres.');
  const bucket='signup:'+str(ip,100)+':'+new Date().toISOString().slice(0,13);
+ await run(db,"DELETE FROM private_registration_limits WHERE expires_at<=datetime('now')");
  const result=await q(db,"INSERT INTO private_registration_limits(bucket,attempts,expires_at) VALUES(?,1,datetime('now','+2 hours')) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts",bucket).first();
  if(Number(result?.attempts)>5)return err('Muitas tentativas. Tente mais tarde.',429);
  if(await one(db,'SELECT id FROM users WHERE lower(username)=?',p)||await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p))return err('Não foi possível cadastrar este número. Acesse sua conta ou contate o suporte.',409);
@@ -91,7 +92,7 @@ export async function privateRoute(db,{path,method,body,user,origin}){
   const list=await all(db,'SELECT d.id,d.order_code,d.status,d.street,d.address_number,d.neighborhood,d.customer_name,d.final_delivery_fee,d.billed_distance_km,d.created_at,o.pickup_address,o.package_count,o.package_size FROM private_orders o JOIN deliveries d ON d.id=o.delivery_id WHERE o.user_id=? ORDER BY d.id DESC LIMIT 100',user.id);
   return json({orders:list});
  }
- if(!profile.approved||!c.enabled)return err('Novas solicitações indisponíveis. Aguarde a aprovação ou contate o administrador.',403);
+ if(!profile.approved||(!c.enabled&&!path.endsWith('/cancel')))return err('Novas solicitações indisponíveis. Aguarde a aprovação ou contate o administrador.',403);
  if(path==='/api/private/quote'&&method==='POST'){
   try{
    const p=JSON.parse(c.pricing_json),count=checkNum(body.count,1,p.max_packages),weight=checkNum(body.weight,0.1,p.max_weight_kg),size=body.size;
@@ -100,6 +101,7 @@ export async function privateRoute(db,{path,method,body,user,origin}){
    if(!d.pickup_address||!d.pickup_contact||!d.pickup_phone||!d.street||!d.customer_name||!d.customer_phone||!d.package_description)throw Error('Preencha coleta, entrega, contatos e conteúdo da encomenda.');
    const center=await one(db,'SELECT default_lat,default_lng FROM api_configurations WHERE id=1');
    if(center&&[[d.originLat,d.originLng],[d.destLat,d.destLng]].some(([lat,lng])=>Math.abs(lat-center.default_lat)>0.25||Math.abs(lng-center.default_lng)>0.25))throw Error('Endereço fora da região atendida.');
+   await run(db,"DELETE FROM private_quotes WHERE expires_at<=datetime('now') AND user_id=?",user.id);
    const qcount=await one(db,"SELECT count(*) AS total FROM private_quotes WHERE user_id=? AND expires_at>datetime('now')",user.id);
    if(Number(qcount.total)>=10)return err('Muitas cotações recentes. Tente novamente em alguns minutos.',429);
    const route=await calculateFullStreetRoute(db,{originLat:d.originLat,originLng:d.originLng,destLat:d.destLat,destLng:d.destLng});

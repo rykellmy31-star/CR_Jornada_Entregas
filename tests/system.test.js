@@ -1713,3 +1713,30 @@ test('Entregadores: cadastro, isolamento e aceite atômico de oferta concorrente
 
  }finally{local.close()}
 });
+
+test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',async()=>{
+ const {normalizePricing,pricePrivate}=await import('../src/backend/private-clients.js');
+ const p=normalizePricing({mode:'BAND',max_km:4,bands:[{up_to:4,price:4},{up_to:6,price:6}],extra_package:2,max_packages:5});
+ assert.equal(pricePrivate(p,4000,1,'SMALL').total,4);
+ assert.equal(pricePrivate(p,4001,2,'SMALL').total,8);
+ assert.throws(()=>pricePrivate(p,6001,1,'SMALL'));
+ assert.equal(pricePrivate(normalizePricing({mode:'PACKAGE',fixed:4,max_km:4,medium_extra:1}),3000,3,'MEDIUM').total,15);
+ const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+ const call=async(method,p,body,token)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),{DB:local});return {status:r.status,data:await r.json()}};
+ try{
+ const admin=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'admpriv',password:'SenhaForte#2026'});assert.equal(admin.status,200);
+ const token=admin.data.token;
+ assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'BAND',max_km:4,bands:[{up_to:4,price:4}],extra_package:2}},token)).status,200);
+ const signup=await call('POST','/api/auth/register-client',{name:'Cliente',phone:'5573999992233',password:'SenhaForte#2026'});assert.equal(signup.status,201);
+ const login=await call('POST','/api/auth/login',{username:'5573999992233',password:'SenhaForte#2026'});assert.equal(login.status,200);assert.equal(login.data.user.role,'private_client');
+ const ct=login.data.token;assert.equal((await call('GET','/api/deliveries',undefined,ct)).status,403);assert.equal((await call('POST','/api/private/quote',{},ct)).status,403);
+ assert.equal((await call('PUT','/api/admin/private/clients/'+login.data.user.id,{approved:true},token)).status,200);
+ assert.equal((await call('GET','/api/private/me',undefined,ct)).data.approved,true);
+ const details={d:{pickup_address:'Rua A',pickup_contact:'Pessoa A',pickup_phone:'5573999992233',customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',originLat:-17.165,originLng:-40.33,destLat:-17.17,destLng:-40.33,count:2,size:'SMALL',weight:1,package_description:'Documento',payment_method:'PIX'},route:{outbound_distance_meters:3500,estimated_duration_minutes:10,provider:'test',outbound_geometry:[]},price:{km:3.5,base:4,extras:2,total:6},pricing:{minimum:0}};
+ await local.prepare("INSERT INTO private_quotes(id,user_id,details_json,expires_at) VALUES('TESTQUOTE',?,?,datetime('now','+10 minutes'))").bind(login.data.user.id,JSON.stringify(details)).run();
+ const created=await call('POST','/api/private/orders',{quote_id:'TESTQUOTE'},ct);assert.equal(created.status,201);
+ assert.equal((await call('POST','/api/private/orders',{quote_id:'TESTQUOTE'},ct)).status,200);
+ const orders=await call('GET','/api/private/orders',undefined,ct);assert.equal(orders.data.orders.length,1);assert.equal(orders.data.orders[0].final_delivery_fee,6);
+ const detail=await call('GET','/api/deliveries/'+created.data.delivery.id,undefined,token);assert.equal(detail.data.delivery.private_pickup.pickup_address,'Rua A');
+ }finally{local.close()}
+});

@@ -2515,6 +2515,7 @@ export async function handleApiRequest(request, env) {
     const delivId = Number(manualDistMatch[1]);
     const delivery = await db.prepare('SELECT * FROM deliveries WHERE id = ?').bind(delivId).first();
     if (!delivery) return jsonResponse({ error: 'Entrega não encontrada.' }, 404);
+    if(await privatePickup(db,delivId))return jsonResponse({error:'Tarifa particular congelada na cotação.'},409);
     if (delivery.closing_id) {
       return jsonResponse(
         { error: 'Esta entrega já faz parte de um fechamento financeiro. A distância não pode mais ser alterada.' },
@@ -2738,7 +2739,6 @@ export async function handleApiRequest(request, env) {
     const revId = Number(revIdMatch[1]);
     const existing = await db.prepare('SELECT * FROM financial_revenues WHERE id = ?').bind(revId).first();
     if (!existing) return jsonResponse({ error: 'Receita não encontrada.' }, 404);
-    if(await privatePickup(db,Number(manualDistMatch[1])))return jsonResponse({error:'Tarifa particular congelada na cotação.'},409);
 
     const billed = body.billed_amount !== undefined ? roundCurrency(parseBrNumber(body.billed_amount, false)) : existing.billed_amount;
     const received = body.received_amount !== undefined ? roundCurrency(parseBrNumber(body.received_amount, false)) : existing.received_amount;

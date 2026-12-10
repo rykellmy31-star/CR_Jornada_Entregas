@@ -880,3 +880,9 @@ html, body {
  .courier-list-header > button { width:100%; }
  .courier-list-actions > button { flex:1 1 auto; }
 }
+
+.private-band-row { display:grid; grid-template-columns:1fr 1fr auto; align-items:end; gap:8px; margin:10px 0; }
+.private-band-row label { min-width:0; font-size:.85rem; }
+.private-map { min-height:220px; height:240px; margin:8px 0; }
+[hidden] { display:none !important; }
+@media(max-width:380px){.private-band-row{grid-template-columns:1fr 1fr}.private-band-row button{grid-column:1/-1}}
