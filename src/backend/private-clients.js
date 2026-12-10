@@ -221,6 +221,15 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
   }
   if(path==='/api/admin/private/clients'&&method==='GET')return json({clients:await all(db,"SELECT c.user_id,c.phone,u.is_active AS approved,c.created_at,u.name,u.is_active,(SELECT count(*) FROM private_orders o WHERE o.user_id=c.user_id) AS orders FROM private_clients c JOIN users u ON u.id=c.user_id ORDER BY c.created_at DESC")});
   const edit=path.match(/^\/api\/admin\/private\/clients\/(\d+)$/);
+  if(edit&&method==='DELETE'){
+   const id=Number(edit[1]);if(!await privateProfile(db,id))return err('Cliente não encontrado.',404);
+   if(await one(db,'SELECT delivery_id FROM private_orders WHERE user_id=? LIMIT 1',id))return err('Este cliente possui histórico de entregas. Utilize Bloquear para preservar os registros.',409);
+   try{
+    const result=await run(db,"DELETE FROM users WHERE id=? AND EXISTS(SELECT 1 FROM private_clients WHERE user_id=users.id) AND NOT EXISTS(SELECT 1 FROM private_orders WHERE user_id=users.id) AND NOT EXISTS(SELECT 1 FROM deliveries WHERE requested_by_user_id=users.id) AND NOT EXISTS(SELECT 1 FROM delivery_status_history WHERE changed_by_user_id=users.id)",id);
+    if(!Number(result.meta?.changes||0))return err('Não foi possível excluir sem afetar o histórico. Utilize Bloquear.',409);
+   }catch(e){if(/foreign key|constraint/i.test(String(e.message)))return err('Este cadastro possui registros vinculados. Utilize Bloquear.',409);throw e;}
+   return json({ok:true});
+  }
   if(edit&&method==='PUT'){
    const id=Number(edit[1]);if(!await privateProfile(db,id))return err('Cliente não encontrado.',404);
    if(typeof body.approved!=='boolean')return err('Informe a situação do cliente.');

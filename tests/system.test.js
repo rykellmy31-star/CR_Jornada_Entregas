@@ -1759,6 +1759,12 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('POST','/api/auth/login',{username:'5573999998888',password:'SenhaForte#2026'})).status,401);
  assert.equal((await call('PUT','/api/admin/private/clients/'+otherUser.user.id,{approved:true},token)).status,200);
  assert.equal((await call('POST','/api/auth/login',{username:'5573999998888',password:'SenhaForte#2026'})).status,200);
+ assert.equal((await call('DELETE','/api/admin/private/clients/'+otherUser.user.id,undefined,ct)).status,403);
+ assert.equal((await call('DELETE','/api/admin/private/clients/'+otherUser.user.id,undefined,token)).status,200);
+ assert.equal(await local.prepare('SELECT id FROM users WHERE id=?').bind(otherUser.user.id).first(),null);
+ assert.equal(await local.prepare('SELECT user_id FROM private_clients WHERE phone=?').bind('5573999998888').first(),null);
+ assert.equal((await call('POST','/api/auth/login',{username:'5573999998888',password:'SenhaForte#2026'})).status,401);
+
  assert.equal((await call('GET','/api/private/me',undefined,ct)).data.approved,true);
  await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url=? WHERE id=1").bind(mockOsrm.url).run();
  clearMemoryRouteCache();
@@ -1766,7 +1772,10 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal(quote.status,200,JSON.stringify(quote.data));assert.equal(quote.data.price.total,6);
  const created=await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct);assert.equal(created.status,201);
  assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).status,200);
- const orders=await call('GET','/api/private/orders',undefined,ct);assert.equal(orders.data.orders.length,1);assert.equal(orders.data.orders[0].final_delivery_fee,6);
+ const orders=await call('GET','/api/private/orders',undefined,ct);assert.equal(orders.data.orders.length,1);
+ assert.equal((await call('DELETE','/api/admin/private/clients/'+login.data.user.id,undefined,token)).status,409);
+ assert.ok(await local.prepare('SELECT delivery_id FROM private_orders WHERE user_id=?').bind(login.data.user.id).first());
+assert.equal(orders.data.orders[0].final_delivery_fee,6);
  const detail=await call('GET','/api/deliveries/'+created.data.delivery.id,undefined,token);assert.equal(detail.data.delivery.private_pickup.pickup_address,'Rua A, nº 12');
  const guestConfig=await call('GET','/api/guest/config');assert.equal(guestConfig.status,200);
  const originalFetch=globalThis.fetch;let reverseRequests=0;

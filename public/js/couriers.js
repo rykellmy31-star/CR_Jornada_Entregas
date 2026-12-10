@@ -1,4 +1,4 @@
-import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.21';
+import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.22';
 import {api,esc,toast,state,money,modal,closeModal,confirmDialog,emptyState,statusBadge,playChime} from './core.js';
 import {enablePushNotifications,disablePushNotifications,getPushState,isIosWithoutInstall} from './push-client.js';
 let busy=false;export const isBusy=()=>busy;
