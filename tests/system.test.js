@@ -1876,3 +1876,13 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
 
  }finally{local.close()}
 });
+
+
+test('canal de ofertas acorda cliente aguardando sem enviar dados pessoais',async()=>{
+ const {CourierEvents}=await import('../src/backend/courier-events.js');
+ const hub=new CourierEvents({},{});
+ const first=await (await hub.fetch(new Request('https://events.internal/wait'))).json();
+ const waiting=hub.fetch(new Request('https://events.internal/wait?cursor='+first.version));
+ const signal=await (await hub.fetch(new Request('https://events.internal/signal',{method:'POST'}))).json();
+ const wake=await (await waiting).json();assert.notEqual(first.version,signal.version);assert.deepEqual(wake,{version:signal.version});assert.equal(hub.waiters.size,0);
+});
