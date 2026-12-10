@@ -1855,6 +1855,16 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  const privateId=created.data.delivery.id;
  const poffer=(await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token)).data.offers.find(x=>x.id===privateId);
  assert.ok(poffer);
+ const routePath='/api/courier/deliveries/'+privateId+'/route-preview';
+ const beforeCache=await local.prepare('SELECT count(*) AS n FROM route_cache').first();
+ const previewRoute=await call('POST',routePath,{lat:-17.162,lng:-40.33,accuracy:25},couriers[0].data.token);
+ assert.equal(previewRoute.status,200,JSON.stringify(previewRoute.data));
+ assert.ok(previewRoute.data.delivery.distance_meters>0);
+ assert.ok(previewRoute.data.approach.distance_meters>0);
+ assert.equal(previewRoute.data.total.distance_meters,previewRoute.data.delivery.distance_meters+previewRoute.data.approach.distance_meters);
+ assert.equal((await local.prepare('SELECT count(*) AS n FROM route_cache').first()).n,beforeCache.n);
+ assert.equal((await call('POST',routePath,{},ct)).status,403);
+ const noGps=await call('POST',routePath,{},couriers[0].data.token);assert.equal(noGps.data.total,null);assert.equal(noGps.data.approach,null);
  for(const l of couriers){const response=await call('POST','/api/courier/deliveries/'+privateId+'/counter',{desired_pay:poffer.courier_pay+1,expected_pay:poffer.courier_pay,expected_total:poffer.customer_total},l.data.token);assert.equal(response.status,201,JSON.stringify(response.data));}
  const privateList=(await call('GET','/api/private/orders',undefined,ct)).data.orders.find(x=>x.id===privateId).counteroffers;assert.equal(privateList.length,2);
  const decisions=await Promise.all(privateList.map(k=>call('POST','/api/private/orders/'+privateId+'/counter',{proposal_id:k.id,decision:'accept',expected_total:k.proposed_total},ct)));assert.deepEqual(decisions.map(x=>x.status).sort(),[200,409]);
@@ -1865,6 +1875,11 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  await processOffers(local,'http://test.local');
  assert.equal((await local.prepare("SELECT count(*) AS total FROM courier_offers WHERE delivery_id=? AND state='OPEN'").bind(id).first()).total,0);
  assert.equal((await call('POST','/api/guest/cancel',{token:simpleOrder.data.tracking_token})).status,409);
+ const rejectPath='/api/courier/deliveries/'+guestId+'/decline';
+ const declined=await call('POST',rejectPath,{},couriers[0].data.token);assert.equal(declined.status,200,JSON.stringify(declined.data));
+ await processOffers(local,'http://test.local');
+ assert.equal((await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token)).data.offers.some(x=>x.id===guestId),false);
+ assert.equal((await call('GET','/api/courier/deliveries',undefined,couriers[1].data.token)).data.offers.some(x=>x.id===guestId),true);
  assert.equal((await call('POST','/api/guest/cancel',{token:guest.data.tracking_token})).status,200);
  assert.equal((await call('POST','/api/guest/cancel',{token:guest.data.tracking_token})).status,200);
  const cancelled=await call('POST','/api/guest/track',{token:guest.data.tracking_token});assert.equal(cancelled.data.delivery.status,'CANCELADA');assert.equal(cancelled.data.delivery.final_delivery_fee,0);
