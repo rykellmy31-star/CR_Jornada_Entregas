@@ -3,6 +3,7 @@
 // =============================================================================
 
 import { api, esc, setToken, state, toast } from './core.js';
+import {renderGuestRequest,renderGuestTracking} from './private-clients.js';
 
 function shell(inner, footer = '') {
   return `
@@ -21,6 +22,8 @@ function shell(inner, footer = '') {
 
 export async function renderAuth(onAuthenticated) {
   const app = document.getElementById('app');
+  const tracking=new URLSearchParams(location.hash.slice(1)).get('acompanhar');
+  if(tracking){app.innerHTML='<div class="content-container" id="guest-track-root"></div>';return renderGuestTracking(app.querySelector('#guest-track-root'),tracking,()=>renderAuth(onAuthenticated));}
   let bootstrap = { needs_initial_setup: false, has_admin: true };
   try {
     bootstrap = await api('/api/auth/bootstrap-status');
@@ -50,11 +53,13 @@ export async function renderAuth(onAuthenticated) {
       <p class="form-hint" style="text-align:center;margin-top:12px">
         Acesso para estabelecimentos, entregadores e clientes.
       </p>
+      ${bootstrap.guest_order_enabled?'<button class="btn btn-accent" type="button" id="guest-order" style="width:100%;margin-top:12px">Solicitar entrega sem cadastro</button>':''}
       ${bootstrap.private_signup_enabled?'<button class="btn btn-outline" type="button" id="client-register" style="width:100%;margin-top:12px">Criar conta de cliente</button>':''}
     </form>`,
     `<span>Sistema seguro · LGPD</span><span>${esc(bootstrap.timezone || 'America/Bahia')}</span>`
   );
 
+  document.getElementById('guest-order')?.addEventListener('click',()=>renderGuestRequest(()=>renderAuth(onAuthenticated)));
   document.getElementById('client-register')?.addEventListener('click',()=>renderClientRegistration(onAuthenticated));
   document.getElementById('login-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();

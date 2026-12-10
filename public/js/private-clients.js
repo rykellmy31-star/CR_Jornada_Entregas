@@ -24,7 +24,7 @@ function settingsModal(s,refresh){
  const root=modal({title:'Tarifas dos clientes particulares',body:`
  <form id="private-form">
  <div class="form-grid">${select('p-mode','Como cobrar',pricingModes,p.mode)}
- <label style="align-self:center"><input type="checkbox" id="p-enabled" ${s.enabled?'checked':''}> Abrir cadastro e pedidos ao público</label></div>
+ <label style="align-self:center"><input type="checkbox" id="p-enabled" ${s.enabled?'checked':''}> Abrir cadastro e pedidos ao público</label><label><input type="checkbox" id="p-guest" ${p.allow_guest!==false?'checked':''}> Permitir pedidos sem cadastro</label></div>
  <div class="form-grid" style="margin-top:14px"><div id="p-fixed-wrap">${num('p-fixed','Valor fixo / pacote (R$)',p.fixed)}</div><div id="p-km-wrap">${num('p-km','Valor por km (R$)',p.km_rate)}</div><div id="p-min-wrap">${num('p-min','Valor mínimo (R$)',p.minimum)}</div><div id="p-max-wrap">${num('p-max','Distância máxima (km)',p.max_km)}</div></div>
  <div id="p-band-wrap" style="margin:12px 0"><strong>Faixas de distância</strong><p class="form-hint">Ex.: até 4 km por R$ 4,00. A última faixa é o limite.</p><div id="p-bands"></div><button class="btn btn-outline btn-sm" id="p-add" type="button">＋ Adicionar faixa</button></div>
  <details style="margin:14px 0"><summary style="cursor:pointer;font-weight:700">Pacotes e limites</summary><div class="form-grid" style="margin-top:10px"><div id="p-extra-wrap">${num('p-extra','Por pacote adicional (R$)',p.extra_package)}</div>${num('p-medium','Adicional por pacote médio (R$)',p.medium_extra)}${num('p-large','Adicional por pacote grande (R$)',p.large_extra)}${num('p-count','Máximo de pacotes',p.max_packages)}${num('p-weight','Peso total máximo (kg)',p.max_weight_kg)}</div></details>
@@ -38,11 +38,12 @@ function settingsModal(s,refresh){
  get('p-mode').onchange=visibility;visibility();
  get('private-form').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=true;get('p-save').disabled=true;try{
   const bands=[...get('p-bands').querySelectorAll('.private-band-row')].map(row=>({up_to:row.querySelector('.band-limit').value,price:row.querySelector('.band-price').value}));
-  await api('/api/admin/private/settings',{method:'PUT',body:{enabled:get('p-enabled').checked,pricing:{mode:val('p-mode'),fixed:val('p-fixed')||0,km_rate:val('p-km')||0,minimum:['FIXED','BAND'].includes(val('p-mode'))?0:val('p-min')||0,max_km:val('p-max')||4,bands,extra_package:val('p-extra')||0,medium_extra:val('p-medium')||0,large_extra:val('p-large')||0,max_packages:val('p-count'),max_weight_kg:val('p-weight')}}});closeModal();toast('Tarifas salvas.');await refresh();
+  await api('/api/admin/private/settings',{method:'PUT',body:{enabled:get('p-enabled').checked,pricing:{allow_guest:get('p-guest').checked,mode:val('p-mode'),fixed:val('p-fixed')||0,km_rate:val('p-km')||0,minimum:['FIXED','BAND'].includes(val('p-mode'))?0:val('p-min')||0,max_km:val('p-max')||4,bands,extra_package:val('p-extra')||0,medium_extra:val('p-medium')||0,large_extra:val('p-large')||0,max_packages:val('p-count'),max_weight_kg:val('p-weight')}}});closeModal();toast('Tarifas salvas.');await refresh();
  }catch(e){toast(e.message,'error')}finally{busy=false;const btn=get('p-save');if(btn)btn.disabled=false}};
 }
-async function request(root){
- const me=await api('/api/private/me');
+async function request(root,{guest=false,onBack}={}){
+ const endpoint=guest?'/api/guest':'/api/private';
+ const me=await api(guest?endpoint+'/config':endpoint+'/me');
  if(!me.approved||!me.enabled){root.innerHTML='<div class="card"><div class="card-body"><h2>Nova encomenda</h2><p>'+(!me.approved?'Seu cadastro aguarda aprovação.':'Novas solicitações estão temporariamente indisponíveis.')+'</p><button class="btn btn-outline" id="p-refresh">Atualizar</button></div></div>';root.querySelector('#p-refresh').onclick=()=>request(root);return}
  root.innerHTML=`<div class="card"><div class="card-header"><div class="card-title">📦 Enviar encomenda</div></div><div class="card-body"><form id="private-request-form">
  <h3>1. Onde buscar?</h3><div class="form-grid">${field('r-pickup','Endereço completo da coleta')}${field('r-pickup-name','Quem entrega o pacote')}${field('r-pickup-phone','WhatsApp da coleta','tel')}</div><p class="form-hint">Toque no mapa para marcar a coleta.</p><div id="r-pickup-map" class="map-box private-map"></div><button id="r-location" class="btn btn-outline btn-sm" type="button">Usar minha localização</button><p id="r-pickup-status" class="form-hint">Ponto ainda não confirmado.</p>
@@ -59,9 +60,9 @@ async function request(root){
  get('private-request-form').addEventListener('input',clear);
  get('private-request-form').onsubmit=async e=>{e.preventDefault();if(busy)return;if(!pickup||!dest)return toast('Marque os dois pontos no mapa.','error');busy=true;const btn=e.currentTarget.querySelector('button[type=submit]');btn.disabled=true;clear();const stamp=revision;try{
   const body={pickup_address:v('r-pickup'),pickup_contact:v('r-pickup-name'),pickup_phone:v('r-pickup-phone'),street:v('r-street'),address_number:v('r-number'),neighborhood:v('r-neighborhood'),customer_name:v('r-name'),customer_phone:v('r-phone'),package_description:v('r-description'),count:v('r-count'),size:v('r-size'),weight:v('r-weight'),payment_method:v('r-payment'),originLat:pickup.lat,originLng:pickup.lng,destLat:dest.lat,destLng:dest.lng};
-  const response=await api('/api/private/quote',{method:'POST',body});if(revision!==stamp||!get('r-quote')||!root.isConnected)return;quote=response;dm?.drawRoute(quote.geometry||[]);
+  const response=await api(endpoint+'/quote',{method:'POST',body});if(revision!==stamp||!get('r-quote')||!root.isConnected)return;quote=response;dm?.drawRoute(quote.geometry||[]);
   get('r-quote').innerHTML='<div class="card"><div class="card-body"><p>Distância: '+Number(quote.distance_km).toFixed(2).replace('.',',')+' km</p><h2>'+money(quote.price.total)+'</h2><p class="form-hint">Cotação válida por 10 minutos.</p><button class="btn btn-accent" id="r-confirm" style="width:100%">Solicitar entregador</button></div></div>';
-  get('r-confirm').onclick=async()=>{if(!quote||busy)return;busy=true;try{const res=await api('/api/private/orders',{method:'POST',body:{quote_id:quote.quote_id}});toast('Entrega solicitada: '+res.delivery.order_code);pm?.destroy();dm?.destroy();window.__crj?.switchTab('private-orders')}catch(e){toast(e.message,'error')}finally{busy=false}};
+  get('r-confirm').onclick=async()=>{if(!quote||busy)return;busy=true;try{const res=await api(endpoint+'/orders',{method:'POST',body:{quote_id:quote.quote_id}});toast('Entrega solicitada: '+res.delivery.order_code);pm?.destroy();dm?.destroy();if(guest){const token=res.tracking_token||quote.quote_id;location.hash='acompanhar='+encodeURIComponent(token);await renderGuestTracking(root,token,onBack)}else window.__crj?.switchTab('private-orders')}catch(e){toast(e.message,'error')}finally{busy=false}};
  }catch(e){toast(e.message,'error')}finally{busy=false;btn.disabled=false}};
 }
 async function orders(root){
@@ -69,4 +70,23 @@ async function orders(root){
  root.innerHTML='<div class="card"><div class="card-header"><div class="card-title">Minhas encomendas</div><button class="btn btn-outline btn-sm" id="orders-refresh">Atualizar</button></div><div class="card-body">'+(data.orders.length?data.orders.map(d=>'<article class="courier-list-item"><div class="courier-list-main"><strong>'+esc(d.order_code)+'</strong> '+statusBadge(d.status)+'<p>Coleta: '+esc(d.pickup_address)+'</p><p>Entrega: '+esc(d.street)+' '+esc(d.address_number)+' · '+esc(d.neighborhood)+'</p><p>'+d.package_count+' pacote(s) · '+money(d.final_delivery_fee)+'</p></div>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<button class="btn btn-danger btn-sm" data-cancel="'+d.id+'">Cancelar</button>':'')+'</article>').join(''):emptyState('Nenhuma encomenda solicitada.'))+'</div></div>';
  root.querySelector('#orders-refresh').onclick=()=>orders(root);
  root.querySelectorAll('[data-cancel]').forEach(el=>el.onclick=()=>confirmDialog('Cancelar esta solicitação?',()=>act(()=>api('/api/private/orders/'+el.dataset.cancel+'/cancel',{method:'POST'}),()=>orders(root)),{danger:true}));
+}
+
+export async function renderGuestRequest(onBack){
+ const app=document.getElementById('app');
+ app.innerHTML='<div class="content-container"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><strong>CR Jornada Entregas</strong><button class="btn btn-outline btn-sm" id="guest-back">Voltar</button></div><div id="guest-content"></div></div>';
+ app.querySelector('#guest-back').onclick=onBack;
+ const root=app.querySelector('#guest-content');
+ try{await request(root,{guest:true,onBack})}catch(e){root.innerHTML='<div class="card"><div class="card-body">'+esc(e.message)+'</div></div>'}
+}
+export async function renderGuestTracking(root,token,onBack){
+ root.innerHTML='<div class="card"><div class="card-body"><h2>Acompanhar entrega</h2><p>Carregando...</p></div></div>';
+ try{
+  const {delivery:d}=await api('/api/guest/track',{method:'POST',body:{token}});
+  const link=location.origin+'/#acompanhar='+encodeURIComponent(token);
+  root.innerHTML='<div class="card"><div class="card-body"><h2>Pedido '+esc(d.order_code)+'</h2><p>'+statusBadge(d.status)+'</p><p>'+money(d.final_delivery_fee)+' · '+Number(d.billed_distance_km).toFixed(2).replace('.',',')+' km</p><p class="form-hint">Guarde este link privado para acompanhar seu pedido, sem login. Não compartilhe com desconhecidos.</p><input class="form-input" readonly id="guest-link" value="'+esc(link)+'"><button class="btn btn-outline" id="guest-copy">Copiar link</button> <button class="btn btn-accent" id="guest-refresh">Atualizar</button> <button class="btn btn-outline" id="guest-new">Voltar ao início</button></div></div>';
+  root.querySelector('#guest-copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copiado.')}catch{root.querySelector('#guest-link').select();toast('Selecione e copie o link.')}};
+  root.querySelector('#guest-refresh').onclick=()=>renderGuestTracking(root,token,onBack);
+  root.querySelector('#guest-new').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()};
+ }catch(e){root.innerHTML='<div class="card"><div class="card-body"><p>'+esc(e.message)+'</p><button class="btn btn-outline" id="guest-return">Voltar ao início</button></div></div>';root.querySelector('#guest-return').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()}}
 }

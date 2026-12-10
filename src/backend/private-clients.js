@@ -17,13 +17,14 @@ const phone=x=>{const d=String(x??'').replace(/\D/g,'');const p=d.length===10||d
 export async function privateReady(db){return !!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_registration_limits'")}
 async function cfg(db){return await privateReady(db)?await one(db,'SELECT * FROM private_settings WHERE id=1'):null}
 export async function publicEnabled(db){return !!(await cfg(db))?.enabled}
+export async function guestEnabled(db){const c=await cfg(db);return !!(c?.enabled&&c.group_id&&JSON.parse(c.pricing_json).allow_guest!==false)}
 export async function privateProfile(db,id){return await privateReady(db)?await one(db,'SELECT * FROM private_clients WHERE user_id=?',id):null}
 export async function isInternalGroup(db,id){return Number((await cfg(db))?.group_id||0)===Number(id)&&Number(id)>0}
 export async function privatePickup(db,id){return await privateReady(db)?await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',id):null}
 function checkNum(x,min,max){const v=n(x);if(!Number.isFinite(v)||v<min||v>max)throw Error('Valor numérico inválido.');return v}
 export function normalizePricing(v){
  const mode=v.mode;if(!['FIXED','KM','MIXED','BAND','PACKAGE'].includes(mode))throw Error('Modalidade inválida.');
- const p={mode,fixed:checkNum(v.fixed??0,0,100000),km_rate:checkNum(v.km_rate??0,0,10000),minimum:checkNum(v.minimum??0,0,100000),max_km:checkNum(v.max_km,0.1,100),extra_package:checkNum(v.extra_package??0,0,10000),max_packages:checkNum(v.max_packages??5,1,20),medium_extra:checkNum(v.medium_extra??0,0,10000),large_extra:checkNum(v.large_extra??0,0,10000),max_weight_kg:checkNum(v.max_weight_kg??10,0.1,30),bands:[]};
+ const p={mode,allow_guest:v.allow_guest!==false,fixed:checkNum(v.fixed??0,0,100000),km_rate:checkNum(v.km_rate??0,0,10000),minimum:checkNum(v.minimum??0,0,100000),max_km:checkNum(v.max_km,0.1,100),extra_package:checkNum(v.extra_package??0,0,10000),max_packages:checkNum(v.max_packages??5,1,20),medium_extra:checkNum(v.medium_extra??0,0,10000),large_extra:checkNum(v.large_extra??0,0,10000),max_weight_kg:checkNum(v.max_weight_kg??10,0.1,30),bands:[]};
  if(!Number.isInteger(p.max_packages))throw Error('Quantidade máxima deve ser inteira.');
  if(mode==='BAND'){
   if(!Array.isArray(v.bands)||v.bands.length<1||v.bands.length>20)throw Error('Cadastre pelo menos uma faixa.');
@@ -59,7 +60,57 @@ export async function registerPrivate(db,body,ip){
  await db.batch([q(db,"INSERT INTO users(role,name,username,password_hash,password_salt,permissions_json,is_active) VALUES('pharmacy',?,?,?,?, '{}',1)",name,p,hash,salt),q(db,'INSERT INTO private_clients(user_id,phone) SELECT id,? FROM users WHERE username=?',p,p)]);
  return json({ok:true,pending_approval:true},201);
 }
-export async function privateRoute(db,{path,method,body,user,origin}){
+const GUEST_USERNAME='__crj_guest_service__';
+async function guestUser(db,create=false){
+ let u=await one(db,"SELECT id,name FROM users WHERE username=? AND is_active=0 AND role='pharmacy' AND pharmacy_id IS NULL",GUEST_USERNAME);
+ if(!u&&create){
+  const salt=generateSalt(),hash=await hashPassword(generateSessionToken(),salt);
+  await run(db,"INSERT OR IGNORE INTO users(role,name,username,password_hash,password_salt,permissions_json,is_active) VALUES('pharmacy','Cliente avulso',?,?,?,'{}',0)",GUEST_USERNAME,hash,salt);
+  u=await one(db,"SELECT id,name FROM users WHERE username=? AND is_active=0 AND role='pharmacy' AND pharmacy_id IS NULL",GUEST_USERNAME);
+ }
+ return u;
+}
+async function guestLimit(db,kind,value,max){
+ const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(value))))).map(x=>x.toString(16).padStart(2,'0')).join('');
+ const bucket='guest:'+kind+':'+digest+':'+new Date().toISOString().slice(0,13);
+ const r=await q(db,"INSERT INTO private_registration_limits(bucket,attempts,expires_at) VALUES(?,1,datetime('now','+2 hours')) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts",bucket).first();
+ return Number(r?.attempts)<=max;
+}
+export async function guestRoute(db,{path,method,body,origin,ip}){
+ if(method==='GET'&&path==='/api/guest/config'){
+  const c=await cfg(db);
+  if(!await guestEnabled(db))return err('Pedidos sem cadastro indisponíveis.',403);
+  const p=JSON.parse(c.pricing_json);
+  return json({enabled:true,approved:true,pricing:{max_packages:p.max_packages,max_weight_kg:p.max_weight_kg,max_km:p.max_km}});
+ }
+ if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track'].includes(path))return err('Rota não encontrada.',404);
+ if(!await privateReady(db))return err('Serviço indisponível.',503);
+ if(path==='/api/guest/track'){
+  const token=str(body.token,100);
+  if(!/^crj_[0-9a-f]{64}$/.test(token))return err('Link inválido.',404);
+  if(!await guestLimit(db,'track',ip,180))return err('Muitas consultas. Tente mais tarde.',429);
+  const u=await guestUser(db);if(!u)return err('Pedido não encontrado.',404);
+  const d=await one(db,'SELECT d.order_code,d.status,d.final_delivery_fee,d.billed_distance_km,d.created_at,d.updated_at FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+token,u.id);
+  return d?json({delivery:d}):err('Pedido não encontrado.',404);
+ }
+ if(!await guestEnabled(db))return err('Pedidos sem cadastro indisponíveis.',403);
+ const u=await guestUser(db,true);if(!u)return err('Serviço indisponível.',503);
+ if(path==='/api/guest/quote'){
+  const p=phone(body.pickup_phone);if(!p)return err('Informe um WhatsApp válido para contato.');
+  await run(db,"DELETE FROM private_registration_limits WHERE expires_at<=datetime('now')");
+  if(!await guestLimit(db,'quote-ip',ip,30)||!await guestLimit(db,'quote-phone',p,12))return err('Muitas cotações. Tente mais tarde.',429);
+ }else{
+  const key=str(body.quote_id,100);if(!/^crj_[0-9a-f]{64}$/.test(key))return err('Cotação inválida.');
+  const existing=await one(db,'SELECT d.id,d.order_code FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+key,u.id);
+  if(existing)return json({ok:true,delivery:existing,tracking_token:key,deduplicated:true});
+  const quote=await one(db,"SELECT details_json FROM private_quotes WHERE id=? AND user_id=? AND expires_at>datetime('now')",key,u.id);
+  if(!quote)return err('Cotação expirada. Calcule novamente.',409);
+  const phone=JSON.parse(quote.details_json).d.pickup_phone;
+  if(!await guestLimit(db,'order-ip',ip,10)||!await guestLimit(db,'order-phone',phone,5))return err('Limite de pedidos avulsos atingido. Tente mais tarde.',429);
+ }
+ return privateRoute(db,{path:path.replace('/api/guest/','/api/private/'),method,body,user:{...u,role:'private_client'},origin,guest:true});
+}
+export async function privateRoute(db,{path,method,body,user,origin,guest=false}){
  if(path.startsWith('/api/admin/private')){
   if(user.role!=='admin')return err('Acesso negado.',403);
   if(path==='/api/admin/private/initialize'&&method==='POST'){await db.batch(schema.map(s=>db.prepare(s)));return json({ok:true})}
@@ -86,7 +137,7 @@ export async function privateRoute(db,{path,method,body,user,origin}){
  }
  if(user.role!=='private_client')return err('Acesso negado.',403);
  const c=await cfg(db);if(!c)return err('Módulo indisponível.',503);
- const profile=await privateProfile(db,user.id);
+ const profile=guest?{approved:true}:await privateProfile(db,user.id);
  if(path==='/api/private/me'&&method==='GET')return json({approved:!!profile.approved,enabled:!!c.enabled,pricing:JSON.parse(c.pricing_json)});
  if(path==='/api/private/orders'&&method==='GET'){
   const list=await all(db,'SELECT d.id,d.order_code,d.status,d.street,d.address_number,d.neighborhood,d.customer_name,d.final_delivery_fee,d.billed_distance_km,d.created_at,o.pickup_address,o.package_count,o.package_size FROM private_orders o JOIN deliveries d ON d.id=o.delivery_id WHERE o.user_id=? ORDER BY d.id DESC LIMIT 100',user.id);
@@ -103,7 +154,7 @@ export async function privateRoute(db,{path,method,body,user,origin}){
    if(center&&[[d.originLat,d.originLng],[d.destLat,d.destLng]].some(([lat,lng])=>Math.abs(lat-center.default_lat)>0.25||Math.abs(lng-center.default_lng)>0.25))throw Error('Endereço fora da região atendida.');
    await run(db,"DELETE FROM private_quotes WHERE expires_at<=datetime('now') AND user_id=?",user.id);
    const qcount=await one(db,"SELECT count(*) AS total FROM private_quotes WHERE user_id=? AND expires_at>datetime('now')",user.id);
-   if(Number(qcount.total)>=10)return err('Muitas cotações recentes. Tente novamente em alguns minutos.',429);
+   if(!guest&&Number(qcount.total)>=10)return err('Muitas cotações recentes. Tente novamente em alguns minutos.',429);
    const route=await calculateFullStreetRoute(db,{originLat:d.originLat,originLng:d.originLng,destLat:d.destLat,destLng:d.destLng});
    if(!route.ok)return err('Não foi possível calcular a rota real. Tente novamente.',503);
    const price=pricePrivate(p,Number(route.outbound_distance_meters),count,size),id=generateSessionToken();
@@ -114,14 +165,14 @@ export async function privateRoute(db,{path,method,body,user,origin}){
  if(path==='/api/private/orders'&&method==='POST'){
   const key=str(body.quote_id,100),idem='PRIVATE_'+key;
   const previous=await one(db,'SELECT d.id,d.order_code FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?',idem,user.id);
-  if(previous)return json({ok:true,delivery:previous,deduplicated:true});
+  if(previous)return json({ok:true,delivery:previous,deduplicated:true,...(guest?{tracking_token:key}:{})});
   const quote=await one(db,"SELECT * FROM private_quotes WHERE id=? AND user_id=? AND expires_at>datetime('now')",key,user.id);
   if(!quote)return err('Cotação expirada. Calcule novamente.',409);
   const {d,route,price,pricing}=JSON.parse(quote.details_json);
   if(!c.group_id)return err('Tarifas não configuradas.',503);
   const code='#P'+generateSalt(8).toUpperCase();
   const fields=['order_code','pharmacy_id','requested_by_user_id','requested_by_name','customer_name','customer_phone','street','address_number','neighborhood','origin_lat','origin_lng','dest_lat','dest_lng','route_geometry_json','estimated_duration_minutes','routing_provider','payment_method','billing_mode','outbound_distance_meters','calculated_distance_meters','calculated_distance_km','billed_distance_meters','billed_distance_km','applied_rate','additional_fee','minimum_fee','final_delivery_fee','idempotency_key'];
-  const values=[code,c.group_id,user.id,user.name,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.originLat,d.originLng,d.destLat,d.destLng,JSON.stringify(route.outbound_geometry||[]),route.estimated_duration_minutes,route.provider,d.payment_method,'FIXED_PER_DELIVERY',route.outbound_distance_meters,route.outbound_distance_meters,price.km,route.outbound_distance_meters,price.km,price.base,price.extras,pricing.minimum,price.total,idem];
+  const values=[code,c.group_id,user.id,guest?d.pickup_contact:user.name,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.originLat,d.originLng,d.destLat,d.destLng,JSON.stringify(route.outbound_geometry||[]),route.estimated_duration_minutes,route.provider,d.payment_method,'FIXED_PER_DELIVERY',route.outbound_distance_meters,route.outbound_distance_meters,price.km,route.outbound_distance_meters,price.km,price.base,price.extras,pricing.minimum,price.total,idem];
   await db.batch([q(db,'INSERT INTO deliveries('+fields.join(',')+') VALUES('+fields.map(()=>'?').join(',')+') ON CONFLICT(idempotency_key) DO NOTHING',...values),q(db,'INSERT OR IGNORE INTO private_orders(delivery_id,user_id,pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description,price_json) SELECT id,?,?,?,?,?,?,?,?,? FROM deliveries WHERE idempotency_key=?',user.id,d.pickup_address,d.pickup_contact,d.pickup_phone,d.count,d.size,d.weight,d.package_description,JSON.stringify({price,pricing}),idem),q(db,"INSERT INTO delivery_status_history(delivery_id,new_status,changed_by_user_id,changed_by_name,notes) SELECT id,'AGUARDANDO_ATENDIMENTO',?,?,'Pedido particular' FROM deliveries WHERE order_code=?",user.id,user.name,code),q(db,"INSERT INTO internal_notifications(target_role,type,title,message,delivery_id) SELECT 'admin','NOVA_ENTREGA','Nova encomenda particular',?,id FROM deliveries WHERE order_code=?","Coleta e entrega cadastradas. Abra o pedido.",code)]);
   const created=await one(db,'SELECT d.id,d.order_code FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?',idem,user.id);
   if(!created)return err('Não foi possível registrar a entrega.',500);
@@ -130,7 +181,7 @@ export async function privateRoute(db,{path,method,body,user,origin}){
    try{const api=await one(db,'SELECT admin_whatsapp_number FROM api_configurations WHERE id=1');if(api?.admin_whatsapp_number)await enqueueWhatsAppNotification(db,{idempotencyKey:'NEW_DELIVERY_'+created.id,deliveryId:created.id,notificationType:'NOVA_ENTREGA',recipientNumber:api.admin_whatsapp_number,messageBody:'📦 Nova encomenda particular '+code+' · R$ '+price.total.toFixed(2)+'\n'+origin+url});await sendPushToAudience(db,{audience:{role:'admin'},notificationType:'NOVA_ENTREGA',deliveryId:created.id,payload:{title:'Nova encomenda '+code,body:'Toque para acompanhar.',url,deliveryId:created.id}})}catch(e){console.error('private notify',e.message)}
    try{await distribute(db,created.id);await processOffers(db,origin)}catch(e){console.error('private dispatch',e.message)}
   }
-  return json({ok:true,delivery:created},201);
+  return json({ok:true,delivery:created,...(guest?{tracking_token:key}:{})},201);
  }
  const cancel=path.match(/^\/api\/private\/orders\/(\d+)\/cancel$/);
  if(cancel&&method==='POST'){

@@ -41,7 +41,7 @@ import {
 import { generateVapidKeys, sendPushToAudience } from './push.js';
 import { buildPdf, buildCsv } from './pdf.js';
 import { isCourier, route as courierRoute, distribute, processOffers } from './couriers.js';
-import {privateProfile,privateRoute,registerPrivate,publicEnabled,isInternalGroup,privatePickup} from './private-clients.js';
+import {privateProfile,privateRoute,registerPrivate,publicEnabled,isInternalGroup,privatePickup,guestEnabled,guestRoute} from './private-clients.js';
 
 // Termos bloqueados pela LGPD no campo de observações/endereço (Seção 11 e 23: proibido armazenar dados de medicamentos/prescrições)
 const PROHIBITED_MEDICAL_PATTERNS = /\b(receita\s+m[eé]dica|prescri[cç][aã]o|diagn[oó]stico|cid[-\s]?\d+|tarja\s+preta|antibiótico|psicotr[oó]pico|uso\s+controlado)\b/i;
@@ -631,12 +631,14 @@ export async function handleApiRequest(request, env) {
       needs_initial_setup: !adminRow,
       has_admin: Boolean(adminRow),
       private_signup_enabled: Boolean(adminRow)&&await publicEnabled(db),
+      guest_order_enabled: Boolean(adminRow)&&await guestEnabled(db),
       timezone: cfg?.timezone || 'America/Bahia',
       city_default: cfg?.city_default || 'Itanhém',
       state_default: cfg?.state_default || 'BA'
     });
   }
 
+  if(path.startsWith('/api/guest/'))return guestRoute(db,{path,method,body,origin:url.origin,ip:clientIp});
   if(path==='/api/auth/register-client' && method==='POST')return registerPrivate(db,body,clientIp);
   // Webhook da Evolution API (público, autenticado por token secreto da instância)
   if (path === '/api/webhooks/evolution' && method === 'POST') {

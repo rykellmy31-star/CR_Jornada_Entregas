@@ -1740,5 +1740,16 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).status,200);
  const orders=await call('GET','/api/private/orders',undefined,ct);assert.equal(orders.data.orders.length,1);assert.equal(orders.data.orders[0].final_delivery_fee,6);
  const detail=await call('GET','/api/deliveries/'+created.data.delivery.id,undefined,token);assert.equal(detail.data.delivery.private_pickup.pickup_address,'Rua A');
+ const guestConfig=await call('GET','/api/guest/config');assert.equal(guestConfig.status,200);
+ const guestQuote=await call('POST','/api/guest/quote',{pickup_address:'Rua A',pickup_contact:'Visitante',pickup_phone:'5573999994455',customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',originLat:-17.165,originLng:-40.33,destLat:-17.17,destLng:-40.33,count:1,size:'SMALL',weight:1,package_description:'Documento',payment_method:'PIX'});assert.equal(guestQuote.status,200,JSON.stringify(guestQuote.data));
+ const guest=await call('POST','/api/guest/orders',{quote_id:guestQuote.data.quote_id});assert.equal(guest.status,201,JSON.stringify(guest.data));assert.ok(guest.data.tracking_token);
+ assert.equal((await call('POST','/api/guest/orders',{quote_id:guestQuote.data.quote_id})).status,200);
+ const tracked=await call('POST','/api/guest/track',{token:guest.data.tracking_token});assert.equal(tracked.status,200);assert.equal(tracked.data.delivery.final_delivery_fee,4);assert.equal(tracked.data.delivery.customer_name,undefined);
+ assert.equal((await call('POST','/api/guest/track',{token:quote.data.quote_id})).status,404);
+ assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders.length,1);
+ assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:4,max_km:4,allow_guest:false}},token)).status,200);
+ assert.equal((await call('GET','/api/guest/config')).status,403);
+ assert.equal((await call('POST','/api/guest/track',{token:guest.data.tracking_token})).status,200);
+
  }finally{local.close()}
 });
