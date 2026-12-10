@@ -1886,3 +1886,6 @@ test('canal de ofertas acorda cliente aguardando sem enviar dados pessoais',asyn
  const signal=await (await hub.fetch(new Request('https://events.internal/signal',{method:'POST'}))).json();
  const wake=await (await waiting).json();assert.notEqual(first.version,signal.version);assert.deepEqual(wake,{version:signal.version});assert.equal(hub.waiters.size,0);
 });
+
+
+test('instalador OSRM possui sintaxe Bash válida',async()=>{const {execFileSync}=await import('node:child_process');execFileSync('bash',['-n','infra/install-osrm.sh']);});
