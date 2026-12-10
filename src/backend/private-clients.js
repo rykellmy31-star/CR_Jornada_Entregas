@@ -76,7 +76,7 @@ async function guestLimit(db,kind,value,max){
  const r=await q(db,"INSERT INTO private_registration_limits(bucket,attempts,expires_at) VALUES(?,1,datetime('now','+2 hours')) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts",bucket).first();
  return Number(r?.attempts)<=max;
 }
-export async function guestRoute(db,{path,method,body,origin,ip}){
+export async function guestRoute(db,{path,method,body,origin,ip,onOfferChange}){
  if(method==='GET'&&path==='/api/guest/config'){
   const c=await cfg(db);
   if(!await guestEnabled(db))return err('Pedidos sem cadastro indisponíveis.',403);
@@ -99,7 +99,7 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   const u=await guestUser(db);if(!u)return err('Pedido não encontrado.',404);
   const d=await one(db,'SELECT d.id FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+token,u.id);
   if(!d)return err('Pedido não encontrado.',404);
-  return boostPrivateOrder(db,d.id,u.id,body,origin);
+  return boostPrivateOrder(db,d.id,u.id,body,origin,onOfferChange);
  }
  if(path==='/api/guest/cancel'){
   const token=str(body.token,100);
@@ -143,7 +143,7 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   const phone=JSON.parse(quote.details_json).d.pickup_phone;
   if(!await guestLimit(db,'order-ip',ip,10)||(phone&&!await guestLimit(db,'order-phone',phone,5)))return err('Limite de pedidos avulsos atingido. Tente mais tarde.',429);
  }
- return privateRoute(db,{path:path.replace('/api/guest/','/api/private/'),method,body,user:{...u,role:'private_client'},origin,guest:true});
+ return privateRoute(db,{path:path.replace('/api/guest/','/api/private/'),method,body,user:{...u,role:'private_client'},origin,guest:true,onOfferChange});
 }
 async function reverseResponse(db,body){
  try{
@@ -159,7 +159,7 @@ async function boostInfo(db,d,policy){
  const elapsed=Date.now()-Date.parse(raw.endsWith('Z')?raw:raw+'Z');
  return {boost_available:d.status==='AGUARDANDO_ATENDIMENTO'&&elapsed>=p.boost_after_minutes*60000,suggested_bonus:p.suggested_bonus,custom_bonus:!!p.custom_bonus,boost_after_minutes:p.boost_after_minutes};
 }
-async function boostPrivateOrder(db,id,userId,body,origin){
+async function boostPrivateOrder(db,id,userId,body,origin,onOfferChange){
  const policy=await dispatchPolicy(db),extra=n(body.extra),expected=n(body.expected_total);
  if(!Number.isFinite(extra)||extra<0.01||extra>100||Math.abs(extra*100-Math.round(extra*100))>1e-7||!Number.isFinite(expected)||expected<0)return err('Informe um valor adicional válido.');
  if(!policy.custom_bonus&&Math.abs(extra-policy.suggested_bonus)>0.0001)return err('Use o valor adicional sugerido.');
@@ -171,7 +171,7 @@ async function boostPrivateOrder(db,id,userId,body,origin){
  if(!result[0]?.meta?.changes)return err('A oferta mudou. Atualize o pedido antes de tentar novamente.',409);
  if(await courierReady(db))try{
   await run(db,"DELETE FROM courier_offer_reminders WHERE offer_id IN (SELECT id FROM courier_offers WHERE delivery_id=?)",id);
-  await distribute(db,id);await processOffers(db,origin);
+  await distribute(db,id);await onOfferChange?.();await processOffers(db,origin);
  }catch(e){console.error('boost dispatch',e.message)}
  return json({ok:true,total:currency(expected+extra)});
 }
@@ -193,7 +193,7 @@ async function cancelPrivateOrder(db,id,userId,name,knownStatus){
  }
  return json({ok:true,status:'CANCELADA'});
 }
-export async function privateRoute(db,{path,method,body,user,origin,guest=false}){
+export async function privateRoute(db,{path,method,body,user,origin,guest=false,onOfferChange}){
  if(path.startsWith('/api/admin/private')){
   if(user.role!=='admin')return err('Acesso negado.',403);
   if(path==='/api/admin/private/initialize'&&method==='POST'){await db.batch(schema.map(s=>db.prepare(s)));return json({ok:true})}
@@ -229,7 +229,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false}
  const counter=path.match(/^\/api\/private\/orders\/(\d+)\/counter$/);
  if(counter&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return decideCounter(db,Number(counter[1]),user.id,Number(body.proposal_id),body.decision,body.expected_total)}
  const boost=path.match(/^\/api\/private\/orders\/(\d+)\/boost$/);
- if(boost&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return boostPrivateOrder(db,Number(boost[1]),user.id,body,origin)}
+ if(boost&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return boostPrivateOrder(db,Number(boost[1]),user.id,body,origin,onOfferChange)}
  if(!profile.approved||(!c.enabled&&!path.endsWith('/cancel')))return err('Novas solicitações indisponíveis. Aguarde a aprovação ou contate o administrador.',403);
  if(path==='/api/private/reverse'&&method==='POST'){
   if(!await guestLimit(db,'client-reverse',user.id,40))return err('Muitas consultas. Tente mais tarde.',429);
@@ -280,7 +280,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false}
   if(created.order_code===code){
    const url='/?deliveryId='+created.id;
    try{const api=await one(db,'SELECT admin_whatsapp_number FROM api_configurations WHERE id=1');if(api?.admin_whatsapp_number)await enqueueWhatsAppNotification(db,{idempotencyKey:'NEW_DELIVERY_'+created.id,deliveryId:created.id,notificationType:'NOVA_ENTREGA',recipientNumber:api.admin_whatsapp_number,messageBody:'📦 Nova encomenda particular '+code+' · R$ '+price.total.toFixed(2)+'\n'+origin+url});await sendPushToAudience(db,{audience:{role:'admin'},notificationType:'NOVA_ENTREGA',deliveryId:created.id,payload:{title:'Nova encomenda '+code,body:'Toque para acompanhar.',url,deliveryId:created.id}})}catch(e){console.error('private notify',e.message)}
-   try{await distribute(db,created.id);await processOffers(db,origin)}catch(e){console.error('private dispatch',e.message)}
+   try{await distribute(db,created.id);await onOfferChange?.();await processOffers(db,origin)}catch(e){console.error('private dispatch',e.message)}
   }
   return json({ok:true,delivery:created,...(guest?{tracking_token:key}:{})},201);
  }

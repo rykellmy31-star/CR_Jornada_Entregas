@@ -11,6 +11,8 @@
 import { handleApiRequest } from './backend/api.js';
 import { processNotificationQueue } from './backend/whatsapp.js';
 import { processOffers } from './backend/couriers.js';
+import { signalOfferChange } from './backend/courier-events.js';
+export { CourierEvents } from './backend/courier-events.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -36,13 +38,16 @@ function withSecurityHeaders(response) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     try {
       // 1. API do back-end conectada ao Cloudflare D1 (env.DB)
       if (url.pathname.startsWith('/api/')) {
         const response = await handleApiRequest(request, env);
+        if(response.ok&&['POST','PUT','PATCH','DELETE'].includes(request.method)&&/^\/api\/(?:deliveries|admin\/couriers|courier\/(?:availability|deliveries)|private\/orders|guest\/(?:orders|counter|cancel|boost))(?:\/|$)/.test(url.pathname)){
+          const signal=signalOfferChange(env);if(ctx?.waitUntil)ctx.waitUntil(signal);else await signal;
+        }
         return withSecurityHeaders(response);
       }
 
@@ -83,7 +88,7 @@ export default {
     ctx.waitUntil(
       (async () => {
         try {
-          try { await processOffers(env.DB,env.PUBLIC_BASE_URL||''); } catch(e){console.error('[couriers]',e.message)}
+          try { await processOffers(env.DB,env.PUBLIC_BASE_URL||''); await signalOfferChange(env); } catch(e){console.error('[couriers]',e.message)}
           const result = await processNotificationQueue(env.DB);
           console.log(`[cron] fila processada: ${JSON.stringify(result)}`);
         } catch (err) {

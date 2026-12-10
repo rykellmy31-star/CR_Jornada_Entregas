@@ -41,3 +41,12 @@ PUBLIC_BASE_URL = "https://cr-jornada-entregas.netssh3-0.workers.dev"
 
 [observability]
 enabled = true
+
+# Sinal em tempo real; objeto SQLite compatível com plano gratuito.
+[[durable_objects.bindings]]
+name = "COURIER_EVENTS"
+class_name = "CourierEvents"
+
+[[migrations]]
+tag = "courier-events-v1"
+new_sqlite_classes = ["CourierEvents"]

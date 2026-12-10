@@ -41,6 +41,7 @@ import {
 import { generateVapidKeys, sendPushToAudience } from './push.js';
 import { buildPdf, buildCsv } from './pdf.js';
 import { isCourier, route as courierRoute, distribute, processOffers } from './couriers.js';
+import { signalOfferChange,waitForOfferChange } from './courier-events.js';
 import {privateProfile,privateRoute,registerPrivate,publicEnabled,isInternalGroup,privatePickup,guestEnabled,guestRoute} from './private-clients.js';
 
 // Termos bloqueados pela LGPD no campo de observações/endereço (Seção 11 e 23: proibido armazenar dados de medicamentos/prescrições)
@@ -597,6 +598,7 @@ async function buildFinancialAndProfitabilitySummary(db, { startDate, endDate, p
 
 export async function handleApiRequest(request, env) {
   const db = env.DB;
+  const onOfferChange=()=>signalOfferChange(env);
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
@@ -638,7 +640,7 @@ export async function handleApiRequest(request, env) {
     });
   }
 
-  if(path.startsWith('/api/guest/'))return guestRoute(db,{path,method,body,origin:url.origin,ip:clientIp});
+  if(path.startsWith('/api/guest/'))return guestRoute(db,{path,method,body,origin:url.origin,ip:clientIp,onOfferChange});
   if(path==='/api/auth/register-client' && method==='POST')return registerPrivate(db,body,clientIp);
   // Webhook da Evolution API (público, autenticado por token secreto da instância)
   if (path === '/api/webhooks/evolution' && method === 'POST') {
@@ -833,6 +835,7 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ error: 'Sessão expirada ou não autenticada. Faça login novamente.' }, 401);
   }
 
+  if(path==='/api/courier/events'&&method==='GET'){if(currentUser.role!=='courier')return jsonResponse({error:'Acesso negado.'},403);return waitForOfferChange(env,url.searchParams.get('cursor'));}
   if (path === '/api/auth/logout' && method === 'POST') {
     await db.prepare('DELETE FROM sessions WHERE token = ?').bind(currentUser.token).run();
     await logAudit(db, currentUser, 'LOGOUT', 'auth', currentUser.id, {}, clientIp);
@@ -847,7 +850,7 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ user: currentUser });
   }
 
-  if(path.startsWith('/api/private/') || path.startsWith('/api/admin/private/')) return privateRoute(db,{path,method,body,user:currentUser,origin:url.origin});
+  if(path.startsWith('/api/private/') || path.startsWith('/api/admin/private/')) return privateRoute(db,{path,method,body,user:currentUser,origin:url.origin,onOfferChange});
   if(currentUser.role==='private_client' && !['/api/push/config','/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path))return jsonResponse({error:'Acesso negado.'},403);
   if(path.startsWith('/api/courier/') || path.startsWith('/api/admin/couriers')) return courierRoute(db,{path,method,body,user:currentUser,origin:url.origin});
   if(currentUser.role==='courier' && !['/api/push/config','/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path)) return jsonResponse({error:'Acesso negado.'},403);
@@ -2194,7 +2197,7 @@ export async function handleApiRequest(request, env) {
       }
     });
 
-    try { await distribute(db,deliveryId); await processOffers(db,url.origin); } catch(e) { console.error('courier offers:',e.message); }
+    try { await distribute(db,deliveryId); await onOfferChange(); await processOffers(db,url.origin); } catch(e) { console.error('courier offers:',e.message); }
     if(currentUser.role==='pharmacy' && createdDelivery) delete createdDelivery.courier_pay;
     await logAudit(db, currentUser, 'CREATE_DELIVERY', 'deliveries', deliveryId, { orderCode, pharmacyId: pharmacy.id }, clientIp);
 
