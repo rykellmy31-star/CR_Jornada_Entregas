@@ -648,3 +648,33 @@ export async function testMapProviders(db) {
 export function clearMemoryRouteCache() {
   memoryRouteCache.clear();
 }
+
+/** Geocodificação reversa: identifica endereço real sem alterar o ponto selecionado. */
+export async function reverseAddress(db,lat,lng){
+ if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return {ok:false,address:'',error:'Coordenadas inválidas.'};
+ const key='reverse:v1:'+round5(lat)+':'+round5(lng);
+ const cached=await db.prepare("SELECT results_json FROM geocode_cache WHERE query_key=? AND created_at>=datetime('now','-30 days')").bind(key).first();
+ if(cached)try{const data=JSON.parse(cached.results_json);if(data.ok&&data.address)return data}catch{}
+ const cfg=await db.prepare('SELECT maps_provider FROM api_configurations WHERE id=1').first();
+ if(cfg?.maps_provider==='manual_only')return {ok:false,address:'',error:'Busca automática desativada.'};
+ const quota=await checkAndIncrementMapQuota(db,1);
+ if(!quota.allowed)return {ok:false,address:'',error:'Limite de consultas atingido.'};
+ await throttleNominatim();
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);
+ try{
+  const params=new URLSearchParams({format:'jsonv2',lat:String(lat),lon:String(lng),zoom:'18',addressdetails:'1','accept-language':'pt-BR'});
+  const response=await fetch(NOMINATIM_URL+'/reverse?'+params.toString(),{headers:{'User-Agent':USER_AGENT,'Accept-Language':'pt-BR'},signal:controller.signal});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const data=await response.json(),a=data.address||{};
+  if(data.error||a.country_code&&a.country_code!=='br')return {ok:false,address:'',error:'Endereço não encontrado.'};
+  const street=a.road||a.pedestrian||a.residential||a.footway||a.path||a.cycleway||'';
+  const house=street?String(a.house_number||''):'';
+  const neighborhood=a.suburb||a.neighbourhood||a.city_district||a.quarter||'';
+  const locality=a.city||a.town||a.village||a.municipality||'';
+  const address=[street?street+(house?', '+house:''):'',neighborhood,locality].filter((x,i,arr)=>x&&arr.indexOf(x)===i).join(' - ');
+  if(!address)return {ok:false,address:'',error:'Endereço não encontrado.'};
+  const result={ok:true,address,street,house_number:house,neighborhood,locality,approximate:!street||!house,source:'nominatim_openstreetmap'};
+  await db.prepare("INSERT INTO geocode_cache(query_key,results_json,created_at) VALUES(?,?,datetime('now')) ON CONFLICT(query_key) DO UPDATE SET results_json=excluded.results_json,created_at=excluded.created_at").bind(key,JSON.stringify(result)).run();
+  return result;
+ }catch(e){await logMapError(db,'nominatim','/reverse',String(e?.message||e));return {ok:false,address:'',error:'Não foi possível identificar o endereço.'}}finally{clearTimeout(timer)}
+}

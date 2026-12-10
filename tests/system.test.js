@@ -1741,6 +1741,20 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  const orders=await call('GET','/api/private/orders',undefined,ct);assert.equal(orders.data.orders.length,1);assert.equal(orders.data.orders[0].final_delivery_fee,6);
  const detail=await call('GET','/api/deliveries/'+created.data.delivery.id,undefined,token);assert.equal(detail.data.delivery.private_pickup.pickup_address,'Rua A');
  const guestConfig=await call('GET','/api/guest/config');assert.equal(guestConfig.status,200);
+ const originalFetch=globalThis.fetch;let reverseRequests=0;
+ globalThis.fetch=async(input,options)=>{
+  if(String(input).startsWith('https://nominatim.openstreetmap.org/reverse?')){
+   reverseRequests++;const url=new URL(input);assert.equal(url.searchParams.get('lat'),'-17.165');
+   return new Response(JSON.stringify({address:{road:'Rua A',house_number:'12',suburb:'Centro',town:'Itanhém',country_code:'br'}}),{headers:{'Content-Type':'application/json'}});
+  }
+  return originalFetch(input,options);
+ };
+ try{
+  const rv=await call('POST','/api/guest/reverse',{lat:-17.165,lng:-40.33});assert.equal(rv.status,200);assert.equal(rv.data.address,'Rua A, 12 - Centro - Itanhém');assert.equal(rv.data.approximate,false);
+  const cached=await call('POST','/api/private/reverse',{lat:-17.165,lng:-40.33},ct);assert.equal(cached.data.address,rv.data.address);assert.equal(reverseRequests,1);
+  assert.equal((await call('POST','/api/guest/reverse',{lat:100,lng:0})).status,400);
+ }finally{globalThis.fetch=originalFetch}
+
  const guestQuote=await call('POST','/api/guest/quote',{pickup_address:'Rua A',pickup_contact:'Visitante',pickup_phone:'5573999994455',customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',originLat:-17.165,originLng:-40.33,destLat:-17.17,destLng:-40.33,count:1,size:'SMALL',weight:1,package_description:'Documento',payment_method:'PIX'});assert.equal(guestQuote.status,200,JSON.stringify(guestQuote.data));
  const simpleQuote=await call('POST','/api/guest/quote',{pickup_address:'Rua A, 12',pickup_contact:'Remetente',pickup_phone:'(73) 99999-4455',street:'Rua B, 34',customer_name:'Destinatário',customer_phone:'(73) 99999-3344',count:2,originLat:-17.165,originLng:-40.33,destLat:-17.17,destLng:-40.33});assert.equal(simpleQuote.status,200,JSON.stringify(simpleQuote.data));assert.equal(simpleQuote.data.price.total,6);
  const simpleOrder=await call('POST','/api/guest/orders',{quote_id:simpleQuote.data.quote_id});assert.equal(simpleOrder.status,201,JSON.stringify(simpleOrder.data));

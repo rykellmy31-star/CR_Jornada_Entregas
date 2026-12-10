@@ -1,5 +1,5 @@
 import {generateSalt,hashPassword,generateSessionToken} from './crypto.js';
-import {calculateFullStreetRoute,searchAddresses} from './maps.js';
+import {calculateFullStreetRoute,searchAddresses,reverseAddress} from './maps.js';
 import {enqueueWhatsAppNotification} from './whatsapp.js';
 import {sendPushToAudience} from './push.js';
 import {distribute,processOffers} from './couriers.js';
@@ -83,7 +83,7 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   const p=JSON.parse(c.pricing_json);
   return json({enabled:true,approved:true,pricing:{max_packages:p.max_packages,max_weight_kg:p.max_weight_kg,max_km:p.max_km}});
  }
- if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track','/api/guest/address'].includes(path))return err('Rota não encontrada.',404);
+ if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track','/api/guest/address','/api/guest/reverse'].includes(path))return err('Rota não encontrada.',404);
  if(!await privateReady(db))return err('Serviço indisponível.',503);
  if(path==='/api/guest/track'){
   const token=str(body.token,100);
@@ -94,6 +94,10 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   return d?json({delivery:d}):err('Pedido não encontrado.',404);
  }
  if(!await guestEnabled(db))return err('Pedidos sem cadastro indisponíveis.',403);
+ if(path==='/api/guest/reverse'){
+  if(!await guestLimit(db,'reverse',ip,40))return err('Muitas consultas. Tente mais tarde.',429);
+  return reverseResponse(db,body);
+ }
  if(path==='/api/guest/address'){
   if(!await guestLimit(db,'address',ip,30))return err('Muitas buscas. Tente novamente mais tarde.',429);
   const query=str(body.address,160);if(query.length<3)return err('Informe o endereço.');
@@ -115,6 +119,14 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   if(!await guestLimit(db,'order-ip',ip,10)||(phone&&!await guestLimit(db,'order-phone',phone,5)))return err('Limite de pedidos avulsos atingido. Tente mais tarde.',429);
  }
  return privateRoute(db,{path:path.replace('/api/guest/','/api/private/'),method,body,user:{...u,role:'private_client'},origin,guest:true});
+}
+async function reverseResponse(db,body){
+ try{
+  const lat=checkNum(body.lat,-90,90),lng=checkNum(body.lng,-180,180);
+  const center=await one(db,'SELECT default_lat,default_lng FROM api_configurations WHERE id=1');
+  if(center&&(Math.abs(lat-Number(center.default_lat))>0.25||Math.abs(lng-Number(center.default_lng))>0.25))return err('Local fora da região atendida.');
+  return json(await reverseAddress(db,lat,lng));
+ }catch(e){return err(e.message)}
 }
 export async function privateRoute(db,{path,method,body,user,origin,guest=false}){
  if(path.startsWith('/api/admin/private')){
@@ -150,6 +162,10 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false}
   return json({orders:list});
  }
  if(!profile.approved||(!c.enabled&&!path.endsWith('/cancel')))return err('Novas solicitações indisponíveis. Aguarde a aprovação ou contate o administrador.',403);
+ if(path==='/api/private/reverse'&&method==='POST'){
+  if(!await guestLimit(db,'client-reverse',user.id,40))return err('Muitas consultas. Tente mais tarde.',429);
+  return reverseResponse(db,body);
+ }
  if(path==='/api/private/address'&&method==='POST'){
   if(!await guestLimit(db,'client-address',user.id,40))return err('Muitas buscas. Tente mais tarde.',429);
   const query=str(body.address,160);if(query.length<3)return err('Informe o endereço.');

@@ -52,15 +52,29 @@ async function request(root,{guest=false,onBack}={}){
  root.innerHTML=`<div class="card simple-order"><div class="card-header"><div class="card-title">Enviar encomenda</div></div><div class="card-body"><form id="private-request-form">${address('pickup','De onde?','Quem entrega o pacote?')}${address('dest','Para onde?','Quem recebe o pacote?')}<div class="simple-quantity"><label class="form-label" for="r-count">Quantidade de pacotes</label><div class="simple-counter"><button type="button" class="btn btn-outline" id="r-minus" aria-label="Diminuir quantidade">−</button><input class="form-input" id="r-count" type="number" inputmode="numeric" min="1" max="${me.pricing.max_packages}" step="1" value="1" required><button type="button" class="btn btn-outline" id="r-plus" aria-label="Aumentar quantidade">＋</button></div></div><button class="btn btn-accent" id="r-calculate" type="submit" style="width:100%">Calcular preço</button></form><div id="r-quote" style="margin-top:12px"></div></div></div>`;
  const get=id=>root.querySelector('#'+id),v=id=>get(id).value;
  for(const id of ['pickup','dest']){const el=get('r-'+id+'-phone');el.placeholder='(DDD) 99999-9999';el.autocomplete='tel';el.inputMode='tel';el.maxLength=22;}
- const points={pickup:null,dest:null},maps={pickup:null,dest:null},seq={pickup:0,dest:0};
+ const points={pickup:null,dest:null},maps={pickup:null,dest:null},seq={pickup:0,dest:0},pending={pickup:false,dest:false},reverseTimer={pickup:null,dest:null};
  let quote=null,revision=0;
  const clear=()=>{revision++;quote=null;if(get('r-quote'))get('r-quote').innerHTML=''};
- const confirmed=(id,lat,lng)=>{points[id]={lat:Number(lat),lng:Number(lng)};get('r-'+id+'-status').textContent='Local confirmado ✓';get('r-'+id+'-results').innerHTML='';clear()};
- const openMap=(id,lat,lng)=>{const wrap=get('r-'+id+'-map-wrap');wrap.hidden=false;if(!maps[id])maps[id]=createPickerMap('r-'+id+'-map',{...(Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:{}),onPick:(a,b)=>confirmed(id,a,b)});else if(Number.isFinite(lat)&&Number.isFinite(lng))maps[id].setPosition(lat,lng);maps[id]?.map?.invalidateSize();return maps[id]};
+ const confirmed=(id,lat,lng)=>{points[id]={lat:Number(lat),lng:Number(lng),fromMap:false};get('r-'+id+'-status').textContent='Local confirmado ✓';get('r-'+id+'-results').innerHTML='';clear()};
+ const selectPoint=(id,lat,lng)=>{
+  const stamp=++seq[id],input=get('r-'+id),status=get('r-'+id+'-status');
+  clearTimeout(reverseTimer[id]);confirmed(id,lat,lng);points[id].fromMap=true;pending[id]=true;
+  input.value='';status.textContent='Identificando endereço…';
+  reverseTimer[id]=setTimeout(async()=>{
+   try{
+    const result=await api(endpoint+'/reverse',{method:'POST',body:{lat:Number(lat),lng:Number(lng)}});
+    if(stamp!==seq[id]||!input.isConnected)return;
+    if(result.ok&&result.address){input.value=result.address;status.textContent=result.approximate?'Endereço aproximado. Confira e complete o número.':'Endereço encontrado ✓ Confira se está correto.';}
+    else status.textContent='Ponto marcado. Digite o endereço completo.';
+   }catch(e){if(stamp===seq[id]&&input.isConnected)status.textContent='Ponto marcado. Digite o endereço completo.';}
+   finally{if(stamp===seq[id]){pending[id]=false;clear()}}
+  },300);
+ };
+ const openMap=(id,lat,lng)=>{const wrap=get('r-'+id+'-map-wrap');wrap.hidden=false;if(!maps[id])maps[id]=createPickerMap('r-'+id+'-map',{...(Number.isFinite(lat)&&Number.isFinite(lng)?{lat,lng}:{}),onPick:(a,b)=>selectPoint(id,a,b)});else if(Number.isFinite(lat)&&Number.isFinite(lng))maps[id].setPosition(lat,lng);maps[id]?.map?.invalidateSize();return maps[id]};
  for(const id of ['pickup','dest']){
-  get('r-'+id).addEventListener('input',()=>{seq[id]++;points[id]=null;get('r-'+id+'-status').textContent='';get('r-'+id+'-results').innerHTML='';clear()});
+  get('r-'+id).addEventListener('input',()=>{seq[id]++;clearTimeout(reverseTimer[id]);pending[id]=false;if(points[id]?.fromMap){get('r-'+id+'-status').textContent='Ponto marcado. Confira se o endereço corresponde ao local.';}else{points[id]=null;get('r-'+id+'-status').textContent='';}get('r-'+id+'-results').innerHTML='';clear()});
   get('r-'+id+'-map-toggle').onclick=()=>{const wrap=get('r-'+id+'-map-wrap');if(!wrap.hidden){wrap.hidden=true;return}openMap(id,points[id]?.lat,points[id]?.lng)};
-  get('r-'+id+'-search').onclick=async()=>{const address=v('r-'+id).trim();if(address.length<3)return toast('Digite o endereço.','error');const stamp=++seq[id],btn=get('r-'+id+'-search');btn.disabled=true;points[id]=null;clear();get('r-'+id+'-status').textContent='Buscando…';try{
+  get('r-'+id+'-search').onclick=async()=>{const address=v('r-'+id).trim();if(address.length<3)return toast('Digite o endereço.','error');const stamp=++seq[id],btn=get('r-'+id+'-search');clearTimeout(reverseTimer[id]);pending[id]=false;btn.disabled=true;points[id]=null;clear();get('r-'+id+'-status').textContent='Buscando…';try{
    const res=await api(endpoint+'/address',{method:'POST',body:{address}});if(stamp!==seq[id]||!root.isConnected||!get('r-'+id+'-results'))return;
    const results=(res.results||[]).filter(x=>Number.isFinite(Number(x.lat))&&Number.isFinite(Number(x.lng))&&x.lat!==null&&x.lng!==null);
    get('r-'+id+'-status').textContent=results.length?'Escolha o endereço encontrado.':'Endereço não encontrado. Marque no mapa.';
@@ -69,11 +83,11 @@ async function request(root,{guest=false,onBack}={}){
    if(!results.length)openMap(id);
   }catch(e){if(stamp===seq[id]&&root.isConnected&&get('r-'+id+'-status')){get('r-'+id+'-status').textContent='Não foi possível buscar. Marque no mapa.';openMap(id)}}finally{btn.disabled=false}};
  }
- get('r-location').onclick=()=>{if(!navigator.geolocation)return toast('Localização indisponível.','error');navigator.geolocation.getCurrentPosition(pos=>{if(!get('r-pickup-map'))return;const {latitude,longitude}=pos.coords;openMap('pickup',latitude,longitude);confirmed('pickup',latitude,longitude)},()=>toast('Não foi possível acessar sua localização.','error'),{enableHighAccuracy:true,timeout:10000})};
+ get('r-location').onclick=()=>{if(!navigator.geolocation)return toast('Localização indisponível.','error');navigator.geolocation.getCurrentPosition(pos=>{if(!get('r-pickup-map'))return;const {latitude,longitude}=pos.coords;openMap('pickup',latitude,longitude);selectPoint('pickup',latitude,longitude)},()=>toast('Não foi possível acessar sua localização.','error'),{enableHighAccuracy:true,timeout:10000})};
  const changeCount=delta=>{const el=get('r-count');el.value=Math.max(1,Math.min(me.pricing.max_packages,(Number(el.value)||1)+delta));clear()};
  get('r-minus').onclick=()=>changeCount(-1);get('r-plus').onclick=()=>changeCount(1);
  get('private-request-form').addEventListener('input',clear);
- get('private-request-form').onsubmit=async e=>{e.preventDefault();if(busy)return;if(!points.pickup||!points.dest){const id=!points.pickup?'pickup':'dest';get('r-'+id+'-status').textContent='Busque ou marque o endereço no mapa.';get('r-'+id).focus();return toast('Confirme os dois endereços.','error')}busy=true;const btn=get('r-calculate');btn.disabled=true;clear();const stamp=revision;try{
+ get('private-request-form').onsubmit=async e=>{e.preventDefault();if(busy)return;if(pending.pickup||pending.dest)return toast('Aguarde a identificação dos endereços.','error');if(!points.pickup||!points.dest){const id=!points.pickup?'pickup':'dest';get('r-'+id+'-status').textContent='Busque ou marque o endereço no mapa.';get('r-'+id).focus();return toast('Confirme os dois endereços.','error')}busy=true;const btn=get('r-calculate');btn.disabled=true;clear();const stamp=revision;try{
   const body={pickup_address:v('r-pickup'),pickup_contact:v('r-pickup-name'),pickup_phone:v('r-pickup-phone'),street:v('r-dest'),address_number:'',customer_name:v('r-dest-name'),customer_phone:v('r-dest-phone'),count:v('r-count'),originLat:points.pickup.lat,originLng:points.pickup.lng,destLat:points.dest.lat,destLng:points.dest.lng};
   const response=await api(endpoint+'/quote',{method:'POST',body});if(revision!==stamp||!get('r-quote')||!root.isConnected)return;quote=response;
   get('r-quote').innerHTML='<div class="simple-price"><span>'+Number(quote.distance_km).toFixed(2).replace('.',',')+' km</span><h2>'+money(quote.price.total)+'</h2><button class="btn btn-accent" id="r-confirm" style="width:100%">Solicitar entrega</button></div>';
