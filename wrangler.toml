@@ -31,6 +31,7 @@ crons = ["*/2 * * * *"]
 APP_ENV = "production"
 APP_NAME = "CR Jornada Entregas"
 TIMEZONE = "America/Bahia"
+PUBLIC_BASE_URL = "https://cr-jornada-entregas.netssh3-0.workers.dev"
 
 # Segredos devem ser cadastrados via CLI:
 #   npx wrangler secret put INITIAL_ADMIN_USERNAME

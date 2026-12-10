@@ -546,6 +546,11 @@ export async function enqueueWhatsAppNotification(
 export async function dispatchQueuedNotificationById(db, queueId) {
   const item = await db.prepare('SELECT * FROM notification_queue WHERE id = ?').bind(queueId).first();
   if (!item) return { ok: false, error: 'Item da fila não encontrado' };
+  if(item.notification_type==='OFERTA_ENTREGA' && !['SENT','DELIVERED'].includes(item.status)) {
+    const id=Number(String(item.idempotency_key).replace('COURIER_OFFER_',''));
+    const valid=await db.prepare("SELECT o.id FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id WHERE o.id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL AND c.available=1 AND u.is_active=1 AND c.whatsapp_enabled=1").bind(id).first();
+    if(!valid){await db.prepare("UPDATE notification_queue SET status='FAILED',last_error='Oferta encerrada',attempts=max_attempts WHERE id=?").bind(queueId).run();return {ok:false,error:'Oferta encerrada'};}
+  }
   if (item.status === 'SENT' || item.status === 'DELIVERED') {
     return { ok: true, already_sent: true, status: item.status };
   }

@@ -10,6 +10,7 @@
 
 import { handleApiRequest } from './backend/api.js';
 import { processNotificationQueue } from './backend/whatsapp.js';
+import { processOffers } from './backend/couriers.js';
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -82,6 +83,7 @@ export default {
     ctx.waitUntil(
       (async () => {
         try {
+          try { await processOffers(env.DB,env.PUBLIC_BASE_URL||''); } catch(e){console.error('[couriers]',e.message)}
           const result = await processNotificationQueue(env.DB);
           console.log(`[cron] fila processada: ${JSON.stringify(result)}`);
         } catch (err) {

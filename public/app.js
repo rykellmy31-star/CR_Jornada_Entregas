@@ -19,10 +19,13 @@ import * as whatsapp from './js/admin-whatsapp.js';
 import * as mapsConfig from './js/admin-maps.js';
 import * as settings from './js/admin-settings.js';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
+import * as couriers from './js/couriers.js';
+const COURIER_TABS=[{id:'courier',label:'Minhas entregas',icon:'🏍️',module:couriers}];
 
 const ADMIN_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: '📊', module: dashboard },
   { id: 'deliveries', label: 'Entregas', icon: '📦', module: deliveries },
+  { id: 'couriers', label: 'Entregadores', icon: '🏍️', module: couriers },
   { id: 'pharmacies', label: 'Farmácias', icon: '🏥', module: pharmacies },
   { id: 'contracts', label: 'Contratos', icon: '📄', module: contracts },
   { id: 'financial', label: 'Financeiro', icon: '💰', module: financial },
@@ -64,7 +67,7 @@ export async function promptInstall() {
 }
 
 function tabs() {
-  return state.user?.role === 'admin' ? ADMIN_TABS : PHARMACY_TABS;
+  return state.user?.role === 'admin' ? ADMIN_TABS : state.user?.role === 'courier' ? COURIER_TABS : PHARMACY_TABS;
 }
 
 function currentTab() {
@@ -92,7 +95,7 @@ function renderShell() {
         { id: 'financial', label: 'Financeiro', icon: '💰' },
         { id: 'settings', label: 'Ajustes', icon: '⚙️' }
       ]
-    : PHARMACY_TABS.slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
+    : tabs().slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
   )
     .map(
       (t) => `<button class="mobile-nav-btn ${t.id === state.tab ? 'active' : ''}" data-tab="${t.id}">
@@ -115,7 +118,7 @@ function renderShell() {
         <div class="sidebar-footer">
           <div style="color:#e2e8f0;font-weight:700">${esc(state.user.name)}</div>
           <div style="color:#94a3b8;font-size:0.76rem">${
-            isAdmin ? 'Administrador' : esc(state.user.pharmacy?.trade_name || 'Farmácia')
+            isAdmin ? 'Administrador' : state.user.role==='courier' ? 'Entregador' : esc(state.user.pharmacy?.trade_name || 'Farmácia')
           }</div>
           <button class="btn btn-outline btn-sm" style="margin-top:10px;width:100%" id="logout-btn">Sair</button>
         </div>
@@ -145,7 +148,8 @@ function renderShell() {
     btn.onclick = () => switchTab(btn.dataset.tab);
   });
   document.getElementById('logout-btn').onclick = logout;
-  document.getElementById('notif-btn').onclick = openNotificationCenter;
+  if(state.user.role==='courier') document.getElementById('notif-btn').style.display='none';
+  else document.getElementById('notif-btn').onclick = openNotificationCenter;
   document.getElementById('menu-toggle').onclick = () => {
     document.getElementById('sidebar').classList.toggle('open');
   };
@@ -206,6 +210,7 @@ async function logout() {
 // NOTIFICAÇÕES INTERNAS / PUSH / SOM
 // -----------------------------------------------------------------------------
 async function refreshNotificationBadge({ alertOnNew = true } = {}) {
+  if(state.user?.role==='courier') { if(alertOnNew && state.tab==='courier' && !document.hidden && !couriers.isBusy()) await renderCurrentTab(); return; }
   try {
     const data = await api('/api/notifications');
     state.notifications = {
@@ -338,7 +343,7 @@ async function boot() {
   if (!state.token) {
     await renderAuth((user) => {
       state.user = user;
-      state.tab = user.role === 'admin' ? 'dashboard' : 'request';
+      state.tab = user.role === 'admin' ? 'dashboard' : user.role==='courier' ? 'courier' : 'request';
       start();
     });
     return;
@@ -413,7 +418,7 @@ async function start() {
   window.__crj = { switchTab, openDeliveryDetail, requestPushPermission, promptInstall };
   const savedTab = localStorage.getItem('crj_last_tab');
   if (!state.tab || state.tab === 'dashboard' || !tabs().some((t) => t.id === state.tab)) {
-    const fallback = state.user.role === 'admin' ? 'dashboard' : 'request';
+    const fallback = state.user.role === 'admin' ? 'dashboard' : state.user.role==='courier' ? 'courier' : 'request';
     state.tab = tabs().some((t) => t.id === savedTab) ? savedTab : fallback;
   }
   renderShell();
@@ -434,7 +439,8 @@ async function start() {
   // O back-end valida o acesso: farmácia só abre as próprias entregas.
   const params = new URLSearchParams(location.search);
   if (params.get('deliveryId')) {
-    setTimeout(() => openDeliveryDetail(Number(params.get('deliveryId'))), 700);
+    if(state.user.role==='courier') { const id=Number(params.get('deliveryId')); switchTab('courier'); setTimeout(()=>document.getElementById('courier-delivery-'+id)?.scrollIntoView({block:'center'}),700); }
+    else setTimeout(() => openDeliveryDetail(Number(params.get('deliveryId'))), 700);
     history.replaceState({}, '', '/');
   }
 

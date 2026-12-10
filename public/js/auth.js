@@ -48,7 +48,7 @@ export async function renderAuth(onAuthenticated) {
       </div>
       <button class="btn btn-accent btn-lg" type="submit" style="width:100%" id="login-btn">Entrar no sistema</button>
       <p class="form-hint" style="text-align:center;margin-top:12px">
-        Acesso restrito ao proprietário e às farmácias cadastradas.
+        Acesso restrito ao proprietário, às farmácias e aos entregadores cadastrados.
       </p>
     </form>`,
     `<span>Sistema seguro · LGPD</span><span>${esc(bootstrap.timezone || 'America/Bahia')}</span>`

@@ -40,6 +40,7 @@ import {
 } from './whatsapp.js';
 import { generateVapidKeys, sendPushToAudience } from './push.js';
 import { buildPdf, buildCsv } from './pdf.js';
+import { isCourier, route as courierRoute, distribute, processOffers } from './couriers.js';
 
 // Termos bloqueados pela LGPD no campo de observações/endereço (Seção 11 e 23: proibido armazenar dados de medicamentos/prescrições)
 const PROHIBITED_MEDICAL_PATTERNS = /\b(receita\s+m[eé]dica|prescri[cç][aã]o|diagn[oó]stico|cid[-\s]?\d+|tarja\s+preta|antibiótico|psicotr[oó]pico|uso\s+controlado)\b/i;
@@ -205,6 +206,10 @@ async function authenticateRequest(db, request) {
 
   if (!session || !session.user_is_active) return null;
 
+  if (session.user_role === 'pharmacy' && !session.user_pharmacy_id) {
+    if (!await isCourier(db,session.user_id)) return null;
+    session.user_role = 'courier';
+  }
   let pharmacy = null;
   if (session.user_role === 'pharmacy' && session.user_pharmacy_id) {
     pharmacy = await db
@@ -746,6 +751,7 @@ export async function handleApiRequest(request, env) {
       return jsonResponse({ error: 'Usuário ou senha inválidos.' }, 401);
     }
 
+    if(user.role==='pharmacy' && !user.pharmacy_id && await isCourier(db,user.id)) user.role='courier';
     // Se usuário for de farmácia, verifica se a farmácia está ativa
     let pharmacy = null;
     if (user.role === 'pharmacy') {
@@ -834,6 +840,9 @@ export async function handleApiRequest(request, env) {
   if (path === '/api/auth/me' && method === 'GET') {
     return jsonResponse({ user: currentUser });
   }
+
+  if(path.startsWith('/api/courier/') || path.startsWith('/api/admin/couriers')) return courierRoute(db,{path,method,body,user:currentUser,origin:url.origin});
+  if(currentUser.role==='courier' && !['/api/push/config','/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path)) return jsonResponse({error:'Acesso negado.'},403);
 
   // ===========================================================================
   // 2. DASHBOARD ADMINISTRATIVO COMPLETO (Seção 2 - Todos os 17 indicadores reais)
@@ -1826,6 +1835,7 @@ export async function handleApiRequest(request, env) {
       };
     });
 
+    if(currentUser.role==='pharmacy') for(const d of list) delete d.courier_pay;
     return jsonResponse({ deliveries: list });
   }
 
@@ -1852,6 +1862,7 @@ export async function handleApiRequest(request, env) {
       .bind(delivId)
       .all();
 
+    if(currentUser.role==='pharmacy') delete delivery.courier_pay;
     return jsonResponse({
       delivery,
       status_history: historyRes.results || []
@@ -2169,6 +2180,8 @@ export async function handleApiRequest(request, env) {
       }
     });
 
+    try { await distribute(db,deliveryId); await processOffers(db,url.origin); } catch(e) { console.error('courier offers:',e.message); }
+    if(currentUser.role==='pharmacy' && createdDelivery) delete createdDelivery.courier_pay;
     await logAudit(db, currentUser, 'CREATE_DELIVERY', 'deliveries', deliveryId, { orderCode, pharmacyId: pharmacy.id }, clientIp);
 
     return jsonResponse(
@@ -2274,7 +2287,7 @@ export async function handleApiRequest(request, env) {
         ? roundCurrency(parseBrNumber(body.change_needed, false))
         : existing.change_needed;
 
-    await db
+    const editResult=await db
       .prepare(
         `UPDATE deliveries SET
           customer_name = ?, customer_phone = ?, street = ?, address_number = ?, neighborhood = ?,
@@ -2285,7 +2298,7 @@ export async function handleApiRequest(request, env) {
           billed_distance_meters = ?, billed_distance_km = ?,
           final_delivery_fee = ?, route_geometry_json = ?, return_route_geometry_json = ?,
           estimated_duration_minutes = ?, updated_at = datetime('now')
-         WHERE id = ?`
+         WHERE id = ? AND status = ?`
       )
       .bind(
         String(body.customer_name ?? existing.customer_name).trim(),
@@ -2311,9 +2324,10 @@ export async function handleApiRequest(request, env) {
         pricingUpdate.route_geometry_json,
         pricingUpdate.return_route_geometry_json,
         pricingUpdate.estimated_duration_minutes,
-        delivId
+        delivId, existing.status
       )
       .run();
+    if(!editResult.meta?.changes) return jsonResponse({error:'Entrega alterada. Atualize a página.'},409);
 
     if (addressOrLocationChanged) {
       await db
@@ -2333,6 +2347,7 @@ export async function handleApiRequest(request, env) {
     }
 
     const updated = await db.prepare('SELECT * FROM deliveries WHERE id = ?').bind(delivId).first();
+    if(currentUser.role==='pharmacy') delete updated.courier_pay;
     return jsonResponse({ ok: true, delivery: updated, recalculated: addressOrLocationChanged });
   }
 
@@ -2376,7 +2391,7 @@ export async function handleApiRequest(request, env) {
     // Seção 8: Entregas canceladas não deverão gerar cobrança automaticamente
     const updatedFee = newStatus === 'CANCELADA' ? 0 : existing.final_delivery_fee;
 
-    await db
+    const updateResult=await db
       .prepare(
         `UPDATE deliveries SET
           status = ?,
@@ -2389,7 +2404,7 @@ export async function handleApiRequest(request, env) {
           delivered_at = CASE WHEN ? = 'ENTREGUE' THEN datetime('now') ELSE delivered_at END,
           cancelled_at = CASE WHEN ? = 'CANCELADA' THEN datetime('now') ELSE cancelled_at END,
           updated_at = datetime('now')
-         WHERE id = ?`
+         WHERE id = ? AND status = ?`
       )
       .bind(
         newStatus,
@@ -2403,9 +2418,10 @@ export async function handleApiRequest(request, env) {
         newStatus,
         newStatus,
         newStatus,
-        delivId
+        delivId, existing.status
       )
       .run();
+    if(!updateResult.meta?.changes) return jsonResponse({error:'Entrega alterada. Atualize a página.'},409);
 
     await db
       .prepare(
@@ -2470,6 +2486,7 @@ export async function handleApiRequest(request, env) {
       .bind(delivId)
       .first();
 
+    if(currentUser.role==='pharmacy') delete updated.courier_pay;
     return jsonResponse({ ok: true, delivery: updated, push_notification: pushStatus });
   }
 

@@ -1684,3 +1684,25 @@ test.after(async () => {
   await mockPush.close();
   db.close();
 });
+
+test('Entregadores: cadastro, isolamento e aceite atômico de oferta concorrente',async()=>{
+ const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+ const call=async(method,p,body,token)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),{DB:local});return {status:r.status,data:await r.json()}};
+ try{
+ const admin=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'adminentregas',password:'SenhaForte#2026'});
+ assert.equal(admin.status,200);
+ const token=admin.data.token;
+ for(const username of ['motoum','motodois']){const r=await call('POST','/api/admin/couriers',{name:username,username,password:'SenhaForte#2026',whatsapp:'5573999991111',pay_mode:'FIXED',pay_rate:7},token);assert.equal(r.status,201)}
+ const logins=await Promise.all(['motoum','motodois'].map(username=>call('POST','/api/auth/login',{username,password:'SenhaForte#2026'})));
+ for(const l of logins){assert.equal(l.status,200);assert.equal(l.data.user.role,'courier');assert.equal((await call('GET','/api/pharmacies',undefined,l.data.token)).status,403);assert.equal((await call('GET','/api/admin/couriers',undefined,l.data.token)).status,403);assert.equal((await call('PUT','/api/courier/availability',{available:true},l.data.token)).status,200)}
+ await local.prepare("INSERT INTO pharmacies(id,trade_name) VALUES(1,'Teste')").run();
+ await local.prepare("INSERT INTO deliveries(id,order_code,pharmacy_id,customer_name,street,origin_lat,origin_lng,dest_lat,dest_lng,billing_mode,billed_distance_km) VALUES(1,'T1',1,'Cliente','Rua',1,1,2,2,'PER_KM',2)").run();
+ for(const l of logins)await local.prepare("INSERT INTO courier_offers(delivery_id,courier_user_id,whatsapp_at,expires_at) VALUES(1,?,datetime('now'),datetime('now','+5 minutes'))").bind(l.data.user.id).run();
+ const accepted=await Promise.all(logins.map(l=>call('POST','/api/courier/deliveries/1/accept',{},l.data.token)));
+ assert.deepEqual(accepted.map(r=>r.status).sort(),[200,409]);
+ const winner=accepted.findIndex(r=>r.status===200),loser=1-winner;
+ assert.equal((await call('PATCH','/api/courier/deliveries/1/status',{status:'PEDIDO_COLETADO'},logins[loser].data.token)).status,404);
+ assert.equal((await call('PATCH','/api/courier/deliveries/1/status',{status:'PEDIDO_COLETADO'},logins[winner].data.token)).status,200);
+ assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=1').first()).courier_pay,7);
+ }finally{local.close()}
+});
