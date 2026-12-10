@@ -52,7 +52,7 @@ export async function deliveryChat(db,{id,side,userId,token,body}){
   }
  }else if(body.action!=='read')return err('Ação inválida.');
  // Re-check assignment/status at read time; never return another courier's thread.
- const rows=(await q(db,'SELECT m.id,m.sender,m.body,m.created_at,CASE WHEN a.message_id IS NULL THEN 'text' ELSE 'audio' END AS kind,a.duration_ms,CASE WHEN a.message_id IS NOT NULL AND a.payload IS NOT NULL AND a.created_at>datetime('now','-7 days') THEN 1 ELSE 0 END AS audio_available FROM delivery_chat_messages m LEFT JOIN delivery_chat_audio a ON a.message_id=m.id JOIN deliveries d ON d.id=m.delivery_id JOIN private_orders p ON p.delivery_id=d.id WHERE '+where+' AND d.courier_user_id=? AND m.courier_id=? AND d.status IN '+active+' ORDER BY m.id DESC LIMIT 100',id,...args,cid,cid).all()).results||[];
+ const rows=(await q(db,"SELECT m.id,m.sender,m.body,m.created_at,CASE WHEN a.message_id IS NULL THEN 'text' ELSE 'audio' END AS kind,a.duration_ms,CASE WHEN a.message_id IS NOT NULL AND a.payload IS NOT NULL AND a.created_at>datetime('now','-7 days') THEN 1 ELSE 0 END AS audio_available FROM delivery_chat_messages m LEFT JOIN delivery_chat_audio a ON a.message_id=m.id JOIN deliveries d ON d.id=m.delivery_id JOIN private_orders p ON p.delivery_id=d.id WHERE "+where+" AND d.courier_user_id=? AND m.courier_id=? AND d.status IN "+active+" ORDER BY m.id DESC LIMIT 100",id,...args,cid,cid).all()).results||[];
  const last=rows[0]?.id||0;
  if(last)await q(db,"UPDATE delivery_chat_messages SET read_at=datetime('now') WHERE delivery_id=? AND courier_id=? AND sender<>? AND read_at IS NULL AND id<=?",id,cid,side,last).run();
  return json({messages:rows.reverse(),side});
