@@ -1765,6 +1765,14 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  const tracked=await call('POST','/api/guest/track',{token:guest.data.tracking_token});assert.equal(tracked.status,200);assert.equal(tracked.data.delivery.final_delivery_fee,4);assert.equal(tracked.data.delivery.customer_name,undefined);
  assert.equal((await call('POST','/api/guest/track',{token:quote.data.quote_id})).status,404);
  assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders.length,1);
+ assert.equal((await call('POST','/api/guest/cancel',{token:quote.data.quote_id})).status,404);
+ await local.prepare("UPDATE deliveries SET status='ENTREGA_ACEITA' WHERE id=?").bind(simpleOrder.data.delivery.id).run();
+ assert.equal((await call('POST','/api/guest/cancel',{token:simpleOrder.data.tracking_token})).status,409);
+ assert.equal((await call('POST','/api/guest/cancel',{token:guest.data.tracking_token})).status,200);
+ assert.equal((await call('POST','/api/guest/cancel',{token:guest.data.tracking_token})).status,200);
+ const cancelled=await call('POST','/api/guest/track',{token:guest.data.tracking_token});assert.equal(cancelled.data.delivery.status,'CANCELADA');assert.equal(cancelled.data.delivery.final_delivery_fee,0);
+ const history=await local.prepare("SELECT count(*) AS total FROM delivery_status_history WHERE delivery_id=? AND new_status='CANCELADA'").bind(guest.data.delivery.id).first();assert.equal(history.total,1);
+ const alert=await local.prepare("SELECT count(*) AS total FROM internal_notifications WHERE delivery_id=? AND type='ENTREGA_CANCELADA'").bind(guest.data.delivery.id).first();assert.equal(alert.total,1);
  assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:4,max_km:4,allow_guest:false}},token)).status,200);
  assert.equal((await call('GET','/api/guest/config')).status,403);
  assert.equal((await call('POST','/api/guest/track',{token:guest.data.tracking_token})).status,200);

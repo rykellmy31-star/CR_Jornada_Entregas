@@ -115,9 +115,16 @@ export async function renderGuestTracking(root,token,onBack){
  try{
   const {delivery:d}=await api('/api/guest/track',{method:'POST',body:{token}});
   const link=location.origin+'/#acompanhar='+encodeURIComponent(token);
-  root.innerHTML='<div class="card"><div class="card-body"><h2>Pedido '+esc(d.order_code)+'</h2><p>'+statusBadge(d.status)+'</p><p>'+money(d.final_delivery_fee)+' · '+Number(d.billed_distance_km).toFixed(2).replace('.',',')+' km</p><p class="form-hint">Guarde este link privado para acompanhar seu pedido, sem login. Não compartilhe com desconhecidos.</p><input class="form-input" readonly id="guest-link" value="'+esc(link)+'"><button class="btn btn-outline" id="guest-copy">Copiar link</button> <button class="btn btn-accent" id="guest-refresh">Atualizar</button> <button class="btn btn-outline" id="guest-new">Voltar ao início</button></div></div>';
+  root.innerHTML='<div class="card"><div class="card-body"><h2>Pedido '+esc(d.order_code)+'</h2><p>'+statusBadge(d.status)+'</p><p>'+money(d.final_delivery_fee)+' · '+Number(d.billed_distance_km).toFixed(2).replace('.',',')+' km</p><p class="form-hint">Guarde este link privado para acompanhar seu pedido, sem login. Não compartilhe com desconhecidos.</p><input class="form-input" readonly id="guest-link" value="'+esc(link)+'"><button class="btn btn-outline" id="guest-copy">Copiar link</button> <button class="btn btn-accent" id="guest-refresh">Atualizar</button> <button class="btn btn-outline" id="guest-new">Voltar ao início</button>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<button class="btn btn-danger" id="guest-cancel" style="width:100%;margin-top:12px">Cancelar entrega</button>':'')+'</div></div>';
   root.querySelector('#guest-copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copiado.')}catch{root.querySelector('#guest-link').select();toast('Selecione e copie o link.')}};
   root.querySelector('#guest-refresh').onclick=()=>renderGuestTracking(root,token,onBack);
+  const cancel=root.querySelector('#guest-cancel');
+  if(cancel)cancel.onclick=()=>confirmDialog('Deseja cancelar esta entrega? Esta ação não pode ser desfeita.',async()=>{
+   if(cancel.disabled)return;cancel.disabled=true;
+   try{await api('/api/guest/cancel',{method:'POST',body:{token}});toast('Entrega cancelada.');await renderGuestTracking(root,token,onBack)}
+   catch(e){toast(e.message,'error');await renderGuestTracking(root,token,onBack)}
+   finally{cancel.disabled=false}
+  },{danger:true,title:'Cancelar entrega'});
   root.querySelector('#guest-new').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()};
  }catch(e){root.innerHTML='<div class="card"><div class="card-body"><p>'+esc(e.message)+'</p><button class="btn btn-outline" id="guest-return">Voltar ao início</button></div></div>';root.querySelector('#guest-return').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()}}
 }

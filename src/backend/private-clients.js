@@ -83,8 +83,17 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   const p=JSON.parse(c.pricing_json);
   return json({enabled:true,approved:true,pricing:{max_packages:p.max_packages,max_weight_kg:p.max_weight_kg,max_km:p.max_km}});
  }
- if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track','/api/guest/address','/api/guest/reverse'].includes(path))return err('Rota não encontrada.',404);
+ if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track','/api/guest/address','/api/guest/reverse','/api/guest/cancel'].includes(path))return err('Rota não encontrada.',404);
  if(!await privateReady(db))return err('Serviço indisponível.',503);
+ if(path==='/api/guest/cancel'){
+  const token=str(body.token,100);
+  if(!/^crj_[0-9a-f]{64}$/.test(token))return err('Link inválido.',404);
+  if(!await guestLimit(db,'cancel',ip,30))return err('Muitas tentativas. Tente mais tarde.',429);
+  const u=await guestUser(db);if(!u)return err('Pedido não encontrado.',404);
+  const d=await one(db,'SELECT d.id,d.status,d.order_code FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+token,u.id);
+  if(!d)return err('Pedido não encontrado.',404);
+  return cancelPrivateOrder(db,d.id,u.id,'Cliente avulso',d.status);
+ }
  if(path==='/api/guest/track'){
   const token=str(body.token,100);
   if(!/^crj_[0-9a-f]{64}$/.test(token))return err('Link inválido.',404);
@@ -127,6 +136,24 @@ async function reverseResponse(db,body){
   if(center&&(Math.abs(lat-Number(center.default_lat))>0.25||Math.abs(lng-Number(center.default_lng))>0.25))return err('Local fora da região atendida.');
   return json(await reverseAddress(db,lat,lng));
  }catch(e){return err(e.message)}
+}
+async function cancelPrivateOrder(db,id,userId,name,knownStatus){
+ if(knownStatus==='CANCELADA')return json({ok:true,status:'CANCELADA',already_cancelled:true});
+ if(knownStatus&&knownStatus!=='AGUARDANDO_ATENDIMENTO')return err('O entregador já aceitou ou a entrega foi finalizada. Contate a administração.',409);
+ const statements=[
+  q(db,"UPDATE deliveries SET status='CANCELADA',final_delivery_fee=0,cancelled_at=datetime('now'),updated_at=datetime('now'),cancelled_by_user_id=?,cancel_reason='Cancelada pelo cliente' WHERE id=? AND status='AGUARDANDO_ATENDIMENTO' AND courier_user_id IS NULL AND EXISTS(SELECT 1 FROM private_orders WHERE delivery_id=deliveries.id AND user_id=?)",userId,id,userId),
+  q(db,"INSERT INTO delivery_status_history(delivery_id,previous_status,new_status,changed_by_user_id,changed_by_name,notes) SELECT ?,'AGUARDANDO_ATENDIMENTO','CANCELADA',?,?,'Cancelada pelo cliente' WHERE changes()>0",id,userId,name),
+  q(db,"INSERT INTO internal_notifications(target_role,type,title,message,delivery_id) SELECT 'admin','ENTREGA_CANCELADA','Encomenda cancelada','O cliente cancelou a solicitação.',? WHERE changes()>0",id)
+ ];
+ if(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='courier_offers'"))statements.push(q(db,"UPDATE courier_offers SET state='CLOSED' WHERE delivery_id=? AND state='OPEN' AND EXISTS(SELECT 1 FROM deliveries WHERE id=? AND status='CANCELADA')",id,id));
+ const result=await db.batch(statements);
+ if(!result[0]?.meta?.changes){
+  const d=await one(db,'SELECT d.status FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.id=? AND o.user_id=?',id,userId);
+  if(d?.status==='CANCELADA')return json({ok:true,status:'CANCELADA',already_cancelled:true});
+  if(!d)return err('Pedido não encontrado.',404);
+  return err('O entregador já aceitou ou a entrega foi finalizada. Contate a administração.',409);
+ }
+ return json({ok:true,status:'CANCELADA'});
 }
 export async function privateRoute(db,{path,method,body,user,origin,guest=false}){
  if(path.startsWith('/api/admin/private')){
@@ -216,11 +243,6 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false}
   return json({ok:true,delivery:created,...(guest?{tracking_token:key}:{})},201);
  }
  const cancel=path.match(/^\/api\/private\/orders\/(\d+)\/cancel$/);
- if(cancel&&method==='POST'){
-  const id=Number(cancel[1]);const r=await run(db,"UPDATE deliveries SET status='CANCELADA',final_delivery_fee=0,cancelled_at=datetime('now'),cancelled_by_user_id=?,cancel_reason='Cancelada pelo cliente' WHERE id=? AND status='AGUARDANDO_ATENDIMENTO' AND EXISTS(SELECT 1 FROM private_orders WHERE delivery_id=deliveries.id AND user_id=?)",user.id,id,user.id);
-  if(!r.meta?.changes)return err('Entrega não pode mais ser cancelada.',409);
-  await run(db,"INSERT INTO delivery_status_history(delivery_id,previous_status,new_status,changed_by_user_id,changed_by_name,notes) VALUES(?,'AGUARDANDO_ATENDIMENTO','CANCELADA',?,?, 'Cancelada pelo cliente')",id,user.id,user.name);
-  return json({ok:true});
- }
+ if(cancel&&method==='POST')return cancelPrivateOrder(db,Number(cancel[1]),user.id,user.name);
  return err('Rota não encontrada.',404);
 }
