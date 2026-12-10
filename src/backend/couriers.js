@@ -125,7 +125,7 @@ export async function route(db,{path,method,body,user,origin}){
    return ok({ok:true});
   }
   if(edit&&method==='PUT'){
-   const id=Number(edit[1]),old=await one(db,'SELECT c.*,u.name,u.is_active,coalesce(r.mode,'CONTRACT') AS private_pay_mode,coalesce(r.fee,0) AS private_fee FROM couriers c JOIN users u ON u.id=c.user_id LEFT JOIN courier_private_payout r ON r.user_id=c.user_id WHERE c.user_id=?',id);
+   const id=Number(edit[1]),old=await one(db,"SELECT c.*,u.name,u.is_active,coalesce(r.mode,'CONTRACT') AS private_pay_mode,coalesce(r.fee,0) AS private_fee FROM couriers c JOIN users u ON u.id=c.user_id LEFT JOIN courier_private_payout r ON r.user_id=c.user_id WHERE c.user_id=?",id);
    if(!old)return err('Entregador não encontrado.',404);
    const name=String(body.name??old.name).trim(),phone=normalizeWhatsAppNumber(body.whatsapp??old.whatsapp),mode=body.pay_mode??old.pay_mode,rate=Number(String(body.pay_rate??old.pay_rate).replace(',','.')),enabled=body.is_active===undefined?old.is_active:Number(Boolean(body.is_active));
    if(!name||!phone||!['FIXED','PER_KM','MONTHLY'].includes(mode)||!Number.isFinite(rate)||rate<0)return err('Dados inválidos.');
