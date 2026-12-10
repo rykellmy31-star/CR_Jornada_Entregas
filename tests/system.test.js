@@ -1943,5 +1943,8 @@ test('GPS de coleta não aceita posição antiga quando a atualização falha',a
 test('versão visível corresponde ao bundle carregado e ao service worker',()=>{
  const version=JSON.parse(fs.readFileSync(path.join(ROOT,'public/version.json'),'utf8')).version;
  const html=fs.readFileSync(path.join(ROOT,'public/index.html'),'utf8');const sw=fs.readFileSync(path.join(ROOT,'public/sw.js'),'utf8');const app=fs.readFileSync(path.join(ROOT,'public/app.js'),'utf8');
- assert.ok(html.includes('/app.js?v='+version));assert.ok(sw.includes("SW_VERSION = '"+version+"'"));assert.ok(app.includes("new URL(import.meta.url).searchParams.get('v')"));assert.ok(app.includes('${mobileItems}${versionLabel}'));assert.ok(app.includes('cr-sidebar-version'));
+ assert.ok(html.includes('/app.js?v='+version));assert.ok(sw.includes("SW_VERSION = '"+version+"'"));assert.ok(app.includes("new URL(import.meta.url).searchParams.get('v')"));assert.ok(app.includes('${mobileItems}${developerCredit}${versionLabel}'));assert.ok(app.includes('cr-sidebar-version'));
 });
+
+
+test('crédito do desenvolvedor aparece no rodapé e no menu',()=>{const app=fs.readFileSync(path.join(ROOT,'public/app.js'),'utf8');assert.ok(app.includes('Desenvolvido por Carlos Rykellmy Santos Correia'));assert.ok(app.includes('${mobileItems}${developerCredit}${versionLabel}'));assert.ok(app.includes('cr-sidebar-credit'));});

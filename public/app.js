@@ -19,8 +19,8 @@ import * as whatsapp from './js/admin-whatsapp.js';
 import * as mapsConfig from './js/admin-maps.js';
 import * as settings from './js/admin-settings.js';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js?v=2.4.13';
-import * as privateClients from './js/private-clients.js?v=2.4.13';
+import * as couriers from './js/couriers.js?v=2.4.14';
+import * as privateClients from './js/private-clients.js?v=2.4.14';
 const PRIVATE_TABS=[{id:'private-request',label:'Nova encomenda',icon:'📦',module:privateClients,view:'request'},{id:'private-orders',label:'Minhas encomendas',icon:'🧾',module:privateClients,view:'orders'}];
 const COURIER_TABS=[{id:'courier',label:'Minhas entregas',icon:'🏍️',module:couriers},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
@@ -49,8 +49,10 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.13';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.14';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
+
+const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
 
 let deferredInstallPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => {
@@ -129,7 +131,7 @@ function renderShell() {
             isAdmin ? 'Administrador' : state.user.role==='courier' ? 'Entregador' : state.user.role==='private_client' ? 'Cliente particular' : esc(state.user.pharmacy?.trade_name || 'Estabelecimento')
           }</div>
           <button class="btn btn-outline btn-sm" style="margin-top:10px;width:100%" id="logout-btn">Sair</button>
-          <div class="cr-sidebar-version">${versionLabel}</div>
+          <div class="cr-sidebar-credit">${developerCredit}</div><div class="cr-sidebar-version">${versionLabel}</div>
         </div>
       </aside>
       <button type="button" class="sidebar-backdrop" id="menu-backdrop" aria-label="Fechar menu lateral" tabindex="-1" hidden></button>
@@ -152,7 +154,7 @@ function renderShell() {
         </main>
       </div>
     </div>
-    <nav class="mobile-bottom-nav">${mobileItems}${versionLabel}</nav>`;
+    <nav class="mobile-bottom-nav">${mobileItems}${developerCredit}${versionLabel}</nav>`;
 
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.onclick = () => {
