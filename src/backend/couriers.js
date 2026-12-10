@@ -1,0 +1,122 @@
+import {generateSalt,hashPassword} from './crypto.js';
+import {sendPushToAudience} from './push.js';
+import {enqueueWhatsAppNotification,normalizeWhatsAppNumber} from './whatsapp.js';
+const P='AGUARDANDO_ATENDIMENTO';
+const q=(db,s,...p)=>db.prepare(s).bind(...p);
+const one=(db,s,...p)=>q(db,s,...p).first();
+const all=async(db,s,...p)=>(await q(db,s,...p).all()).results||[];
+const run=(db,s,...p)=>q(db,s,...p).run();
+const ok=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'}});
+const err=(error,status=400)=>ok({error},status);
+const changed=r=>Number(r.meta?.changes||0);
+const pay="CASE c.pay_mode WHEN 'PER_KM' THEN round(c.pay_rate*d.billed_distance_km,2) WHEN 'FIXED' THEN c.pay_rate ELSE 0 END";
+const active="('ENTREGA_ACEITA','PEDIDO_COLETADO','SAIU_PARA_ENTREGA')";
+export async function ready(db){return Boolean(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='courier_offers'"))}
+export async function isCourier(db,id){return await ready(db)&&Boolean(await one(db,'SELECT user_id FROM couriers WHERE user_id=?',id))}
+async function settings(db){return one(db,'SELECT * FROM courier_settings WHERE id=1')}
+async function offer(db,id,uid,cfg){await run(db,"INSERT INTO courier_offers(delivery_id,courier_user_id,whatsapp_at,expires_at) VALUES(?,?,datetime('now',?),datetime('now',?)) ON CONFLICT(delivery_id,courier_user_id) DO NOTHING",id,uid,'+'+cfg.whatsapp_delay_seconds+' seconds','+'+cfg.offer_timeout_seconds+' seconds')}
+export async function distribute(db,id){
+ if(!await ready(db))return;
+ const cfg=await settings(db);if(!cfg||cfg.mode==='MANUAL')return;
+ const list=await all(db,"SELECT c.user_id,(SELECT count(*) FROM deliveries d WHERE d.courier_user_id=c.user_id AND d.status IN "+active+")+(SELECT count(*) FROM courier_offers o WHERE o.courier_user_id=c.user_id AND o.state='OPEN') AS workload FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.available=1 AND u.is_active=1 AND NOT EXISTS(SELECT 1 FROM courier_offers o WHERE o.delivery_id=? AND o.courier_user_id=c.user_id) ORDER BY workload,c.user_id",id);
+ for(const c of (cfg.mode==='AUTO'?list.slice(0,1):list))await offer(db,id,c.user_id,cfg);
+}
+export async function processOffers(db,origin){
+ if(!await ready(db))return;
+ const old=await all(db,"SELECT DISTINCT delivery_id FROM courier_offers WHERE state='OPEN' AND expires_at<=datetime('now')");
+ await run(db,"UPDATE courier_offers SET state='EXPIRED' WHERE state='OPEN' AND expires_at<=datetime('now')");
+ await run(db,"UPDATE courier_offers SET state='CLOSED' WHERE state='OPEN' AND NOT EXISTS(SELECT 1 FROM deliveries d WHERE d.id=courier_offers.delivery_id AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL)");
+ for(const o of old){
+  if(!await one(db,'SELECT id FROM deliveries WHERE id=? AND status=? AND courier_user_id IS NULL',o.delivery_id,P))continue;
+  if(!await one(db,"SELECT id FROM courier_offers WHERE delivery_id=? AND state='OPEN'",o.delivery_id))await distribute(db,o.delivery_id);
+  if(!await one(db,"SELECT id FROM courier_offers WHERE delivery_id=? AND state='OPEN'",o.delivery_id))await run(db,"INSERT INTO internal_notifications(target_role,type,title,message,delivery_id) SELECT 'admin','SEM_ACEITE','Entrega sem aceite','Distribua manualmente.',? WHERE NOT EXISTS(SELECT 1 FROM internal_notifications WHERE type='SEM_ACEITE' AND delivery_id=?)",o.delivery_id,o.delivery_id);
+ }
+ const cfg=await one(db,'SELECT public_base_url FROM api_configurations WHERE id=1');
+ const base=String(cfg?.public_base_url||origin||'').replace(/\/$/,'');
+ const list=await all(db,"SELECT o.*,c.whatsapp,c.push_enabled,c.whatsapp_enabled,d.order_code,d.billed_distance_km,p.trade_name AS pharmacy_name,"+pay+" AS courier_pay FROM courier_offers o JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id WHERE o.state='OPEN' AND o.expires_at>datetime('now') AND c.available=1 AND u.is_active=1 AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL AND (o.push_state='PENDING' OR (o.whatsapp_state='PENDING' AND o.whatsapp_at<=datetime('now'))) ORDER BY o.id LIMIT 20");
+ for(const o of list){
+  const path='/?deliveryId='+o.delivery_id,body=o.pharmacy_name+' • '+Number(o.billed_distance_km).toFixed(1)+' km • R$ '+Number(o.courier_pay).toFixed(2)+' (variável). Abra para aceitar.';
+  if(o.push_state==='PENDING'&&changed(await run(db,"UPDATE courier_offers SET push_state='PROCESSING' WHERE id=? AND push_state='PENDING' AND state='OPEN'",o.id))){
+   let s='SKIPPED';if(o.push_enabled)try{const r=await sendPushToAudience(db,{audience:{userId:o.courier_user_id},notificationType:'OFERTA_ENTREGA',deliveryId:o.delivery_id,payload:{title:'🏍️ Nova entrega '+o.order_code,body,url:path,deliveryId:o.delivery_id,tag:'offer-'+o.delivery_id,urgency:'high'}});s=r.sent?'SENT':'FAILED'}catch(e){s='FAILED';console.error(e.message)}
+   await run(db,'UPDATE courier_offers SET push_state=? WHERE id=?',s,o.id);
+  }
+  if(o.whatsapp_state==='PENDING'&&base&&changed(await run(db,"UPDATE courier_offers SET whatsapp_state='PROCESSING' WHERE id=? AND whatsapp_state='PENDING' AND state='OPEN' AND whatsapp_at<=datetime('now') AND expires_at>datetime('now') AND EXISTS(SELECT 1 FROM deliveries WHERE id=courier_offers.delivery_id AND status='AGUARDANDO_ATENDIMENTO' AND courier_user_id IS NULL)",o.id))){
+   let s='SKIPPED';if(o.whatsapp_enabled&&o.whatsapp)try{await enqueueWhatsAppNotification(db,{idempotencyKey:'COURIER_OFFER_'+o.id,deliveryId:o.delivery_id,notificationType:'OFERTA_ENTREGA',recipientNumber:o.whatsapp,messageBody:'🏍️ Nova entrega disponível!\n'+body+'\n'+base+path});s='QUEUED'}catch(e){s='FAILED';console.error(e.message)}
+   await run(db,'UPDATE courier_offers SET whatsapp_state=? WHERE id=?',s,o.id);
+  }
+ }
+}
+async function notify(db,d,u,status){
+ await run(db,'INSERT INTO delivery_status_history(delivery_id,previous_status,new_status,changed_by_user_id,changed_by_name,notes) VALUES(?,?,?,?,?,?)',d.id,d.status,status,u.id,u.name,'Atualização pelo entregador');
+ await run(db,"INSERT INTO internal_notifications(target_role,target_pharmacy_id,type,title,message,delivery_id) VALUES('pharmacy',?,'STATUS_ENTREGA',?,?,?)",d.pharmacy_id,'Pedido '+d.order_code+': '+status.replaceAll('_',' '),'Acompanhe no painel.',d.id);
+ try{await sendPushToAudience(db,{audience:{role:'pharmacy',pharmacyId:d.pharmacy_id},notificationType:'STATUS_ENTREGA',deliveryId:d.id,payload:{title:'Atualização '+d.order_code,body:status.replaceAll('_',' '),url:'/?deliveryId='+d.id,deliveryId:d.id}})}catch(e){console.error(e.message)}
+}
+export async function route(db,{path,method,body,user,origin}){
+ if(!await ready(db))return err('Migração 0003 pendente no banco D1.',503);
+ if(path.startsWith('/api/admin/couriers')){
+  if(user.role!=='admin')return err('Acesso negado.',403);
+  if(path==='/api/admin/couriers/settings'){
+   if(method==='GET')return ok({settings:await settings(db)});
+   if(method==='PUT'){const m=body.mode,d=Number(body.whatsapp_delay_seconds),t=Number(body.offer_timeout_seconds);if(!['MANUAL','AUTO','FREE'].includes(m)||!Number.isInteger(d)||!Number.isInteger(t)||d<0||t<30||t>3600||d>=t)return err('Configuração inválida.');await run(db,'UPDATE courier_settings SET mode=?,whatsapp_delay_seconds=?,offer_timeout_seconds=? WHERE id=1',m,d,t);return ok({ok:true})}
+  }
+  if(path==='/api/admin/couriers'&&method==='GET')return ok({couriers:await all(db,"SELECT c.*,u.name,u.username,u.is_active,(SELECT count(*) FROM deliveries d WHERE d.courier_user_id=u.id AND d.status='ENTREGUE') AS completed,(SELECT coalesce(sum(d.courier_pay),0) FROM deliveries d WHERE d.courier_user_id=u.id AND d.status='ENTREGUE') AS earnings FROM couriers c JOIN users u ON u.id=c.user_id ORDER BY u.name"),deliveries:await all(db,"SELECT d.id,d.order_code,d.status,d.courier_user_id,p.trade_name AS pharmacy_name FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.status NOT IN ('ENTREGUE','CANCELADA') ORDER BY d.id DESC")});
+  if(path==='/api/admin/couriers'&&method==='POST'){
+   const name=String(body.name||'').trim(),username=String(body.username||'').trim().toLowerCase(),password=String(body.password||''),phone=normalizeWhatsAppNumber(body.whatsapp||''),mode=body.pay_mode||'FIXED',rate=Number(String(body.pay_rate??0).replace(',','.'));
+   if(!name||!username||password.length<10||!phone||!['FIXED','PER_KM','MONTHLY'].includes(mode)||!Number.isFinite(rate)||rate<0)return err('Informe nome, login, WhatsApp, senha de 10 caracteres e valor válido.');
+   if(await one(db,'SELECT id FROM users WHERE lower(username)=?',username))return err('Login já cadastrado.',409);
+   const salt=generateSalt(),hash=await hashPassword(password,salt);
+   await db.batch([q(db,"INSERT INTO users(role,pharmacy_id,name,username,password_hash,password_salt,permissions_json) VALUES('pharmacy',NULL,?,?,?,?, '{}')",name,username,hash,salt),q(db,'INSERT INTO couriers(user_id,whatsapp,pay_mode,pay_rate) SELECT id,?,?,? FROM users WHERE username=?',phone,mode,rate,username)]);return ok({ok:true},201);
+  }
+  const edit=path.match(/^\/api\/admin\/couriers\/(\d+)$/);
+  if(edit&&method==='PUT'){
+   const id=Number(edit[1]),old=await one(db,'SELECT c.*,u.name,u.is_active FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.user_id=?',id);
+   if(!old)return err('Entregador não encontrado.',404);
+   const name=String(body.name??old.name).trim(),phone=normalizeWhatsAppNumber(body.whatsapp??old.whatsapp),mode=body.pay_mode??old.pay_mode,rate=Number(String(body.pay_rate??old.pay_rate).replace(',','.')),enabled=body.is_active===undefined?old.is_active:Number(Boolean(body.is_active));
+   if(!name||!phone||!['FIXED','PER_KM','MONTHLY'].includes(mode)||!Number.isFinite(rate)||rate<0)return err('Dados inválidos.');
+   if(!enabled&&await one(db,"SELECT id FROM deliveries WHERE courier_user_id=? AND status IN "+active,id))return err('Transfira as entregas em andamento primeiro.',409);
+   const s=[q(db,'UPDATE users SET name=?,is_active=? WHERE id=?',name,enabled,id),q(db,'UPDATE couriers SET whatsapp=?,pay_mode=?,pay_rate=?,available=CASE WHEN ?=0 THEN 0 ELSE available END,push_enabled=?,whatsapp_enabled=? WHERE user_id=?',phone,mode,rate,enabled,Number(Boolean(body.push_enabled??old.push_enabled)),Number(Boolean(body.whatsapp_enabled??old.whatsapp_enabled)),id)];
+   if(body.password){if(String(body.password).length<10)return err('Senha mínima de 10 caracteres.');const salt=generateSalt();s.push(q(db,'UPDATE users SET password_hash=?,password_salt=? WHERE id=?',await hashPassword(String(body.password),salt),salt,id))}
+   if(!enabled||body.password)s.push(q(db,'DELETE FROM sessions WHERE user_id=?',id));
+   if(!enabled)s.push(q(db,"UPDATE courier_offers SET state='CLOSED' WHERE courier_user_id=? AND state='OPEN'",id));
+   await db.batch(s);return ok({ok:true});
+  }
+  const assign=path.match(/^\/api\/admin\/couriers\/assign\/(\d+)$/);
+  if(assign&&method==='POST'){
+   const id=Number(assign[1]),uid=Number(body.courier_user_id),d=await one(db,'SELECT * FROM deliveries WHERE id=?',id);
+   if(!d||['ENTREGUE','CANCELADA'].includes(d.status))return err('Entrega indisponível.',409);
+   if(!await one(db,'SELECT c.user_id FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.user_id=? AND u.is_active=1 AND c.available=1',uid))return err('Entregador precisa estar disponível.');
+   if(d.status===P){const cfg=await settings(db);await db.batch([q(db,"UPDATE courier_offers SET state='CLOSED' WHERE delivery_id=? AND state='OPEN'",id),q(db,"DELETE FROM courier_offers WHERE delivery_id=? AND courier_user_id=? AND state IN ('CLOSED','EXPIRED')",id,uid)]);await offer(db,id,uid,cfg);await processOffers(db,origin);return ok({ok:true})}
+   if(!changed(await run(db,"UPDATE deliveries AS d SET courier_user_id=?,courier_pay=(SELECT "+pay+" FROM couriers c WHERE c.user_id=?) WHERE id=? AND status=? AND courier_user_id IS ?",uid,uid,id,d.status,d.courier_user_id)))return err('Entrega alterada.',409);
+   await run(db,'INSERT INTO delivery_status_history(delivery_id,previous_status,new_status,changed_by_user_id,changed_by_name,notes) VALUES(?,?,?,?,?,?)',id,d.status,d.status,user.id,user.name,'Transferência para entregador '+uid);
+   try{await sendPushToAudience(db,{audience:{userId:uid},notificationType:'TRANSFERENCIA',deliveryId:id,payload:{title:'Entrega atribuída',body:'Abra o painel para conferir.',url:'/?deliveryId='+id}})}catch(e){console.error(e.message)}
+   return ok({ok:true});
+  }
+  return err('Rota não encontrada.',404);
+ }
+ if(user.role!=='courier')return err('Acesso negado.',403);
+ const uid=user.id;
+ if(path==='/api/courier/me'&&method==='GET')return ok({courier:await one(db,'SELECT * FROM couriers WHERE user_id=?',uid)});
+ if(path==='/api/courier/availability'&&method==='PUT'){await run(db,'UPDATE couriers SET available=? WHERE user_id=?',body.available?1:0,uid);return ok({ok:true})}
+ if(path==='/api/courier/deliveries'&&method==='GET'){
+  const offers=await all(db,"SELECT d.id,d.order_code,d.neighborhood,d.billed_distance_km,p.trade_name AS pharmacy_name,"+pay+" AS courier_pay,o.expires_at FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id JOIN couriers c ON c.user_id=o.courier_user_id WHERE o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status=? AND d.courier_user_id IS NULL AND c.available=1",uid,P);
+  const deliveries=await all(db,'SELECT d.id,d.order_code,d.status,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.complement,d.reference_point,d.payment_method,d.merchandise_value,d.change_needed,d.dest_lat,d.dest_lng,d.courier_pay,p.trade_name AS pharmacy_name,p.street AS pharmacy_street,p.address_number AS pharmacy_number FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.courier_user_id=? ORDER BY d.id DESC LIMIT 100',uid);
+  return ok({offers,deliveries});
+ }
+ const accept=path.match(/^\/api\/courier\/deliveries\/(\d+)\/accept$/);
+ if(accept&&method==='POST'){
+  const id=Number(accept[1]),d=await one(db,'SELECT * FROM deliveries WHERE id=?',id);
+  if(!d)return err('Entrega não encontrada.',404);
+  if(!changed(await run(db,"UPDATE deliveries AS d SET courier_user_id=?,courier_pay=(SELECT "+pay+" FROM couriers c WHERE c.user_id=?),status='ENTREGA_ACEITA',accepted_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND status=? AND courier_user_id IS NULL AND EXISTS(SELECT 1 FROM courier_offers o JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id WHERE o.delivery_id=d.id AND o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND c.available=1 AND u.is_active=1)",uid,uid,id,P,uid)))return err('Oferta encerrada ou aceita por outro motoboy.',409);
+  await run(db,"UPDATE courier_offers SET state=CASE WHEN courier_user_id=? THEN 'ACCEPTED' ELSE 'CLOSED' END WHERE delivery_id=? AND state='OPEN'",uid,id);await notify(db,d,user,'ENTREGA_ACEITA');return ok({ok:true});
+ }
+ const st=path.match(/^\/api\/courier\/deliveries\/(\d+)\/status$/);
+ if(st&&method==='PATCH'){
+  const id=Number(st[1]),d=await one(db,'SELECT * FROM deliveries WHERE id=? AND courier_user_id=?',id,uid);
+  if(!d)return err('Entrega não encontrada.',404);
+  const n={ENTREGA_ACEITA:['PEDIDO_COLETADO','collected_at'],PEDIDO_COLETADO:['SAIU_PARA_ENTREGA','out_for_delivery_at'],SAIU_PARA_ENTREGA:['ENTREGUE','delivered_at']}[d.status];
+  if(!n||body.status!==n[0])return err('Transição inválida.',409);
+  if(!changed(await run(db,"UPDATE deliveries SET status=?,"+n[1]+"=datetime('now'),updated_at=datetime('now') WHERE id=? AND courier_user_id=? AND status=?",n[0],id,uid,d.status)))return err('Entrega alterada.',409);
+  await notify(db,d,user,n[0]);return ok({ok:true});
+ }
+ return err('Rota não encontrada.',404);
+}
