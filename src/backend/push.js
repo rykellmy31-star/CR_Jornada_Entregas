@@ -202,7 +202,7 @@ export async function sendWebPush(subscription, payloadObject, vapid) {
           Authorization: authorization,
           'Content-Encoding': 'aes128gcm',
           'Content-Type': 'application/octet-stream',
-          TTL: '86400',
+          TTL: String(Math.max(0,Math.min(86400,Number(payloadObject?.ttl??86400)||0))),
           Urgency: payloadObject?.urgency || 'high'
         },
         body,

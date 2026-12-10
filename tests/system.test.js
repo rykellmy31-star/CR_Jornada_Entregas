@@ -1771,6 +1771,12 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  const tracked=await call('POST','/api/guest/track',{token:guest.data.tracking_token});assert.equal(tracked.status,200);assert.equal(tracked.data.delivery.final_delivery_fee,4);assert.equal(tracked.data.delivery.customer_name,undefined);
  assert.equal((await call('POST','/api/guest/track',{token:quote.data.quote_id})).status,404);
  assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders.length,1);
+ assert.equal((await call('POST','/api/guest/boost',{token:guest.data.tracking_token,extra:0.5,expected_total:4})).status,409);
+ await local.prepare("UPDATE deliveries SET created_at=datetime('now','-11 minutes') WHERE id=?").bind(guest.data.delivery.id).run();
+ const boostTrack=await call('POST','/api/guest/track',{token:guest.data.tracking_token});assert.equal(boostTrack.data.delivery.boost_available,true);
+ const boosted=await call('POST','/api/guest/boost',{token:guest.data.tracking_token,extra:0.5,expected_total:4});assert.equal(boosted.status,200,JSON.stringify(boosted.data));assert.equal(boosted.data.total,4.5);
+ assert.equal((await call('POST','/api/guest/boost',{token:guest.data.tracking_token,extra:0.5,expected_total:4})).status,409);
+ assert.equal((await call('POST','/api/guest/boost',{token:quote.data.quote_id,extra:0.5,expected_total:6})).status,404);
  assert.equal((await call('POST','/api/guest/cancel',{token:quote.data.quote_id})).status,404);
  await local.prepare("UPDATE deliveries SET status='ENTREGA_ACEITA' WHERE id=?").bind(simpleOrder.data.delivery.id).run();
  assert.equal((await call('POST','/api/guest/cancel',{token:simpleOrder.data.tracking_token})).status,409);

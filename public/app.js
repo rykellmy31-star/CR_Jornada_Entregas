@@ -212,6 +212,7 @@ async function logout() {
 // -----------------------------------------------------------------------------
 // NOTIFICAÇÕES INTERNAS / PUSH / SOM
 // -----------------------------------------------------------------------------
+let lastAdminChime=0;
 async function refreshNotificationBadge({ alertOnNew = true } = {}) {
   if(state.user?.role==='private_client'){if(alertOnNew && state.tab==='private-orders'&&!document.hidden&&!privateClients.isBusy())await renderCurrentTab();return;}
   if(state.user?.role==='courier') { if(alertOnNew && state.tab==='courier' && !document.hidden && !couriers.isBusy()) await renderCurrentTab(); return; }
@@ -242,12 +243,13 @@ async function refreshNotificationBadge({ alertOnNew = true } = {}) {
 
     const grew = state.notifications.pending > state.lastPendingCount;
     if (alertOnNew && grew && state.lastPendingCount >= 0) {
-      if (state.notifications.sound) playChime(2);
+      if (state.notifications.sound) {playChime(2);lastAdminChime=Date.now();}
       if (state.notifications.push) sendPushNotification();
       const newest = state.notifications.list.find((n) => !n.is_read);
       toast(newest ? newest.title : 'Nova atualização de entregas', 'success', 6000);
       if (['dashboard', 'deliveries'].includes(state.tab)) renderCurrentTab();
     }
+    if(alertOnNew&&state.user?.role==='admin'&&!document.hidden&&state.notifications.pending>0&&state.notifications.sound&&Date.now()-lastAdminChime>=30000){playChime(2);lastAdminChime=Date.now();}
     state.lastPendingCount = state.notifications.pending;
   } catch (err) {
     if (err.status === 401) handleUnauthorized();
