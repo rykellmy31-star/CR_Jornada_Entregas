@@ -1808,6 +1808,21 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('POST','/api/courier/deliveries/'+id+'/accept',{expected_pay:1},couriers[0].data.token)).status,409);
  const accepts=await Promise.all(couriers.map(l=>call('POST','/api/courier/deliveries/'+id+'/accept',{expected_pay:6.4},l.data.token)));assert.deepEqual(accepts.map(x=>x.status).sort(),[200,409]);
  assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=?').bind(id).first()).courier_pay,6.4);
+ const guestId=guest.data.delivery.id;
+ const goffer=(await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token)).data.offers.find(x=>x.id===guestId);
+ assert.equal(goffer.customer_total,4.5);assert.equal(goffer.courier_pay,4.1);
+ const counter=await call('POST','/api/courier/deliveries/'+guestId+'/counter',{desired_pay:5.1,expected_pay:4.1,expected_total:4.5},couriers[0].data.token);assert.equal(counter.status,201,JSON.stringify(counter.data));
+ const gtrack=await call('POST','/api/guest/track',{token:guest.data.tracking_token});assert.equal(gtrack.data.delivery.final_delivery_fee,4.5);const prop=gtrack.data.delivery.counteroffers[0];assert.equal(prop.proposed_total,5.5);
+ assert.equal((await call('POST','/api/guest/counter',{token:simpleOrder.data.tracking_token,proposal_id:prop.id,decision:'accept',expected_total:5.5})).status,409);
+ assert.equal((await call('POST','/api/guest/counter',{token:guest.data.tracking_token,proposal_id:prop.id,decision:'reject'})).status,200);
+ assert.equal((await call('POST','/api/guest/track',{token:guest.data.tracking_token})).data.delivery.counteroffers.length,0);
+ const privateId=created.data.delivery.id;
+ const poffer=(await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token)).data.offers.find(x=>x.id===privateId);
+ assert.ok(poffer);
+ for(const l of couriers){const response=await call('POST','/api/courier/deliveries/'+privateId+'/counter',{desired_pay:poffer.courier_pay+1,expected_pay:poffer.courier_pay,expected_total:poffer.customer_total},l.data.token);assert.equal(response.status,201,JSON.stringify(response.data));}
+ const privateList=(await call('GET','/api/private/orders',undefined,ct)).data.orders.find(x=>x.id===privateId).counteroffers;assert.equal(privateList.length,2);
+ const decisions=await Promise.all(privateList.map(k=>call('POST','/api/private/orders/'+privateId+'/counter',{proposal_id:k.id,decision:'accept',expected_total:k.proposed_total},ct)));assert.deepEqual(decisions.map(x=>x.status).sort(),[200,409]);
+ const acceptedCounter=await local.prepare('SELECT status,final_delivery_fee,courier_pay FROM deliveries WHERE id=?').bind(privateId).first();assert.equal(acceptedCounter.status,'ENTREGA_ACEITA');assert.equal(acceptedCounter.final_delivery_fee,poffer.customer_total+1);assert.equal(acceptedCounter.courier_pay,Math.round((poffer.courier_pay+1)*100)/100);
  await call('PUT','/api/admin/couriers/'+courierId,{private_pay_mode:'FULL'},token);
  assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=?').bind(id).first()).courier_pay,6.4);
  assert.equal((await call('POST','/api/guest/boost',{token:simpleOrder.data.tracking_token,extra:1,expected_total:7})).status,409);
