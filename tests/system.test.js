@@ -1707,6 +1707,10 @@ test('Entregadores: cadastro, isolamento e aceite atômico de oferta concorrente
  const accepted=await Promise.all(logins.map(l=>call('POST','/api/courier/deliveries/1/accept',{},l.data.token)));
  assert.deepEqual(accepted.map(r=>r.status).sort(),[200,409]);
  const winner=accepted.findIndex(r=>r.status===200),loser=1-winner;
+ const earnings=await call('GET','/api/courier/earnings',undefined,logins[winner].data.token);assert.equal(earnings.status,200);assert.equal(earnings.data.earnings.today,0);
+ assert.equal((await call('GET','/api/courier/earnings',undefined,token)).status,403);
+ assert.equal((await call('POST','/api/courier/deliveries/1/route-preview',{},logins[loser].data.token)).status,409);
+
  assert.equal((await call('PATCH','/api/courier/deliveries/1/status',{status:'PEDIDO_COLETADO'},logins[loser].data.token)).status,404);
  assert.equal((await call('PATCH','/api/courier/deliveries/1/status',{status:'PEDIDO_COLETADO'},logins[winner].data.token)).status,200);
  assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=1').first()).courier_pay,7);

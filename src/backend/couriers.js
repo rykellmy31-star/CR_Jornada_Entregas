@@ -236,7 +236,7 @@ export async function route(db,{path,method,body,user,origin}){
  const previewRoute=path.match(/^\/api\/courier\/deliveries\/(\d+)\/route-preview$/);
  if(previewRoute&&method==='POST'){
   const id=Number(previewRoute[1]),lat=body.lat,lng=body.lng,accuracy=body.accuracy;
-  const d=await one(db,"SELECT d.* FROM deliveries d JOIN courier_offers o ON o.delivery_id=d.id JOIN couriers c ON c.user_id=o.courier_user_id WHERE d.id=? AND o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status=? AND d.courier_user_id IS NULL AND c.available=1",id,uid,P);
+  const d=await one(db,"SELECT d.* FROM deliveries d WHERE d.id=? AND ((d.courier_user_id=? AND d.status IN "+active+") OR (d.status=? AND d.courier_user_id IS NULL AND EXISTS(SELECT 1 FROM courier_offers o JOIN couriers c ON c.user_id=o.courier_user_id WHERE o.delivery_id=d.id AND o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND c.available=1)))",id,uid,P,uid);
   if(!d)return err('Oferta indisponível.',409);
   const valid=(a,b)=>typeof a==='number'&&typeof b==='number'&&Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a)<=90&&Math.abs(b)<=180;
   if(!valid(d.origin_lat,d.origin_lng)||!valid(d.dest_lat,d.dest_lng))return ok({delivery:null,approach:null,total:null,note:'Endereço sem coordenadas válidas.'});
@@ -249,9 +249,9 @@ export async function route(db,{path,method,body,user,origin}){
    if(r.ok)delivery={distance_meters:r.outbound_distance_meters,duration_seconds:r.estimated_duration_minutes*60,geometry:r.outbound_geometry};
   }
   const gps=valid(lat,lng)&&typeof accuracy==='number'&&Number.isFinite(accuracy)&&accuracy>=0&&accuracy<=200;
-  const approach=gps?await courierApproachRoute(db,lat,lng,d.origin_lat,d.origin_lng):null;
+  const toDropoff=['PEDIDO_COLETADO','SAIU_PARA_ENTREGA'].includes(d.status);const approach=gps?await courierApproachRoute(db,lat,lng,toDropoff?d.dest_lat:d.origin_lat,toDropoff?d.dest_lng:d.origin_lng):null;
   const total=delivery&&approach?{distance_meters:delivery.distance_meters+approach.distance_meters,duration_seconds:delivery.duration_seconds===null?null:delivery.duration_seconds+approach.duration_seconds}:null;
-  return ok({delivery,approach,total,note:!gps?'Localização atual indisponível.':!approach?'Rota até a coleta indisponível.':null});
+  return ok({delivery,approach,total,target:toDropoff?'dropoff':'pickup',note:!gps?'Localização atual indisponível.':!approach?'Rota até a coleta indisponível.':null});
  }
  const decline=path.match(/^\/api\/courier\/deliveries\/(\d+)\/decline$/);
  if(decline&&method==='POST'){
@@ -275,6 +275,9 @@ export async function route(db,{path,method,body,user,origin}){
   return ok({available:!!c?.available,active_count:Number(jobs?.total||0),alerts:!!c?.push_enabled,native_config:await nativeConfig(db).catch(()=>({...NATIVE_DEFAULTS}))});
  }
  if(path==='/api/courier/me'&&method==='GET')return ok({courier:await one(db,'SELECT * FROM couriers WHERE user_id=?',uid)});
+ if(path==='/api/courier/earnings'&&method==='GET'){
+ const earnings=await one(db,"SELECT coalesce(sum(CASE WHEN date(delivered_at,'-3 hours')=date('now','-3 hours') THEN courier_pay ELSE 0 END),0) AS today,coalesce(sum(CASE WHEN date(delivered_at,'-3 hours')>=date('now','-3 hours','-6 days') THEN courier_pay ELSE 0 END),0) AS week,coalesce(sum(CASE WHEN strftime('%Y-%m',delivered_at,'-3 hours')=strftime('%Y-%m','now','-3 hours') THEN courier_pay ELSE 0 END),0) AS month,count(CASE WHEN date(delivered_at,'-3 hours')=date('now','-3 hours') THEN 1 END) AS completed_today FROM deliveries WHERE courier_user_id=? AND status='ENTREGUE' AND delivered_at IS NOT NULL",uid);return ok({earnings});
+ }
  if(path==='/api/courier/availability'&&method==='PUT'){await run(db,'UPDATE couriers SET available=? WHERE user_id=?',body.available?1:0,uid);if(!body.available)await run(db,"UPDATE courier_offers SET state='EXPIRED',expires_at=datetime('now') WHERE courier_user_id=? AND state='OPEN'",uid);else {const cfg=await settings(db);if(cfg.mode!=='MANUAL')await processOffers(db,origin)}return ok({ok:true})}
  if(['/api/courier/deliveries','/api/courier/native-offers'].includes(path)&&method==='GET'){
   await ensureCounter(db);
