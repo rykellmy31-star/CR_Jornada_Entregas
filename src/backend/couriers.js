@@ -11,7 +11,28 @@ const err=(error,status=400)=>ok({error},status);
 const changed=r=>Number(r.meta?.changes||0);
 const basePay="CASE c.pay_mode WHEN 'PER_KM' THEN round(c.pay_rate*d.billed_distance_km,2) WHEN 'FIXED' THEN c.pay_rate ELSE 0 END";
 const bonusSql="coalesce((SELECT max(0,round(d.final_delivery_fee-CAST(json_extract(po.price_json,'$.price.total') AS REAL),2)) FROM private_orders po WHERE po.delivery_id=d.id),0)";
-async function payFor(db){return await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")?"("+basePay+")+"+bonusSql:basePay}
+const payoutSchema="CREATE TABLE IF NOT EXISTS courier_private_payout (user_id INTEGER PRIMARY KEY REFERENCES couriers(user_id) ON DELETE CASCADE, mode TEXT NOT NULL CHECK(mode IN ('CONTRACT','FULL','PERCENT','FIXED_FEE','INCLUDED')), fee REAL NOT NULL DEFAULT 0 CHECK(fee>=0 AND (mode!='PERCENT' OR fee<=100)))";
+async function ensurePayout(db){if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='courier_private_payout'"))await db.prepare(payoutSchema).run()}
+function payoutConfig(body,old={}){
+ const mode=body.private_pay_mode??old.private_pay_mode??'CONTRACT';
+ const raw=body.private_fee??old.private_fee??0;
+ const fee=['PERCENT','FIXED_FEE'].includes(mode)?Number(String(raw).replace(',','.')):0;
+ if(!['CONTRACT','FULL','PERCENT','FIXED_FEE','INCLUDED'].includes(mode)||!Number.isFinite(fee)||fee<0||fee>(mode==='PERCENT'?100:100000)||Math.abs(fee*100-Math.round(fee*100))>1e-7)return null;
+ return {mode,fee};
+}
+const savePayout=(db,id,p)=>q(db,"INSERT INTO courier_private_payout(user_id,mode,fee) VALUES(?,?,?) ON CONFLICT(user_id) DO UPDATE SET mode=excluded.mode,fee=excluded.fee",id,p.mode,p.fee);
+const privateExists="EXISTS(SELECT 1 FROM private_orders po WHERE po.delivery_id=d.id)";
+const privateMode="coalesce((SELECT mode FROM courier_private_payout WHERE user_id=c.user_id),'CONTRACT')";
+const privateFee="coalesce((SELECT fee FROM courier_private_payout WHERE user_id=c.user_id),0)";
+const originalFee="max(0,round(d.final_delivery_fee-("+bonusSql+"),2))";
+async function payFor(db){
+ await ensurePayout(db);
+ if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'"))return basePay;
+ return "CASE WHEN "+privateExists+" THEN round((CASE "+privateMode+" WHEN 'FULL' THEN "+originalFee+" WHEN 'PERCENT' THEN max(0,"+originalFee+"-round("+originalFee+"*"+privateFee+"/100,2)) WHEN 'FIXED_FEE' THEN max(0,"+originalFee+"-"+privateFee+") WHEN 'INCLUDED' THEN 0 ELSE ("+basePay+") END)+("+bonusSql+"),2) ELSE ("+basePay+") END";
+}
+async function offerMeta(db){
+ return await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")?privateExists+" AS is_private,"+privateMode+" AS private_pay_mode":"0 AS is_private,'CONTRACT' AS private_pay_mode";
+}
 const dispatchSchema=["CREATE TABLE IF NOT EXISTS courier_dispatch_policy (id INTEGER PRIMARY KEY CHECK(id=1), sound_seconds INTEGER NOT NULL DEFAULT 30, push_seconds INTEGER NOT NULL DEFAULT 120, boost_after_minutes INTEGER NOT NULL DEFAULT 10, suggested_bonus REAL NOT NULL DEFAULT 0.5, custom_bonus INTEGER NOT NULL DEFAULT 1)","INSERT OR IGNORE INTO courier_dispatch_policy(id) VALUES(1)","CREATE TABLE IF NOT EXISTS courier_offer_reminders (offer_id INTEGER PRIMARY KEY REFERENCES courier_offers(id) ON DELETE CASCADE,last_attempt TEXT NOT NULL)"];
 export async function dispatchPolicy(db){
  if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='courier_offer_reminders'"))await db.batch(dispatchSchema.map(s=>db.prepare(s)));
@@ -31,7 +52,7 @@ export async function distribute(db,id){
 }
 export async function processOffers(db,origin){
  if(!await ready(db))return;
- const policy=await dispatchPolicy(db),pay=await payFor(db),dispatch=await settings(db);
+ const policy=await dispatchPolicy(db),pay=await payFor(db),meta=await offerMeta(db),dispatch=await settings(db);
  const old=await all(db,"SELECT DISTINCT delivery_id FROM courier_offers WHERE state='OPEN' AND expires_at<=datetime('now')");
  await run(db,"UPDATE courier_offers SET state='EXPIRED' WHERE state='OPEN' AND (expires_at<=datetime('now') OR NOT EXISTS(SELECT 1 FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.user_id=courier_offers.courier_user_id AND c.available=1 AND u.is_active=1))");
  await run(db,"UPDATE courier_offers SET state='CLOSED' WHERE state='OPEN' AND NOT EXISTS(SELECT 1 FROM deliveries d WHERE d.id=courier_offers.delivery_id AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL)");
@@ -50,9 +71,9 @@ export async function processOffers(db,origin){
  if(dispatch.mode==='FREE')await run(db,"UPDATE courier_offers SET expires_at=datetime('now',?) WHERE state='OPEN' AND expires_at<datetime('now','+120 seconds') AND EXISTS(SELECT 1 FROM deliveries d WHERE d.id=courier_offers.delivery_id AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL)",'+'+Math.max(dispatch.offer_timeout_seconds,180)+' seconds');
  const cfg=await one(db,'SELECT public_base_url FROM api_configurations WHERE id=1');
  const base=String(cfg?.public_base_url||origin||'').replace(/\/$/,'');
- const list=await all(db,"SELECT o.*,c.whatsapp,c.push_enabled,c.whatsapp_enabled,d.order_code,d.billed_distance_km,p.trade_name AS pharmacy_name,"+pay+" AS courier_pay FROM courier_offers o JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id WHERE o.state='OPEN' AND o.expires_at>datetime('now') AND c.available=1 AND u.is_active=1 AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL AND ((c.push_enabled=1 AND NOT EXISTS(SELECT 1 FROM courier_offer_reminders r WHERE r.offer_id=o.id AND r.last_attempt>datetime('now',?))) OR (o.whatsapp_state='PENDING' AND o.whatsapp_at<=datetime('now'))) ORDER BY coalesce((SELECT last_attempt FROM courier_offer_reminders r WHERE r.offer_id=o.id),''),o.id LIMIT 30",'-'+policy.push_seconds+' seconds');
+ const list=await all(db,"SELECT o.*,c.whatsapp,c.push_enabled,c.whatsapp_enabled,d.order_code,d.billed_distance_km,p.trade_name AS pharmacy_name,"+pay+" AS courier_pay,"+meta+" FROM courier_offers o JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id WHERE o.state='OPEN' AND o.expires_at>datetime('now') AND c.available=1 AND u.is_active=1 AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL AND ((c.push_enabled=1 AND NOT EXISTS(SELECT 1 FROM courier_offer_reminders r WHERE r.offer_id=o.id AND r.last_attempt>datetime('now',?))) OR (o.whatsapp_state='PENDING' AND o.whatsapp_at<=datetime('now'))) ORDER BY coalesce((SELECT last_attempt FROM courier_offer_reminders r WHERE r.offer_id=o.id),''),o.id LIMIT 30",'-'+policy.push_seconds+' seconds');
  for(const o of list){
-  const path='/?deliveryId='+o.delivery_id,body=o.pharmacy_name+' • '+Number(o.billed_distance_km).toFixed(1)+' km • R$ '+Number(o.courier_pay).toFixed(2)+' (variável). Abra para aceitar.';
+  const path='/?deliveryId='+o.delivery_id,body=o.pharmacy_name+' • '+Number(o.billed_distance_km).toFixed(1)+' km • '+(Number(o.courier_pay)>0?'Você recebe R$ '+Number(o.courier_pay).toFixed(2):'Sem repasse adicional')+'. Abra para aceitar.';
   if(o.push_enabled&&changed(await run(db,"INSERT INTO courier_offer_reminders(offer_id,last_attempt) SELECT o.id,datetime('now') FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id WHERE o.id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL AND c.available=1 AND c.push_enabled=1 AND u.is_active=1 ON CONFLICT(offer_id) DO UPDATE SET last_attempt=excluded.last_attempt WHERE courier_offer_reminders.last_attempt<=datetime('now',?)",o.id,'-'+policy.push_seconds+' seconds'))){
    let s='SKIPPED';if(o.push_enabled)try{const r=await sendPushToAudience(db,{audience:{userId:o.courier_user_id},notificationType:'OFERTA_ENTREGA',deliveryId:o.delivery_id,payload:{title:'🏍️ Nova entrega '+o.order_code,body,url:path,deliveryId:o.delivery_id,tag:'offer-'+o.delivery_id,urgency:'high',renotify:true,ttl:120}});s=r.sent?'SENT':'FAILED'}catch(e){s='FAILED';console.error(e.message)}
    await run(db,'UPDATE courier_offers SET push_state=? WHERE id=?',s,o.id);
@@ -79,20 +100,21 @@ export async function route(db,{path,method,body,user,origin}){
   return ok({ok:true});
  }
  if(!await ready(db))return err('Migração 0003 pendente no banco D1.',503);
- const policy=await dispatchPolicy(db),pay=await payFor(db);
+ const policy=await dispatchPolicy(db),pay=await payFor(db),meta=await offerMeta(db);
  if(path.startsWith('/api/admin/couriers')){
   if(user.role!=='admin')return err('Acesso negado.',403);
   if(path==='/api/admin/couriers/settings'){
    if(method==='GET')return ok({settings:{...await settings(db),...policy}});
    if(method==='PUT'){const m=body.mode,d=Number(body.whatsapp_delay_seconds),t=Number(body.offer_timeout_seconds);if(!['MANUAL','AUTO','FREE'].includes(m)||!Number.isInteger(d)||!Number.isInteger(t)||d<0||t<30||t>3600||d>=t)return err('Configuração inválida.');const sound=Number(body.sound_seconds??policy.sound_seconds),push=Number(body.push_seconds??policy.push_seconds),after=Number(body.boost_after_minutes??policy.boost_after_minutes),bonus=Number(body.suggested_bonus??policy.suggested_bonus),custom=body.custom_bonus===undefined?policy.custom_bonus:Number(Boolean(body.custom_bonus));if(!Number.isInteger(sound)||sound<15||sound>600||!Number.isInteger(push)||push<120||push>3600||!Number.isInteger(after)||after<1||after>120||!Number.isFinite(bonus)||bonus<0.01||bonus>100||Math.abs(bonus*100-Math.round(bonus*100))>1e-7)return err('Configuração de alertas ou adicional inválida.');await db.batch([q(db,'UPDATE courier_settings SET mode=?,whatsapp_delay_seconds=?,offer_timeout_seconds=? WHERE id=1',m,d,t),q(db,'UPDATE courier_dispatch_policy SET sound_seconds=?,push_seconds=?,boost_after_minutes=?,suggested_bonus=?,custom_bonus=? WHERE id=1',sound,push,after,bonus,custom)]);return ok({ok:true})}
   }
-  if(path==='/api/admin/couriers'&&method==='GET')return ok({couriers:await all(db,"SELECT c.*,u.name,u.username,u.is_active,(SELECT count(*) FROM deliveries d WHERE d.courier_user_id=u.id AND d.status='ENTREGUE') AS completed,(SELECT coalesce(sum(d.courier_pay),0) FROM deliveries d WHERE d.courier_user_id=u.id AND d.status='ENTREGUE') AS earnings FROM couriers c JOIN users u ON u.id=c.user_id ORDER BY u.name"),deliveries:await all(db,"SELECT d.id,d.order_code,d.status,d.courier_user_id,p.trade_name AS pharmacy_name FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.status NOT IN ('ENTREGUE','CANCELADA') ORDER BY d.id DESC")});
+  if(path==='/api/admin/couriers'&&method==='GET')return ok({couriers:await all(db,"SELECT c.*,u.name,u.username,u.is_active,coalesce(r.mode,'CONTRACT') AS private_pay_mode,coalesce(r.fee,0) AS private_fee,(SELECT count(*) FROM deliveries d WHERE d.courier_user_id=u.id AND d.status='ENTREGUE') AS completed,(SELECT coalesce(sum(d.courier_pay),0) FROM deliveries d WHERE d.courier_user_id=u.id AND d.status='ENTREGUE') AS earnings FROM couriers c JOIN users u ON u.id=c.user_id LEFT JOIN courier_private_payout r ON r.user_id=c.user_id ORDER BY u.name"),deliveries:await all(db,"SELECT d.id,d.order_code,d.status,d.courier_user_id,p.trade_name AS pharmacy_name FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.status NOT IN ('ENTREGUE','CANCELADA') ORDER BY d.id DESC")});
   if(path==='/api/admin/couriers'&&method==='POST'){
    const name=String(body.name||'').trim(),username=String(body.username||'').trim().toLowerCase(),password=String(body.password||''),phone=normalizeWhatsAppNumber(body.whatsapp||''),mode=body.pay_mode||'FIXED',rate=Number(String(body.pay_rate??0).replace(',','.'));
    if(!name||!username||password.length<10||!phone||!['FIXED','PER_KM','MONTHLY'].includes(mode)||!Number.isFinite(rate)||rate<0)return err('Informe nome, login, WhatsApp, senha de 10 caracteres e valor válido.');
+   const payout=payoutConfig(body);if(!payout)return err('Repasse particular inválido.');
    if(await one(db,'SELECT id FROM users WHERE lower(username)=?',username))return err('Login já cadastrado.',409);
    const salt=generateSalt(),hash=await hashPassword(password,salt);
-   await db.batch([q(db,"INSERT INTO users(role,pharmacy_id,name,username,password_hash,password_salt,permissions_json) VALUES('pharmacy',NULL,?,?,?,?, '{}')",name,username,hash,salt),q(db,'INSERT INTO couriers(user_id,whatsapp,pay_mode,pay_rate) SELECT id,?,?,? FROM users WHERE username=?',phone,mode,rate,username)]);return ok({ok:true},201);
+   await db.batch([q(db,"INSERT INTO users(role,pharmacy_id,name,username,password_hash,password_salt,permissions_json) VALUES('pharmacy',NULL,?,?,?,?, '{}')",name,username,hash,salt),q(db,'INSERT INTO couriers(user_id,whatsapp,pay_mode,pay_rate) SELECT id,?,?,? FROM users WHERE username=?',phone,mode,rate,username),q(db,'INSERT INTO courier_private_payout(user_id,mode,fee) SELECT id,?,? FROM users WHERE username=?',payout.mode,payout.fee,username)]);return ok({ok:true},201);
   }
   const edit=path.match(/^\/api\/admin\/couriers\/(\d+)$/);
   if(edit&&method==='DELETE'){
@@ -103,16 +125,17 @@ export async function route(db,{path,method,body,user,origin}){
    return ok({ok:true});
   }
   if(edit&&method==='PUT'){
-   const id=Number(edit[1]),old=await one(db,'SELECT c.*,u.name,u.is_active FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.user_id=?',id);
+   const id=Number(edit[1]),old=await one(db,'SELECT c.*,u.name,u.is_active,coalesce(r.mode,'CONTRACT') AS private_pay_mode,coalesce(r.fee,0) AS private_fee FROM couriers c JOIN users u ON u.id=c.user_id LEFT JOIN courier_private_payout r ON r.user_id=c.user_id WHERE c.user_id=?',id);
    if(!old)return err('Entregador não encontrado.',404);
    const name=String(body.name??old.name).trim(),phone=normalizeWhatsAppNumber(body.whatsapp??old.whatsapp),mode=body.pay_mode??old.pay_mode,rate=Number(String(body.pay_rate??old.pay_rate).replace(',','.')),enabled=body.is_active===undefined?old.is_active:Number(Boolean(body.is_active));
    if(!name||!phone||!['FIXED','PER_KM','MONTHLY'].includes(mode)||!Number.isFinite(rate)||rate<0)return err('Dados inválidos.');
+   const payout=payoutConfig(body,old);if(!payout)return err('Repasse particular inválido.');
    if(!enabled&&await one(db,"SELECT id FROM deliveries WHERE courier_user_id=? AND status IN "+active,id))return err('Transfira as entregas em andamento primeiro.',409);
    const s=[q(db,'UPDATE users SET name=?,is_active=? WHERE id=?',name,enabled,id),q(db,'UPDATE couriers SET whatsapp=?,pay_mode=?,pay_rate=?,available=CASE WHEN ?=0 THEN 0 ELSE available END,push_enabled=?,whatsapp_enabled=? WHERE user_id=?',phone,mode,rate,enabled,Number(Boolean(body.push_enabled??old.push_enabled)),Number(Boolean(body.whatsapp_enabled??old.whatsapp_enabled)),id)];
    if(body.password){if(String(body.password).length<10)return err('Senha mínima de 10 caracteres.');const salt=generateSalt();s.push(q(db,'UPDATE users SET password_hash=?,password_salt=? WHERE id=?',await hashPassword(String(body.password),salt),salt,id))}
    if(!enabled||body.password)s.push(q(db,'DELETE FROM sessions WHERE user_id=?',id));
    if(!enabled)s.push(q(db,"UPDATE courier_offers SET state='CLOSED' WHERE courier_user_id=? AND state='OPEN'",id));
-   await db.batch(s);return ok({ok:true});
+   s.push(savePayout(db,id,payout));await db.batch(s);return ok({ok:true});
   }
   const assign=path.match(/^\/api\/admin\/couriers\/assign\/(\d+)$/);
   if(assign&&method==='POST'){
@@ -132,7 +155,7 @@ export async function route(db,{path,method,body,user,origin}){
  if(path==='/api/courier/me'&&method==='GET')return ok({courier:await one(db,'SELECT * FROM couriers WHERE user_id=?',uid)});
  if(path==='/api/courier/availability'&&method==='PUT'){await run(db,'UPDATE couriers SET available=? WHERE user_id=?',body.available?1:0,uid);if(!body.available)await run(db,"UPDATE courier_offers SET expires_at=datetime('now') WHERE courier_user_id=? AND state='OPEN'",uid);else {const cfg=await settings(db);if(cfg.mode!=='MANUAL'){const pending=await all(db,"SELECT id FROM deliveries d WHERE status='AGUARDANDO_ATENDIMENTO' AND courier_user_id IS NULL AND NOT EXISTS(SELECT 1 FROM courier_offers o WHERE o.delivery_id=d.id AND o.state='OPEN') LIMIT 30");for(const d of pending)await distribute(db,d.id);await processOffers(db,origin)}}return ok({ok:true})}
  if(path==='/api/courier/deliveries'&&method==='GET'){
-  const offers=await all(db,"SELECT d.id,d.order_code,d.neighborhood,d.billed_distance_km,p.trade_name AS pharmacy_name,"+pay+" AS courier_pay,o.expires_at FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id JOIN couriers c ON c.user_id=o.courier_user_id WHERE o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status=? AND d.courier_user_id IS NULL AND c.available=1",uid,P);
+  const offers=await all(db,"SELECT d.id,d.order_code,d.neighborhood,d.billed_distance_km,p.trade_name AS pharmacy_name,"+pay+" AS courier_pay,"+meta+",o.expires_at FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id JOIN couriers c ON c.user_id=o.courier_user_id WHERE o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status=? AND d.courier_user_id IS NULL AND c.available=1",uid,P);
   const deliveries=await all(db,'SELECT d.id,d.order_code,d.status,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.complement,d.reference_point,d.payment_method,d.merchandise_value,d.change_needed,d.origin_lat,d.origin_lng,d.dest_lat,d.dest_lng,d.courier_pay,p.trade_name AS pharmacy_name,p.street AS pharmacy_street,p.address_number AS pharmacy_number FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.courier_user_id=? ORDER BY d.id DESC LIMIT 100',uid);
   if(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")){
    for(const d of deliveries){const p=await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',d.id);if(p){d.private_pickup=p;d.pharmacy_street=p.pickup_address;d.pharmacy_number='';const fee=await one(db,'SELECT final_delivery_fee FROM deliveries WHERE id=?',d.id);d.private_delivery_fee=fee.final_delivery_fee;}}
@@ -143,7 +166,8 @@ export async function route(db,{path,method,body,user,origin}){
  if(accept&&method==='POST'){
   const id=Number(accept[1]),d=await one(db,'SELECT * FROM deliveries WHERE id=?',id);
   if(!d)return err('Entrega não encontrada.',404);
-  if(!changed(await run(db,"UPDATE deliveries AS d SET courier_user_id=?,courier_pay=(SELECT "+pay+" FROM couriers c WHERE c.user_id=?),status='ENTREGA_ACEITA',accepted_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND status=? AND courier_user_id IS NULL AND EXISTS(SELECT 1 FROM courier_offers o JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id WHERE o.delivery_id=d.id AND o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND c.available=1 AND u.is_active=1)",uid,uid,id,P,uid)))return err('Oferta encerrada ou aceita por outro motoboy.',409);
+  const expected=body?.expected_pay===undefined?null:Number(body.expected_pay);if(expected!==null&&(!Number.isFinite(expected)||expected<0))return err('Valor de aceite inválido.');
+  if(!changed(await run(db,"UPDATE deliveries AS d SET courier_user_id=?,courier_pay=(SELECT "+pay+" FROM couriers c WHERE c.user_id=?),status='ENTREGA_ACEITA',accepted_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND status=? AND courier_user_id IS NULL AND EXISTS(SELECT 1 FROM courier_offers o JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id WHERE o.delivery_id=d.id AND o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND c.available=1 AND u.is_active=1) AND (? IS NULL OR round((SELECT "+pay+" FROM couriers c WHERE c.user_id=?),2)=?)",uid,uid,id,P,uid,expected,uid,expected)))return err('Oferta encerrada, aceita por outro motoboy ou valor alterado. Atualize a lista.',409);
   await run(db,"UPDATE courier_offers SET state=CASE WHEN courier_user_id=? THEN 'ACCEPTED' ELSE 'CLOSED' END WHERE delivery_id=? AND state='OPEN'",uid,id);await notify(db,d,user,'ENTREGA_ACEITA');return ok({ok:true});
  }
  const st=path.match(/^\/api\/courier\/deliveries\/(\d+)\/status$/);

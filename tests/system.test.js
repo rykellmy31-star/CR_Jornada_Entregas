@@ -1795,8 +1795,18 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  await processOffers(local,'http://test.local');
  const renewed=await local.prepare("SELECT count(*) AS total FROM courier_offers o JOIN courier_offer_reminders r ON r.offer_id=o.id WHERE o.delivery_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND r.last_attempt>datetime('now','-1 minute')").bind(id).first();assert.equal(renewed.total,2);
  const offered=await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token);assert.equal(offered.data.offers.find(x=>x.id===id).courier_pay,1);
- const accepts=await Promise.all(couriers.map(l=>call('POST','/api/courier/deliveries/'+id+'/accept',{},l.data.token)));assert.deepEqual(accepts.map(x=>x.status).sort(),[200,409]);
- assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=?').bind(id).first()).courier_pay,1);
+ const courierId=couriers[0].data.user.id;
+ for(const [mode,fee,expected] of [['FULL',0,7],['PERCENT',10,6.4],['FIXED_FEE',0.5,6.5],['INCLUDED',0,1],['FIXED_FEE',100,1]]){
+  const edit=await call('PUT','/api/admin/couriers/'+courierId,{private_pay_mode:mode,private_fee:fee},token);assert.equal(edit.status,200,JSON.stringify(edit.data));
+  const view=await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token);assert.equal(view.data.offers.find(x=>x.id===id).courier_pay,expected);
+ }
+ assert.equal((await call('PUT','/api/admin/couriers/'+courierId,{private_pay_mode:'PERCENT',private_fee:101},token)).status,400);
+ for(const l of couriers)assert.equal((await call('PUT','/api/admin/couriers/'+l.data.user.id,{private_pay_mode:'PERCENT',private_fee:10},token)).status,200);
+ assert.equal((await call('POST','/api/courier/deliveries/'+id+'/accept',{expected_pay:1},couriers[0].data.token)).status,409);
+ const accepts=await Promise.all(couriers.map(l=>call('POST','/api/courier/deliveries/'+id+'/accept',{expected_pay:6.4},l.data.token)));assert.deepEqual(accepts.map(x=>x.status).sort(),[200,409]);
+ assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=?').bind(id).first()).courier_pay,6.4);
+ await call('PUT','/api/admin/couriers/'+courierId,{private_pay_mode:'FULL'},token);
+ assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=?').bind(id).first()).courier_pay,6.4);
  assert.equal((await call('POST','/api/guest/boost',{token:simpleOrder.data.tracking_token,extra:1,expected_total:7})).status,409);
  await processOffers(local,'http://test.local');
  assert.equal((await local.prepare("SELECT count(*) AS total FROM courier_offers WHERE delivery_id=? AND state='OPEN'").bind(id).first()).total,0);
