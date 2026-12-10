@@ -73,6 +73,7 @@ cat > "$ROOT/nginx.conf" <<EOF
 worker_processes 1;
 events { worker_connections 128; }
 http {
+ map_hash_bucket_size 256;
  access_log off;
  error_log /dev/stderr warn;
  server_tokens off;
@@ -102,7 +103,7 @@ if ! docker container inspect "$PROXY" >/dev/null 2>&1; then
  docker run -d --name "$PROXY" --restart unless-stopped --network "$NET" \
   --memory=96m --memory-swap=96m --cpus=.5 --log-opt max-size=5m --log-opt max-file=2 \
   -p "127.0.0.1:$PORT:8080" -v "$ROOT/nginx.conf:/etc/nginx/nginx.conf:ro" "$NGINX" >/dev/null
-else docker start "$PROXY" >/dev/null; docker exec "$PROXY" nginx -s reload; fi
+else docker restart "$PROXY" >/dev/null; fi
 verify(){
  local url="$1" result
  result=$(curl -fsS --max-time 15 -H "Authorization: Bearer $KEY" "$url$ROUTE") || return 1
