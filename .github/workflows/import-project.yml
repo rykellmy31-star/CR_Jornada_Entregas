@@ -14,7 +14,7 @@ jobs:
       - name: Extrair projeto
         run: |
           unzip -t CR-Jornada-Entregas-FINAL.zip
-          unzip -o CR-Jornada-Entregas-FINAL.zip
+          unzip -o CR-Jornada-Entregas-FINAL.zip -x '.github/workflows/*'
           test -f package.json
           git add -A
           git config user.name 'github-actions[bot]'
