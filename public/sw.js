@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.1.0';
+const SW_VERSION = '2.1.1';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -21,6 +21,7 @@ const STATIC_ASSETS = [
   '/offline.html',
   '/styles.css',
   '/app.js',
+  '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
   '/icons/icon-192.png',
