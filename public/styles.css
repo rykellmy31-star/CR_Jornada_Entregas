@@ -886,3 +886,18 @@ html, body {
 .private-map { min-height:220px; height:240px; margin:8px 0; }
 [hidden] { display:none !important; }
 @media(max-width:380px){.private-band-row{grid-template-columns:1fr 1fr}.private-band-row button{grid-column:1/-1}}
+
+.simple-order{max-width:680px;margin:0 auto}
+.simple-stop{padding-bottom:16px;margin-bottom:14px;border-bottom:1px solid var(--border-color)}
+.simple-stop h3{font-size:1.13rem;margin:0 0 9px}
+.simple-address,.simple-location,.simple-counter{display:flex;align-items:center;gap:8px}
+.simple-address input{flex:1;min-width:0}
+.simple-location{justify-content:space-between;margin:5px 0 10px;flex-wrap:wrap}
+.simple-location .btn{font-size:.78rem}
+.simple-result{display:block;text-align:left;white-space:normal;width:100%;margin-top:5px}
+.simple-stop .form-group{margin-bottom:0}
+.simple-counter{max-width:190px;margin:5px 0 14px}
+.simple-counter input{text-align:center;min-width:0}
+.simple-counter .btn{min-width:42px}
+.simple-price{text-align:center;padding:12px;border:1px solid var(--border-color);border-radius:12px}
+.simple-price h2{margin:5px 0 10px}

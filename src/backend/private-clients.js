@@ -1,5 +1,5 @@
 import {generateSalt,hashPassword,generateSessionToken} from './crypto.js';
-import {calculateFullStreetRoute} from './maps.js';
+import {calculateFullStreetRoute,searchAddresses} from './maps.js';
 import {enqueueWhatsAppNotification} from './whatsapp.js';
 import {sendPushToAudience} from './push.js';
 import {distribute,processOffers} from './couriers.js';
@@ -83,7 +83,7 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   const p=JSON.parse(c.pricing_json);
   return json({enabled:true,approved:true,pricing:{max_packages:p.max_packages,max_weight_kg:p.max_weight_kg,max_km:p.max_km}});
  }
- if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track'].includes(path))return err('Rota não encontrada.',404);
+ if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track','/api/guest/address'].includes(path))return err('Rota não encontrada.',404);
  if(!await privateReady(db))return err('Serviço indisponível.',503);
  if(path==='/api/guest/track'){
   const token=str(body.token,100);
@@ -94,11 +94,17 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   return d?json({delivery:d}):err('Pedido não encontrado.',404);
  }
  if(!await guestEnabled(db))return err('Pedidos sem cadastro indisponíveis.',403);
+ if(path==='/api/guest/address'){
+  if(!await guestLimit(db,'address',ip,30))return err('Muitas buscas. Tente novamente mais tarde.',429);
+  const query=str(body.address,160);if(query.length<3)return err('Informe o endereço.');
+  const city=await one(db,'SELECT city_default,state_default FROM api_configurations WHERE id=1');
+  return json(await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA'));
+ }
  const u=await guestUser(db,true);if(!u)return err('Serviço indisponível.',503);
  if(path==='/api/guest/quote'){
-  const p=phone(body.pickup_phone);if(!p)return err('Informe um WhatsApp válido para contato.');
+  const p=phone(body.pickup_phone);
   await run(db,"DELETE FROM private_registration_limits WHERE expires_at<=datetime('now')");
-  if(!await guestLimit(db,'quote-ip',ip,30)||!await guestLimit(db,'quote-phone',p,12))return err('Muitas cotações. Tente mais tarde.',429);
+  if(!await guestLimit(db,'quote-ip',ip,30)||(p&&!await guestLimit(db,'quote-phone',p,12)))return err('Muitas cotações. Tente mais tarde.',429);
  }else{
   const key=str(body.quote_id,100);if(!/^crj_[0-9a-f]{64}$/.test(key))return err('Cotação inválida.');
   const existing=await one(db,'SELECT d.id,d.order_code FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+key,u.id);
@@ -106,7 +112,7 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
   const quote=await one(db,"SELECT details_json FROM private_quotes WHERE id=? AND user_id=? AND expires_at>datetime('now')",key,u.id);
   if(!quote)return err('Cotação expirada. Calcule novamente.',409);
   const phone=JSON.parse(quote.details_json).d.pickup_phone;
-  if(!await guestLimit(db,'order-ip',ip,10)||!await guestLimit(db,'order-phone',phone,5))return err('Limite de pedidos avulsos atingido. Tente mais tarde.',429);
+  if(!await guestLimit(db,'order-ip',ip,10)||(phone&&!await guestLimit(db,'order-phone',phone,5)))return err('Limite de pedidos avulsos atingido. Tente mais tarde.',429);
  }
  return privateRoute(db,{path:path.replace('/api/guest/','/api/private/'),method,body,user:{...u,role:'private_client'},origin,guest:true});
 }
@@ -144,12 +150,19 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false}
   return json({orders:list});
  }
  if(!profile.approved||(!c.enabled&&!path.endsWith('/cancel')))return err('Novas solicitações indisponíveis. Aguarde a aprovação ou contate o administrador.',403);
+ if(path==='/api/private/address'&&method==='POST'){
+  if(!await guestLimit(db,'client-address',user.id,40))return err('Muitas buscas. Tente mais tarde.',429);
+  const query=str(body.address,160);if(query.length<3)return err('Informe o endereço.');
+  const city=await one(db,'SELECT city_default,state_default FROM api_configurations WHERE id=1');return json(await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA'));
+ }
  if(path==='/api/private/quote'&&method==='POST'){
   try{
-   const p=JSON.parse(c.pricing_json),count=checkNum(body.count,1,p.max_packages),weight=checkNum(body.weight,0.1,p.max_weight_kg),size=body.size;
+   const p=JSON.parse(c.pricing_json),count=checkNum(body.count,1,p.max_packages),simple=body.size===undefined&&body.weight===undefined&&body.package_description===undefined,weight=simple?0:checkNum(body.weight,0.1,p.max_weight_kg),size=simple?'SMALL':body.size;
    if(!Number.isInteger(count)||!['SMALL','MEDIUM','LARGE'].includes(size))throw Error('Pacotes inválidos.');
-   const d={pickup_address:str(body.pickup_address),pickup_contact:str(body.pickup_contact,100),pickup_phone:phone(body.pickup_phone),street:str(body.street),address_number:str(body.address_number,30)||'S/N',neighborhood:str(body.neighborhood,80),customer_name:str(body.customer_name,100),customer_phone:phone(body.customer_phone),package_description:str(body.package_description,180),count,weight,size,payment_method:['PIX','DINHEIRO'].includes(body.payment_method)?body.payment_method:'PIX',originLat:checkNum(body.originLat,-90,90),originLng:checkNum(body.originLng,-180,180),destLat:checkNum(body.destLat,-90,90),destLng:checkNum(body.destLng,-180,180)};
-   if(!d.pickup_address||!d.pickup_contact||!d.pickup_phone||!d.street||!d.customer_name||!d.customer_phone||!d.package_description)throw Error('Preencha coleta, entrega, contatos e conteúdo da encomenda.');
+   const d={pickup_address:str(body.pickup_address),pickup_contact:str(body.pickup_contact,100),pickup_phone:phone(body.pickup_phone),street:str(body.street),address_number:str(body.address_number,30)||'S/N',neighborhood:str(body.neighborhood,80),customer_name:str(body.customer_name,100),customer_phone:phone(body.customer_phone),package_description:str(body.package_description,180),count,weight,size,payment_method:['PIX','DINHEIRO'].includes(body.payment_method)?body.payment_method:'A_COMBINAR',originLat:checkNum(body.originLat,-90,90),originLng:checkNum(body.originLng,-180,180),destLat:checkNum(body.destLat,-90,90),destLng:checkNum(body.destLng,-180,180)};
+   if(!d.pickup_address||!d.pickup_contact||!d.street||!d.customer_name)throw Error('Informe os endereços e os nomes de quem entrega e recebe.');
+   if(!guest&&!d.pickup_phone)d.pickup_phone=profile.phone||'';
+   if(simple)d.size='UNSPECIFIED';
    const center=await one(db,'SELECT default_lat,default_lng FROM api_configurations WHERE id=1');
    if(center&&[[d.originLat,d.originLng],[d.destLat,d.destLng]].some(([lat,lng])=>Math.abs(lat-center.default_lat)>0.25||Math.abs(lng-center.default_lng)>0.25))throw Error('Endereço fora da região atendida.');
    await run(db,"DELETE FROM private_quotes WHERE expires_at<=datetime('now') AND user_id=?",user.id);

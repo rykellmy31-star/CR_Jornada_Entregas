@@ -155,6 +155,7 @@ export const PAYMENT_LABELS = {
   PIX: 'Pix',
   CARTAO_CREDITO: 'Cartão de crédito',
   CARTAO_DEBITO: 'Cartão de débito',
+  A_COMBINAR: 'A combinar',
   JA_PAGO: 'Já pago'
 };
 

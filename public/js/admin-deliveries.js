@@ -247,7 +247,7 @@ export async function openDetailModal(deliveryId, root) {
         <span class="status-badge status-ENTREGA_ACEITA">${esc(BILLING_LABELS[d.billing_mode] || d.billing_mode)}</span>
       </div>
 
-      ${d.private_pickup?`<div class="card" style="margin:12px 0"><div class="card-body"><strong>Ponto de coleta</strong><p>${esc(d.private_pickup.pickup_address)}</p><p>${esc(d.private_pickup.pickup_contact)} · ${esc(d.private_pickup.pickup_phone)}</p><p>${d.private_pickup.package_count} pacote(s) · ${esc(d.private_pickup.package_size)} · ${d.private_pickup.weight_kg} kg</p><p>${esc(d.private_pickup.package_description)}</p><a class="btn btn-outline btn-sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.origin_lat+','+d.origin_lng)}" target="_blank" rel="noopener">Mapa da coleta</a></div></div>`:''}
+      ${d.private_pickup?`<div class="card" style="margin:12px 0"><div class="card-body"><strong>Ponto de coleta</strong><p>${esc(d.private_pickup.pickup_address)}</p><p>${esc(d.private_pickup.pickup_contact)}${d.private_pickup.pickup_phone?' · '+esc(d.private_pickup.pickup_phone):''}</p><p>${d.private_pickup.package_count} pacote(s)${d.private_pickup.weight_kg>0?' · '+d.private_pickup.weight_kg+' kg':''}</p><p>${esc(d.private_pickup.package_description)}</p><a class="btn btn-outline btn-sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.origin_lat+','+d.origin_lng)}" target="_blank" rel="noopener">Mapa da coleta</a></div></div>`:''}
       <div class="form-grid">
         <div><div class="kpi-label">Cliente</div><div style="font-weight:700">${esc(d.customer_name)}</div>
              <div class="form-hint">${esc(d.customer_phone || 'Sem telefone')}</div></div>
