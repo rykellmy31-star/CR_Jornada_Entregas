@@ -1912,10 +1912,18 @@ assert.equal(orders.data.orders[0].final_delivery_fee,6);
  const goffer=(await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token)).data.offers.find(x=>x.id===guestId);
  assert.equal(goffer.customer_total,4.5);assert.equal(goffer.courier_pay,4.1);
  const counter=await call('POST','/api/courier/deliveries/'+guestId+'/counter',{desired_pay:5.1,expected_pay:4.1,expected_total:4.5},couriers[0].data.token);assert.equal(counter.status,201,JSON.stringify(counter.data));
+ const waiting=(await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token)).data.offers.find(x=>x.id===guestId);assert.equal(waiting.counter_state,'PENDING');
+ assert.equal((await call('GET','/api/courier/native-offers',undefined,couriers[0].data.token)).data.offers.some(x=>x.id===guestId),false);
+ assert.equal((await call('GET','/api/courier/native-offers',undefined,couriers[1].data.token)).data.offers.some(x=>x.id===guestId),true);
+ await local.prepare("DELETE FROM courier_offer_reminders WHERE offer_id IN (SELECT id FROM courier_offers WHERE delivery_id=? AND courier_user_id=?)").bind(guestId,couriers[0].data.user.id).run();await processOffers(local,'http://test.local');
+ assert.equal(await local.prepare("SELECT r.offer_id FROM courier_offer_reminders r JOIN courier_offers o ON o.id=r.offer_id WHERE o.delivery_id=? AND o.courier_user_id=?").bind(guestId,couriers[0].data.user.id).first(),null);
+
  const gtrack=await call('POST','/api/guest/track',{token:guest.data.tracking_token});assert.equal(gtrack.data.delivery.final_delivery_fee,4.5);const prop=gtrack.data.delivery.counteroffers[0];assert.equal(prop.proposed_total,5.5);
  assert.equal((await call('POST','/api/guest/counter',{token:simpleOrder.data.tracking_token,proposal_id:prop.id,decision:'accept',expected_total:5.5})).status,409);
  assert.equal((await call('POST','/api/guest/counter',{token:guest.data.tracking_token,proposal_id:prop.id,decision:'reject'})).status,200);
  assert.equal((await call('POST','/api/guest/track',{token:guest.data.tracking_token})).data.delivery.counteroffers.length,0);
+ assert.equal((await call('GET','/api/courier/native-offers',undefined,couriers[0].data.token)).data.offers.find(x=>x.id===guestId).counter_state,'REJECTED');
+
  const retryBody={desired_pay:4.6,expected_pay:4.1,expected_total:4.5};
  const retryPath='/api/courier/deliveries/'+guestId+'/counter';
  const retryToken=couriers[0].data.token;

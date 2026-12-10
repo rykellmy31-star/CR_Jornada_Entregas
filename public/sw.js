@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.26';
+const SW_VERSION = '2.4.27';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,10 +19,10 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.26',
-  '/app.js?v=2.4.26',
-  '/js/couriers.js?v=2.4.26',
-  '/js/courier-map.js?v=2.4.26',
+  '/styles.css?v=2.4.27',
+  '/app.js?v=2.4.27',
+  '/js/couriers.js?v=2.4.27',
+  '/js/courier-map.js?v=2.4.27',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
