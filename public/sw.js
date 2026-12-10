@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.3.1';
+const SW_VERSION = '2.3.2';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 

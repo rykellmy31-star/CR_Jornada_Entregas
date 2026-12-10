@@ -351,6 +351,10 @@ async function boot() {
     await privateClients.renderGuestTracking(app.querySelector('#guest-track-root'),tracking,()=>boot());
     return;
   }
+  if(new URLSearchParams(location.search).get('solicitar')==='1'){
+    await privateClients.renderGuestRequest(()=>{history.replaceState(null,'','/');boot()});
+    return;
+  }
   if (!state.token) {
     await renderAuth((user) => {
       state.user = user;
