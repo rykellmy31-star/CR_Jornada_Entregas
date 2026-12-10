@@ -1,3 +1,4 @@
+import {deliveryChat,chatSummary} from './delivery-chat.js';
 import {courierApproachRoute,calculateFullStreetRoute} from './maps.js';
 import {generateSalt,hashPassword} from './crypto.js';
 import {sendPushToAudience} from './push.js';
@@ -227,6 +228,11 @@ export async function route(db,{path,method,body,user,origin}){
  }
  if(user.role!=='courier')return err('Acesso negado.',403);
  const uid=user.id;
+ const chat=path.match(/^\/api\/courier\/deliveries\/(\d+)\/chat$/);
+ if(chat&&method==='POST'){
+  if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'"))return err('Entrega não encontrada.',404);
+  return deliveryChat(db,{id:Number(chat[1]),side:'courier',userId:uid,body});
+ }
  const previewRoute=path.match(/^\/api\/courier\/deliveries\/(\d+)\/route-preview$/);
  if(previewRoute&&method==='POST'){
   const id=Number(previewRoute[1]),lat=body.lat,lng=body.lng,accuracy=body.accuracy;
@@ -280,7 +286,7 @@ export async function route(db,{path,method,body,user,origin}){
   if(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")){
    for(const d of deliveries){const p=await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',d.id);if(p){d.private_pickup=p;d.pharmacy_street=p.pickup_address;d.pharmacy_number='';d.private_delivery_fee=d.final_delivery_fee;}}
   }
-  for(const d of deliveries)delete d.final_delivery_fee;
+  for(const d of deliveries){if(d.private_pickup)d.chat=await chatSummary(db,d,'courier');delete d.final_delivery_fee;}
   return ok({offers,deliveries,sound_seconds:policy.sound_seconds});
  }
  const counter=path.match(/^\/api\/courier\/deliveries\/(\d+)\/counter$/);

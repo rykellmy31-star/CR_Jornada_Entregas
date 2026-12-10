@@ -1951,3 +1951,10 @@ test('crédito do desenvolvedor aparece no rodapé e no menu',()=>{const app=fs.
 
 
 test('configuração nativa limita valores e rejeita perfis inválidos',async()=>{const {nativePreferences,NATIVE_DEFAULTS}=await import('../src/backend/couriers.js');assert.deepEqual(nativePreferences(),NATIVE_DEFAULTS);assert.equal(nativePreferences({gps_capture_seconds:5,tone:'gentle'}).tone,'gentle');for(const b of [{gps_moving_seconds:1},{gps_stopped_seconds:90},{online_color:'url(foo)'},{tone:'https://bad'},{bubble_top:'xxxxxxxxxxx'},{offer_title:'bad\ntext'}])assert.throws(()=>nativePreferences(b));});
+
+
+test('chat de entrega: somente participantes, mensagens idempotentes e encerramento',async()=>{
+ const {deliveryChat}=await import('../src/backend/delivery-chat.js');const row=await db.prepare("SELECT d.id,d.status,d.courier_user_id,p.user_id FROM deliveries d JOIN private_orders p ON p.delivery_id=d.id WHERE d.courier_user_id IS NOT NULL LIMIT 1").first();assert.ok(row);await db.prepare("UPDATE deliveries SET status='ENTREGA_ACEITA' WHERE id=?").bind(row.id).run();
+ const client={id:row.id,side:'client',userId:row.user_id};const courier={id:row.id,side:'courier',userId:row.courier_user_id};const send={action:'send',message:'Portão azul',nonce:'test_nonce_123456789'};
+ try{assert.equal((await deliveryChat(db,{...courier,userId:-1,body:{action:'read'}})).status,404);assert.equal((await deliveryChat(db,{...client,userId:-1,body:send})).status,404);assert.equal((await deliveryChat(db,{...client,body:send})).status,200);assert.equal((await deliveryChat(db,{...client,body:send})).status,200);const {messages}=await (await deliveryChat(db,{...courier,body:{action:'read'}})).json();assert.equal(messages.filter(m=>m.body==='Portão azul').length,1);await db.prepare("UPDATE deliveries SET status='ENTREGUE' WHERE id=?").bind(row.id).run();assert.equal((await deliveryChat(db,{...client,body:send})).status,409);}finally{await db.prepare('DELETE FROM delivery_chat_messages WHERE delivery_id=?').bind(row.id).run();await db.prepare('UPDATE deliveries SET status=? WHERE id=?').bind(row.status,row.id).run();}
+});

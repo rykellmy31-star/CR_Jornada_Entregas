@@ -1,3 +1,4 @@
+import {deliveryChat,chatSummary} from './delivery-chat.js';
 import {generateSalt,hashPassword,generateSessionToken} from './crypto.js';
 import {calculateFullStreetRoute,searchAddresses,reverseAddress} from './maps.js';
 import {enqueueWhatsAppNotification} from './whatsapp.js';
@@ -83,7 +84,7 @@ export async function guestRoute(db,{path,method,body,origin,ip,onOfferChange}){
   const p=JSON.parse(c.pricing_json);
   return json({enabled:true,approved:true,pricing:{max_packages:p.max_packages,max_weight_kg:p.max_weight_kg,max_km:p.max_km}});
  }
- if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track','/api/guest/address','/api/guest/reverse','/api/guest/cancel','/api/guest/boost','/api/guest/counter'].includes(path))return err('Rota não encontrada.',404);
+ if(method!=='POST'||!['/api/guest/quote','/api/guest/orders','/api/guest/track','/api/guest/chat','/api/guest/address','/api/guest/reverse','/api/guest/cancel','/api/guest/boost','/api/guest/counter'].includes(path))return err('Rota não encontrada.',404);
  if(!await privateReady(db))return err('Serviço indisponível.',503);
  if(path==='/api/guest/counter'){
   const token=str(body.token,100);if(!/^crj_[0-9a-f]{64}$/.test(token))return err('Link inválido.',404);
@@ -110,13 +111,21 @@ export async function guestRoute(db,{path,method,body,origin,ip,onOfferChange}){
   if(!d)return err('Pedido não encontrado.',404);
   return cancelPrivateOrder(db,d.id,u.id,'Cliente avulso',d.status);
  }
+ if(path==='/api/guest/chat'){
+  const token=str(body.token,100);if(!/^crj_[0-9a-f]{64}$/.test(token))return err('Link inválido.',404);
+  if(!await guestLimit(db,'chat-ip',ip,3600)||!await guestLimit(db,'chat-token',token,1500))return err('Muitas consultas.',429);
+  const u=await guestUser(db);if(!u)return err('Pedido não encontrado.',404);
+  const d=await one(db,'SELECT d.id FROM deliveries d JOIN private_orders p ON p.delivery_id=d.id WHERE d.idempotency_key=? AND p.user_id=?','PRIVATE_'+token,u.id);
+  if(!d)return err('Pedido não encontrado.',404);
+  return deliveryChat(db,{id:d.id,side:'client',userId:u.id,token,body});
+ }
  if(path==='/api/guest/track'){
   const token=str(body.token,100);
   if(!/^crj_[0-9a-f]{64}$/.test(token))return err('Link inválido.',404);
-  if(!await guestLimit(db,'track',ip,360))return err('Muitas consultas. Tente mais tarde.',429);
+  if(!await guestLimit(db,'track',ip,3600)||!await guestLimit(db,'track-token',token,1000))return err('Muitas consultas. Tente mais tarde.',429);
   const u=await guestUser(db);if(!u)return err('Pedido não encontrado.',404);
   const d=await one(db,'SELECT d.id,d.order_code,d.status,d.final_delivery_fee,d.billed_distance_km,d.created_at,d.updated_at FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+token,u.id);
-  return d?json({delivery:{...d,...await boostInfo(db,d),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d)}}):err('Pedido não encontrado.',404);
+  return d?json({delivery:{...d,...await boostInfo(db,d),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d),chat:await chatSummary(db,d,'client')}}):err('Pedido não encontrado.',404);
  }
  if(!await guestEnabled(db))return err('Pedidos sem cadastro indisponíveis.',403);
  if(path==='/api/guest/reverse'){
@@ -224,8 +233,10 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
  if(path==='/api/private/me'&&method==='GET')return json({approved:!!profile.approved,enabled:!!c.enabled,pricing:JSON.parse(c.pricing_json)});
  if(path==='/api/private/orders'&&method==='GET'){
   const list=await all(db,'SELECT d.id,d.order_code,d.status,d.street,d.address_number,d.neighborhood,d.customer_name,d.final_delivery_fee,d.billed_distance_km,d.created_at,o.pickup_address,o.package_count,o.package_size FROM private_orders o JOIN deliveries d ON d.id=o.delivery_id WHERE o.user_id=? ORDER BY d.id DESC LIMIT 100',user.id);
-  const policy=await dispatchPolicy(db);const enriched=await Promise.all(list.map(async d=>({...d,...await boostInfo(db,d,policy),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d)})));return json({orders:enriched});
+  const policy=await dispatchPolicy(db);const enriched=await Promise.all(list.map(async d=>({...d,...await boostInfo(db,d,policy),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d),chat:await chatSummary(db,d,'client')})));return json({orders:enriched});
  }
+ const chat=path.match(/^\/api\/private\/orders\/(\d+)\/chat$/);
+ if(chat&&method==='POST'){if(!profile?.approved)return err('Acesso negado.',403);return deliveryChat(db,{id:Number(chat[1]),side:'client',userId:user.id,body});}
  const counter=path.match(/^\/api\/private\/orders\/(\d+)\/counter$/);
  if(counter&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return decideCounter(db,Number(counter[1]),user.id,Number(body.proposal_id),body.decision,body.expected_total)}
  const boost=path.match(/^\/api\/private\/orders\/(\d+)\/boost$/);

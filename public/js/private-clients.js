@@ -1,3 +1,4 @@
+import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.16';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.12';
 import {freshPosition} from './fresh-location.js';
@@ -130,7 +131,7 @@ function boostModal(d,endpoint,body,refresh){
 }
 const liveMaps=new Map();
 const trackingTime=t=>{const raw=String(t?.courier?.updated_at||'').replace(' ','T');const n=Date.parse(raw.endsWith('Z')?raw:raw+'Z');return Number.isFinite(n)?n:null};
-const trackingLabel=t=>{const at=trackingTime(t);return t?.courier&&at!==null&&Date.now()-at<=90000?'Última posição às '+new Date(at).toLocaleTimeString('pt-BR',{timeZone:'America/Bahia',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Aguardando localização atualizada do entregador.'};
+const trackingLabel=t=>{const at=trackingTime(t);return t?.courier&&at!==null&&Date.now()-at<=90000?'Atualização automática · GPS às '+new Date(at).toLocaleTimeString('pt-BR',{timeZone:'America/Bahia',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Aguardando localização atualizada do entregador.'};
 function trackingMarkup(d){
  if(!d.tracking)return '';
  return '<section class="cr-live"><div class="cr-live-head"><strong>Acompanhe sua entrega</strong><span class="cr-live-badge">● GPS</span></div><p class="form-hint" data-live-status="'+Number(d.id)+'">'+esc(trackingLabel(d.tracking))+'</p><div class="private-map map-box cr-live-map" data-live-map="'+Number(d.id)+'"></div><div class="cr-live-footer"><span>🟢 Coleta</span><span>🔴 Destino</span><span>🏍️ Entregador</span><button class="btn btn-outline btn-sm" data-live-center="'+Number(d.id)+'" type="button">Centralizar</button></div></section>';
@@ -190,8 +191,8 @@ function markTrackingUnavailable(root){
 async function orders(root){
  const data=await api('/api/private/orders');
  const saved=preserveMaps(root);
- root.innerHTML='<div class="card"><div class="card-header"><div class="card-title">Minhas encomendas</div><button class="btn btn-outline btn-sm" id="orders-refresh">Atualizar</button></div><div class="card-body">'+(data.orders.length?data.orders.map(d=>'<article class="courier-list-item"><div class="courier-list-main"><strong>'+esc(d.order_code)+'</strong> '+statusBadge(d.status)+'<p>Coleta: '+esc(d.pickup_address)+'</p><p>Entrega: '+esc(d.street)+' '+esc(d.address_number)+' · '+esc(d.neighborhood)+'</p><p>'+d.package_count+' pacote(s) · '+money(d.final_delivery_fee)+'</p>'+counterCards(d)+trackingMarkup(d)+'</div>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<div class="courier-list-actions">'+boostButton(d,'data-boost="'+d.id+'"')+'<button class="btn btn-danger btn-sm" data-cancel="'+d.id+'">Cancelar</button></div>':'')+'</article>').join(''):emptyState('Nenhuma encomenda solicitada.'))+'</div></div>';
- restoreMaps(root,saved);mountTracking(root,data.orders);
+ root.innerHTML='<div class="card"><div class="card-header"><div class="card-title">Minhas encomendas</div><button class="btn btn-outline btn-sm" id="orders-refresh">Atualizar</button></div><div class="card-body">'+(data.orders.length?data.orders.map(d=>'<article class="courier-list-item"><div class="courier-list-main"><strong>'+esc(d.order_code)+'</strong> '+statusBadge(d.status)+'<p>Coleta: '+esc(d.pickup_address)+'</p><p>Entrega: '+esc(d.street)+' '+esc(d.address_number)+' · '+esc(d.neighborhood)+'</p><p>'+d.package_count+' pacote(s) · '+money(d.final_delivery_fee)+'</p>'+counterCards(d)+trackingMarkup(d)+chatButton(d)+'</div>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<div class="courier-list-actions">'+boostButton(d,'data-boost="'+d.id+'"')+'<button class="btn btn-danger btn-sm" data-cancel="'+d.id+'">Cancelar</button></div>':'')+'</article>').join(''):emptyState('Nenhuma encomenda solicitada.'))+'</div></div>';
+ restoreMaps(root,saved);mountTracking(root,data.orders);bindChat(root,id=>'/api/private/orders/'+id+'/chat');notifyChat(data.orders,'client');
  root.querySelector('#orders-refresh').onclick=()=>orders(root);
  bindCounters(root,data.orders,d=>'/api/private/orders/'+d.id+'/counter',{},()=>orders(root));
  root.querySelectorAll('[data-boost]').forEach(el=>el.onclick=()=>{const d=data.orders.find(x=>x.id===Number(el.dataset.boost));boostModal(d,'/api/private/orders/'+d.id+'/boost',{},()=>orders(root))});
@@ -205,22 +206,23 @@ export async function renderGuestRequest(onBack){
  const root=app.querySelector('#guest-content');
  try{await request(root,{guest:true,onBack})}catch(e){root.innerHTML='<div class="card"><div class="card-body">'+esc(e.message)+'</div></div>'}
 }
-let guestPoll=null;
+let guestPoll=null,guestRequest=null;
 export async function renderGuestTracking(root,token,onBack){
  clearTimeout(guestPoll);
+ if(guestRequest===root)return;guestRequest=root;
  const already=root.querySelector('#guest-refresh');if(!already)root.innerHTML='<div class="card"><div class="card-body"><h2>Acompanhar entrega</h2><p>Carregando...</p></div></div>';
  try{
   const {delivery:d}=await api('/api/guest/track',{method:'POST',body:{token}});
   if(!root.isConnected)return;const saved=preserveMaps(root);
   const link=location.origin+'/#acompanhar='+encodeURIComponent(token);
-  root.innerHTML='<div class="card"><div class="card-body"><h2>Pedido '+esc(d.order_code)+'</h2><p>'+statusBadge(d.status)+'</p><p>'+money(d.final_delivery_fee)+' · '+Number(d.billed_distance_km).toFixed(2).replace('.',',')+' km</p>'+counterCards(d)+trackingMarkup(d)+'<p class="form-hint">Guarde este link privado para acompanhar seu pedido, sem login. Não compartilhe com desconhecidos.</p><input class="form-input" readonly id="guest-link" value="'+esc(link)+'"><button class="btn btn-outline" id="guest-copy">Copiar link</button> <button class="btn btn-accent" id="guest-refresh">Atualizar</button> <button class="btn btn-outline" id="guest-new">Voltar ao início</button>'+(d.boost_available?'<div style="margin-top:12px"><p class="form-hint">Ainda aguardando? Você pode aumentar o valor para incentivar o aceite.</p>'+boostButton(d,'id="guest-boost"')+'</div>':'')+(d.status==='AGUARDANDO_ATENDIMENTO'?'<button class="btn btn-danger" id="guest-cancel" style="width:100%;margin-top:12px">Cancelar entrega</button>':'')+'</div></div>';
-  restoreMaps(root,saved);mountTracking(root,[d]);
+  root.innerHTML='<div class="card"><div class="card-body"><h2>Pedido '+esc(d.order_code)+'</h2><p>'+statusBadge(d.status)+'</p><p>'+money(d.final_delivery_fee)+' · '+Number(d.billed_distance_km).toFixed(2).replace('.',',')+' km</p>'+counterCards(d)+trackingMarkup(d)+chatButton(d)+'<p class="form-hint">Guarde este link privado para acompanhar seu pedido, sem login. Não compartilhe com desconhecidos.</p><input class="form-input" readonly id="guest-link" value="'+esc(link)+'"><button class="btn btn-outline" id="guest-copy">Copiar link</button> <button class="btn btn-accent" id="guest-refresh">Atualizar</button> <button class="btn btn-outline" id="guest-new">Voltar ao início</button>'+(d.boost_available?'<div style="margin-top:12px"><p class="form-hint">Ainda aguardando? Você pode aumentar o valor para incentivar o aceite.</p>'+boostButton(d,'id="guest-boost"')+'</div>':'')+(d.status==='AGUARDANDO_ATENDIMENTO'?'<button class="btn btn-danger" id="guest-cancel" style="width:100%;margin-top:12px">Cancelar entrega</button>':'')+'</div></div>';
+  restoreMaps(root,saved);mountTracking(root,[d]);bindChat(root,()=>'/api/guest/chat',{token});notifyChat([d],'client');
   bindCounters(root,[d],()=>'/api/guest/counter',{token},()=>renderGuestTracking(root,token,onBack));
   root.querySelector('#guest-copy').onclick=async()=>{try{await navigator.clipboard.writeText(link);toast('Link copiado.')}catch{root.querySelector('#guest-link').select();toast('Selecione e copie o link.')}};
   root.querySelector('#guest-refresh').onclick=()=>renderGuestTracking(root,token,onBack);
   const boost=root.querySelector('#guest-boost');if(boost)boost.onclick=()=>boostModal(d,'/api/guest/boost',{token},()=>renderGuestTracking(root,token,onBack));
-  const poll=()=>{if(!root.isConnected||!location.hash.includes(encodeURIComponent(token)))return;if(busy||document.querySelector('.modal-backdrop')||document.hidden){guestPoll=setTimeout(poll,30000);return}renderGuestTracking(root,token,onBack)};
-  if(!['ENTREGUE','CANCELADA'].includes(d.status))guestPoll=setTimeout(poll,d.tracking?15000:30000);
+  const poll=()=>{if(!root.isConnected||new URLSearchParams(location.hash.slice(1)).get('acompanhar')!==token)return;if(busy||document.hidden||(document.querySelector('.modal-backdrop')&&!document.querySelector('#cr-chat-form'))){guestPoll=setTimeout(poll,5000);return}renderGuestTracking(root,token,onBack)};
+  if(!['ENTREGUE','CANCELADA'].includes(d.status))guestPoll=setTimeout(poll,d.tracking?5000:10000);
   const cancel=root.querySelector('#guest-cancel');
   if(cancel)cancel.onclick=()=>confirmDialog('Deseja cancelar esta entrega? Esta ação não pode ser desfeita.',async()=>{
    if(cancel.disabled)return;cancel.disabled=true;
@@ -229,5 +231,5 @@ export async function renderGuestTracking(root,token,onBack){
    finally{cancel.disabled=false}
   },{danger:true,title:'Cancelar entrega'});
   root.querySelector('#guest-new').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()};
- }catch(e){if(already&&root.isConnected&&e.status!==404&&e.status!==403){markTrackingUnavailable(root);guestPoll=setTimeout(()=>{if(root.isConnected&&location.hash.includes(encodeURIComponent(token)))renderGuestTracking(root,token,onBack)},e.status===429?60000:15000);return}root.innerHTML='<div class="card"><div class="card-body"><p>'+esc(e.message)+'</p><button class="btn btn-outline" id="guest-return">Voltar ao início</button></div></div>';root.querySelector('#guest-return').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()}}
+ }catch(e){if(already&&root.isConnected&&e.status!==404&&e.status!==403){markTrackingUnavailable(root);guestPoll=setTimeout(()=>{if(root.isConnected&&location.hash.includes(encodeURIComponent(token)))renderGuestTracking(root,token,onBack)},e.status===429?60000:5000);return}root.innerHTML='<div class="card"><div class="card-body"><p>'+esc(e.message)+'</p><button class="btn btn-outline" id="guest-return">Voltar ao início</button></div></div>';root.querySelector('#guest-return').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()}}finally{if(guestRequest===root)guestRequest=null}
 }
