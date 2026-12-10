@@ -1889,3 +1889,29 @@ test('canal de ofertas acorda cliente aguardando sem enviar dados pessoais',asyn
 
 
 test('instalador OSRM possui sintaxe Bash válida',async()=>{const {execFileSync}=await import('node:child_process');execFileSync('bash',['-n','infra/install-osrm.sh']);});
+
+test('OSRM próprio: compatibilidade Workers e proteção contra redirecionamento da chave', async()=>{
+ const {testMapProviders}=await import('../src/backend/maps.js');
+ const local=new LocalD1Database(':memory:');
+ const original=globalThis.fetch;
+ try{
+  await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+  const key='a'.repeat(64);
+  await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url='https://rotas.crjornada.com',maps_api_key=? WHERE id=1").bind(key).run();
+  let calls=0;
+  globalThis.fetch=async(url,opts)=>{
+   calls++;
+   assert.equal(new URL(url).origin,'https://rotas.crjornada.com');
+   assert.equal(opts.headers.Authorization,'Bearer '+key);
+   assert.equal(opts.redirect,'manual');
+   return new Response(JSON.stringify({code:'Ok',routes:[{distance:972.9,duration:128.2,geometry:{coordinates:[[-40.33,-17.16],[-40.32,-17.16]]}}]}),{headers:{'Content-Type':'application/json'}});
+  };
+  const ok=await testMapProviders(local);
+  assert.equal(ok.ok,true);assert.equal(ok.results.osrm.distance_meters,973);assert.equal(calls,1);
+  globalThis.fetch=async(url,opts)=>{calls++;assert.equal(opts.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://example.invalid/'}})};
+  const rejected=await testMapProviders(local);
+  assert.equal(rejected.ok,false);assert.equal(calls,2);
+  const log=await local.prepare("SELECT error_message FROM maps_error_logs ORDER BY id DESC LIMIT 1").first();
+  assert.match(log.error_message,/Redirecionamento HTTP 302 bloqueado/);
+ }finally{globalThis.fetch=original;local.close()}
+});

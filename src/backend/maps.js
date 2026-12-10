@@ -197,7 +197,12 @@ async function fetchOsrmRoute(db, cfg, originLat, originLng, destLat, destLng) {
       const key = String(cfg?.maps_api_key || '').trim();
       if (key) headers.Authorization = 'Bearer ' + key;
     }
-    const resp = await fetch(url, { headers, redirect: 'error', signal: controller.signal });
+    // Workers with older compatibility dates support manual redirects; never forward the API key to another URL.
+    const resp = await fetch(url, { headers, redirect: 'manual', signal: controller.signal });
+    if (resp.status >= 300 && resp.status < 400) {
+      await logMapError(db, 'osrm', '/route/v1/driving', 'Redirecionamento HTTP ' + resp.status + ' bloqueado por segurança.');
+      return null;
+    }
 
     if (!resp.ok) {
       const errText = await resp.text().catch(() => '');
