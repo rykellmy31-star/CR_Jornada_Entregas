@@ -3,7 +3,7 @@
 // =============================================================================
 
 import { api, esc, setToken, state, toast } from './core.js';
-import {renderGuestRequest,renderGuestTracking} from './private-clients.js';
+import {renderGuestRequest,renderGuestTracking} from './private-clients.js?v=2.4.21';
 
 function shell(inner, footer = '') {
   return `
@@ -145,7 +145,7 @@ function renderSetup(onAuthenticated) {
 
 function renderClientRegistration(onAuthenticated){
  const app=document.getElementById('app');
- app.innerHTML=shell('<form id="client-signup"><div class="form-group"><label class="form-label" for="cs-name">Nome completo</label><input class="form-input" id="cs-name" required autocomplete="name"></div><div class="form-group"><label class="form-label" for="cs-phone">WhatsApp com DDD</label><input class="form-input" id="cs-phone" type="tel" required autocomplete="tel"></div><div class="form-group"><label class="form-label" for="cs-pass">Senha (mínimo 10 caracteres)</label><input class="form-input" id="cs-pass" type="password" minlength="10" required autocomplete="new-password"></div><p class="form-hint">O cadastro fica pendente até o administrador confirmar o seu contato. Use o WhatsApp com 55 + DDD + número para entrar.</p><button class="btn btn-accent" type="submit">Criar conta</button> <button class="btn btn-outline" type="button" id="cs-back">Voltar</button></form>');
+ app.innerHTML=shell('<form id="client-signup"><div class="form-group"><label class="form-label" for="cs-name">Nome completo</label><input class="form-input" id="cs-name" required autocomplete="name"></div><div class="form-group"><label class="form-label" for="cs-phone">WhatsApp com DDD</label><input class="form-input" id="cs-phone" type="tel" required autocomplete="tel"></div><div class="form-group"><label class="form-label" for="cs-pass">Senha (mínimo 10 caracteres)</label><input class="form-input" id="cs-pass" type="password" minlength="10" required autocomplete="new-password"></div><p class="form-hint">Seu cadastro é liberado na hora. Cada WhatsApp pode ser usado em apenas uma conta. Use 55 + DDD + número para entrar.</p><button class="btn btn-accent" type="submit">Criar conta</button> <button class="btn btn-outline" type="button" id="cs-back">Voltar</button></form>');
  document.getElementById('cs-back').onclick=()=>renderAuth(onAuthenticated);
- document.getElementById('client-signup').onsubmit=async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('button[type=submit]');btn.disabled=true;try{await api('/api/auth/register-client',{method:'POST',body:{name:document.getElementById('cs-name').value,phone:document.getElementById('cs-phone').value,password:document.getElementById('cs-pass').value}});toast('Cadastro enviado. Aguarde a aprovação.');await renderAuth(onAuthenticated)}catch(e){toast(e.message,'error')}finally{btn.disabled=false}};
+ document.getElementById('client-signup').onsubmit=async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('button[type=submit]');btn.disabled=true;try{await api('/api/auth/register-client',{method:'POST',body:{name:document.getElementById('cs-name').value,phone:document.getElementById('cs-phone').value,password:document.getElementById('cs-pass').value}});toast('Conta criada! Você já pode entrar.');await renderAuth(onAuthenticated)}catch(e){toast(e.message,'error')}finally{btn.disabled=false}};
 }

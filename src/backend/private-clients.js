@@ -4,7 +4,7 @@ import {calculateFullStreetRoute,searchAddresses,reverseAddress} from './maps.js
 import {enqueueWhatsAppNotification} from './whatsapp.js';
 import {sendPushToAudience} from './push.js';
 import {distribute,processOffers,dispatchPolicy,ready as courierReady,counterList,decideCounter,liveTracking} from './couriers.js';
-const schema=["CREATE TABLE IF NOT EXISTS private_settings (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0, group_id INTEGER REFERENCES pharmacies(id), pricing_json TEXT NOT NULL DEFAULT '{\"mode\":\"BAND\",\"fixed\":4,\"km_rate\":3,\"minimum\":0,\"max_km\":4,\"bands\":[{\"up_to\":4,\"price\":4}],\"extra_package\":0,\"max_packages\":5,\"medium_extra\":0,\"large_extra\":0,\"max_weight_kg\":10}')","INSERT OR IGNORE INTO private_settings(id) VALUES(1)","CREATE TABLE IF NOT EXISTS private_clients (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, phone TEXT NOT NULL UNIQUE, approved INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')))","CREATE TABLE IF NOT EXISTS private_quotes (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, details_json TEXT NOT NULL, expires_at TEXT NOT NULL)","CREATE INDEX IF NOT EXISTS idx_private_quotes_user ON private_quotes(user_id,expires_at)","CREATE TABLE IF NOT EXISTS private_orders (delivery_id INTEGER PRIMARY KEY REFERENCES deliveries(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), pickup_address TEXT NOT NULL, pickup_contact TEXT NOT NULL, pickup_phone TEXT NOT NULL, package_count INTEGER NOT NULL, package_size TEXT NOT NULL, weight_kg REAL NOT NULL, package_description TEXT NOT NULL, price_json TEXT NOT NULL)","CREATE INDEX IF NOT EXISTS idx_private_orders_user ON private_orders(user_id,delivery_id)","CREATE TABLE IF NOT EXISTS private_registration_limits (bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at TEXT NOT NULL)"];
+const schema=["CREATE TABLE IF NOT EXISTS private_settings (id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL DEFAULT 0, group_id INTEGER REFERENCES pharmacies(id), pricing_json TEXT NOT NULL DEFAULT '{\"mode\":\"BAND\",\"fixed\":4,\"km_rate\":3,\"minimum\":0,\"max_km\":4,\"bands\":[{\"up_to\":4,\"price\":4}],\"extra_package\":0,\"max_packages\":5,\"medium_extra\":0,\"large_extra\":0,\"max_weight_kg\":10}')","INSERT OR IGNORE INTO private_settings(id) VALUES(1)","CREATE TABLE IF NOT EXISTS private_clients (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, phone TEXT NOT NULL UNIQUE, approved INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL DEFAULT (datetime('now')))","CREATE TABLE IF NOT EXISTS private_quotes (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, details_json TEXT NOT NULL, expires_at TEXT NOT NULL)","CREATE INDEX IF NOT EXISTS idx_private_quotes_user ON private_quotes(user_id,expires_at)","CREATE TABLE IF NOT EXISTS private_orders (delivery_id INTEGER PRIMARY KEY REFERENCES deliveries(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id), pickup_address TEXT NOT NULL, pickup_contact TEXT NOT NULL, pickup_phone TEXT NOT NULL, package_count INTEGER NOT NULL, package_size TEXT NOT NULL, weight_kg REAL NOT NULL, package_description TEXT NOT NULL, price_json TEXT NOT NULL)","CREATE INDEX IF NOT EXISTS idx_private_orders_user ON private_orders(user_id,delivery_id)","CREATE TABLE IF NOT EXISTS private_registration_limits (bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL, expires_at TEXT NOT NULL)"];
 const q=(db,s,...p)=>db.prepare(s).bind(...p);
 const one=(db,s,...p)=>q(db,s,...p).first();
 const all=async(db,s,...p)=>(await q(db,s,...p).all()).results||[];
@@ -19,7 +19,7 @@ export async function privateReady(db){return !!await one(db,"SELECT name FROM s
 async function cfg(db){return await privateReady(db)?await one(db,'SELECT * FROM private_settings WHERE id=1'):null}
 export async function publicEnabled(db){return !!(await cfg(db))?.enabled}
 export async function guestEnabled(db){const c=await cfg(db);return !!(c?.enabled&&c.group_id&&JSON.parse(c.pricing_json).allow_guest!==false)}
-export async function privateProfile(db,id){return await privateReady(db)?await one(db,'SELECT * FROM private_clients WHERE user_id=?',id):null}
+export async function privateProfile(db,id){return await privateReady(db)?await one(db,'SELECT c.user_id,c.phone,c.created_at,u.is_active AS approved FROM private_clients c JOIN users u ON u.id=c.user_id WHERE c.user_id=?',id):null}
 export async function isInternalGroup(db,id){return Number((await cfg(db))?.group_id||0)===Number(id)&&Number(id)>0}
 export async function privatePickup(db,id){return await privateReady(db)?await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',id):null}
 function checkNum(x,min,max){const v=n(x);if(!Number.isFinite(v)||v<min||v>max)throw Error('Valor numérico inválido.');return v}
@@ -56,10 +56,11 @@ export async function registerPrivate(db,body,ip){
  await run(db,"DELETE FROM private_registration_limits WHERE expires_at<=datetime('now')");
  const result=await q(db,"INSERT INTO private_registration_limits(bucket,attempts,expires_at) VALUES(?,1,datetime('now','+2 hours')) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts",bucket).first();
  if(Number(result?.attempts)>5)return err('Muitas tentativas. Tente mais tarde.',429);
- if(await one(db,'SELECT id FROM users WHERE lower(username)=?',p)||await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p))return err('Não foi possível cadastrar este número. Acesse sua conta ou contate o suporte.',409);
+ if(await one(db,'SELECT id FROM users WHERE lower(username)=?',p)||await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p))return err('Este número já está cadastrado. Entre na sua conta.',409);
  const salt=generateSalt(),hash=await hashPassword(password,salt);
- await db.batch([q(db,"INSERT INTO users(role,name,username,password_hash,password_salt,permissions_json,is_active) VALUES('pharmacy',?,?,?,?, '{}',1)",name,p,hash,salt),q(db,'INSERT INTO private_clients(user_id,phone) SELECT id,? FROM users WHERE username=?',p,p)]);
- return json({ok:true,pending_approval:true},201);
+ try{await db.batch([q(db,"INSERT INTO users(role,name,username,password_hash,password_salt,permissions_json,is_active) VALUES('pharmacy',?,?,?,?, '{}',1)",name,p,hash,salt),q(db,'INSERT INTO private_clients(user_id,phone,approved) SELECT id,?,1 FROM users WHERE username=?',p,p)]);}
+ catch(e){if(await one(db,'SELECT id FROM users WHERE lower(username)=?',p)||await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p))return err('Este número já está cadastrado. Entre na sua conta.',409);throw e;}
+ return json({ok:true,pending_approval:false},201);
 }
 const GUEST_USERNAME='__crj_guest_service__';
 async function guestUser(db,create=false){
@@ -218,11 +219,12 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
    await run(db,'UPDATE private_settings SET enabled=?,pricing_json=? WHERE id=1',body.enabled?1:0,JSON.stringify(pricing));
    return json({ok:true});
   }
-  if(path==='/api/admin/private/clients'&&method==='GET')return json({clients:await all(db,"SELECT c.user_id,c.phone,c.approved,c.created_at,u.name,u.is_active,(SELECT count(*) FROM private_orders o WHERE o.user_id=c.user_id) AS orders FROM private_clients c JOIN users u ON u.id=c.user_id ORDER BY c.created_at DESC")});
+  if(path==='/api/admin/private/clients'&&method==='GET')return json({clients:await all(db,"SELECT c.user_id,c.phone,u.is_active AS approved,c.created_at,u.name,u.is_active,(SELECT count(*) FROM private_orders o WHERE o.user_id=c.user_id) AS orders FROM private_clients c JOIN users u ON u.id=c.user_id ORDER BY c.created_at DESC")});
   const edit=path.match(/^\/api\/admin\/private\/clients\/(\d+)$/);
   if(edit&&method==='PUT'){
    const id=Number(edit[1]);if(!await privateProfile(db,id))return err('Cliente não encontrado.',404);
-   await db.batch([q(db,'UPDATE private_clients SET approved=? WHERE user_id=?',body.approved?1:0,id),...(!body.approved?[q(db,'DELETE FROM sessions WHERE user_id=?',id)]:[])]);
+   if(typeof body.approved!=='boolean')return err('Informe a situação do cliente.');
+   await db.batch([q(db,'UPDATE private_clients SET approved=? WHERE user_id=?',body.approved?1:0,id),q(db,'UPDATE users SET is_active=? WHERE id=? AND EXISTS(SELECT 1 FROM private_clients WHERE user_id=users.id)',body.approved?1:0,id),...(!body.approved?[q(db,'DELETE FROM sessions WHERE user_id=?',id)]:[])]);
    return json({ok:true});
   }
   return err('Rota não encontrada.',404);
@@ -241,7 +243,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
  if(counter&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return decideCounter(db,Number(counter[1]),user.id,Number(body.proposal_id),body.decision,body.expected_total)}
  const boost=path.match(/^\/api\/private\/orders\/(\d+)\/boost$/);
  if(boost&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return boostPrivateOrder(db,Number(boost[1]),user.id,body,origin,onOfferChange)}
- if(!profile.approved||(!c.enabled&&!path.endsWith('/cancel')))return err('Novas solicitações indisponíveis. Aguarde a aprovação ou contate o administrador.',403);
+ if(!profile.approved||(!c.enabled&&!path.endsWith('/cancel')))return err('Novas solicitações indisponíveis. Contate o administrador.',403);
  if(path==='/api/private/reverse'&&method==='POST'){
   if(!await guestLimit(db,'client-reverse',user.id,40))return err('Muitas consultas. Tente mais tarde.',429);
   return reverseResponse(db,body);

@@ -1748,8 +1748,17 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'BAND',max_km:4,bands:[{up_to:4,price:4}],extra_package:2}},token)).status,200);
  const signup=await call('POST','/api/auth/register-client',{name:'Cliente',phone:'5573999992233',password:'SenhaForte#2026'});assert.equal(signup.status,201);
  const login=await call('POST','/api/auth/login',{username:'5573999992233',password:'SenhaForte#2026'});assert.equal(login.status,200);assert.equal(login.data.user.role,'private_client');
- const ct=login.data.token;assert.equal((await call('GET','/api/deliveries',undefined,ct)).status,403);assert.equal((await call('POST','/api/private/quote',{},ct)).status,403);
- assert.equal((await call('PUT','/api/admin/private/clients/'+login.data.user.id,{approved:true},token)).status,200);
+ const ct=login.data.token;assert.equal((await call('GET','/api/deliveries',undefined,ct)).status,403);
+ assert.equal(signup.data.pending_approval,false);
+ for(const phone of ['(73) 99999-2233','+55 73 99999-2233']){const dup=await call('POST','/api/auth/register-client',{name:'Outro nome',phone,password:'SenhaForte#2026'});assert.equal(dup.status,409);assert.match(dup.data.error,/já está cadastrado/);}
+ await local.prepare('UPDATE private_clients SET approved=0 WHERE user_id=?').bind(login.data.user.id).run();
+ const legacy=await call('GET','/api/admin/private/clients',undefined,token);assert.equal(legacy.data.clients.find(c=>c.user_id===login.data.user.id).approved,1);
+ const other=await call('POST','/api/auth/register-client',{name:'Outro cliente',phone:'73999998888',password:'SenhaForte#2026'});assert.equal(other.status,201);
+ const otherUser=(await call('POST','/api/auth/login',{username:'5573999998888',password:'SenhaForte#2026'})).data;
+ assert.equal((await call('PUT','/api/admin/private/clients/'+otherUser.user.id,{approved:false},token)).status,200);
+ assert.equal((await call('POST','/api/auth/login',{username:'5573999998888',password:'SenhaForte#2026'})).status,401);
+ assert.equal((await call('PUT','/api/admin/private/clients/'+otherUser.user.id,{approved:true},token)).status,200);
+ assert.equal((await call('POST','/api/auth/login',{username:'5573999998888',password:'SenhaForte#2026'})).status,200);
  assert.equal((await call('GET','/api/private/me',undefined,ct)).data.approved,true);
  await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url=? WHERE id=1").bind(mockOsrm.url).run();
  clearMemoryRouteCache();
