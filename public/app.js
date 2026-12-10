@@ -344,6 +344,13 @@ export async function openDeliveryDetail(deliveryId) {
 // INICIALIZAÇÃO
 // -----------------------------------------------------------------------------
 async function boot() {
+  const tracking=new URLSearchParams(location.hash.slice(1)).get('acompanhar');
+  if(tracking){
+    const app=document.getElementById('app');
+    app.innerHTML='<div class="content-container" id="guest-track-root"></div>';
+    await privateClients.renderGuestTracking(app.querySelector('#guest-track-root'),tracking,()=>boot());
+    return;
+  }
   if (!state.token) {
     await renderAuth((user) => {
       state.user = user;

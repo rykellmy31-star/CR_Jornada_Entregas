@@ -75,7 +75,7 @@ async function orders(root){
 export async function renderGuestRequest(onBack){
  const app=document.getElementById('app');
  app.innerHTML='<div class="content-container"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><strong>CR Jornada Entregas</strong><button class="btn btn-outline btn-sm" id="guest-back">Voltar</button></div><div id="guest-content"></div></div>';
- app.querySelector('#guest-back').onclick=onBack;
+ app.querySelector('#guest-back').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);onBack()};
  const root=app.querySelector('#guest-content');
  try{await request(root,{guest:true,onBack})}catch(e){root.innerHTML='<div class="card"><div class="card-body">'+esc(e.message)+'</div></div>'}
 }
