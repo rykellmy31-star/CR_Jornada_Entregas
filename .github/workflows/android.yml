@@ -1,0 +1,28 @@
+name: Build Android APK
+on:
+  push:
+    branches: [main, android-piloto]
+    paths: ['android/**','.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile and sign pilot APK
+        shell: bash
+        run: bash android/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CR-Jornada-Entregador-APK
+          path: android/out/CR-Jornada-Entregador.apk
+      - name: Publish pilot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create android-pilot-1.0.0-${{ github.run_id }} android/out/CR-Jornada-Entregador.apk --prerelease --title "CR Jornada Entregador 1.0.0 (piloto)" --notes "APK piloto. Assinatura de teste; funcionalidades web atualizam pela Cloudflare. Requer permissões Android e validação em aparelho real."
