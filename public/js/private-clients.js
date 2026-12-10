@@ -50,16 +50,16 @@ async function request(root){
  <h3 style="margin-top:20px">3. O que será enviado?</h3><div class="form-grid">${field('r-description','Descrição do pacote')}${num('r-count','Quantidade',1)}${select('r-size','Tamanho',[['SMALL','Pequeno'],['MEDIUM','Médio'],['LARGE','Grande']],'SMALL')}${num('r-weight','Peso total (kg)',1)}${select('r-payment','Pagamento da entrega',[['PIX','Pix'],['DINHEIRO','Dinheiro']],'PIX')}</div><p class="form-hint">Somente itens permitidos e compatíveis com o transporte em motocicleta. Limite de ${me.pricing.max_packages} pacote(s) e ${me.pricing.max_weight_kg} kg. Os pacotes devem ter os mesmos pontos de coleta e entrega.</p>
  <button class="btn btn-accent" type="submit" style="width:100%">Calcular preço</button></form><div id="r-quote" style="margin-top:14px"></div></div></div>`;
  const get=id=>root.querySelector('#'+id),v=id=>get(id).value;
- let pickup=null,dest=null,quote=null;
- const clear=()=>{quote=null;get('r-quote').innerHTML=''};
+ let pickup=null,dest=null,quote=null,revision=0;
+ const clear=()=>{revision++;quote=null;get('r-quote').innerHTML=''};
  const point=(type,lat,lng)=>{if(type==='pickup')pickup={lat,lng};else dest={lat,lng};get('r-'+type+'-status').textContent='Ponto confirmado.';clear()};
  const pm=createPickerMap('r-pickup-map',{onPick:(lat,lng)=>point('pickup',lat,lng)});
  const dm=createPickerMap('r-dest-map',{onPick:(lat,lng)=>point('dest',lat,lng)});
  get('r-location').onclick=()=>{if(!navigator.geolocation||!pm)return toast('Localização indisponível. Selecione no mapa.','error');navigator.geolocation.getCurrentPosition(pos=>{const {latitude,longitude}=pos.coords;pm.setPosition(latitude,longitude);point('pickup',latitude,longitude)},()=>toast('Não foi possível acessar sua localização.','error'),{enableHighAccuracy:true,timeout:10000})};
  get('private-request-form').addEventListener('input',clear);
- get('private-request-form').onsubmit=async e=>{e.preventDefault();if(busy)return;if(!pickup||!dest)return toast('Marque os dois pontos no mapa.','error');busy=true;const btn=e.currentTarget.querySelector('button[type=submit]');btn.disabled=true;clear();try{
+ get('private-request-form').onsubmit=async e=>{e.preventDefault();if(busy)return;if(!pickup||!dest)return toast('Marque os dois pontos no mapa.','error');busy=true;const btn=e.currentTarget.querySelector('button[type=submit]');btn.disabled=true;clear();const stamp=revision;try{
   const body={pickup_address:v('r-pickup'),pickup_contact:v('r-pickup-name'),pickup_phone:v('r-pickup-phone'),street:v('r-street'),address_number:v('r-number'),neighborhood:v('r-neighborhood'),customer_name:v('r-name'),customer_phone:v('r-phone'),package_description:v('r-description'),count:v('r-count'),size:v('r-size'),weight:v('r-weight'),payment_method:v('r-payment'),originLat:pickup.lat,originLng:pickup.lng,destLat:dest.lat,destLng:dest.lng};
-  quote=await api('/api/private/quote',{method:'POST',body});dm?.drawRoute(quote.geometry||[]);
+  const response=await api('/api/private/quote',{method:'POST',body});if(revision!==stamp||!get('r-quote')||!root.isConnected)return;quote=response;dm?.drawRoute(quote.geometry||[]);
   get('r-quote').innerHTML='<div class="card"><div class="card-body"><p>Distância: '+Number(quote.distance_km).toFixed(2).replace('.',',')+' km</p><h2>'+money(quote.price.total)+'</h2><p class="form-hint">Cotação válida por 10 minutos.</p><button class="btn btn-accent" id="r-confirm" style="width:100%">Solicitar entregador</button></div></div>';
   get('r-confirm').onclick=async()=>{if(!quote||busy)return;busy=true;try{const res=await api('/api/private/orders',{method:'POST',body:{quote_id:quote.quote_id}});toast('Entrega solicitada: '+res.delivery.order_code);pm?.destroy();dm?.destroy();window.__crj?.switchTab('private-orders')}catch(e){toast(e.message,'error')}finally{busy=false}};
  }catch(e){toast(e.message,'error')}finally{busy=false;btn.disabled=false}};

@@ -1732,10 +1732,12 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  const ct=login.data.token;assert.equal((await call('GET','/api/deliveries',undefined,ct)).status,403);assert.equal((await call('POST','/api/private/quote',{},ct)).status,403);
  assert.equal((await call('PUT','/api/admin/private/clients/'+login.data.user.id,{approved:true},token)).status,200);
  assert.equal((await call('GET','/api/private/me',undefined,ct)).data.approved,true);
- const details={d:{pickup_address:'Rua A',pickup_contact:'Pessoa A',pickup_phone:'5573999992233',customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',originLat:-17.165,originLng:-40.33,destLat:-17.17,destLng:-40.33,count:2,size:'SMALL',weight:1,package_description:'Documento',payment_method:'PIX'},route:{outbound_distance_meters:3500,estimated_duration_minutes:10,provider:'test',outbound_geometry:[]},price:{km:3.5,base:4,extras:2,total:6},pricing:{minimum:0}};
- await local.prepare("INSERT INTO private_quotes(id,user_id,details_json,expires_at) VALUES('TESTQUOTE',?,?,datetime('now','+10 minutes'))").bind(login.data.user.id,JSON.stringify(details)).run();
- const created=await call('POST','/api/private/orders',{quote_id:'TESTQUOTE'},ct);assert.equal(created.status,201);
- assert.equal((await call('POST','/api/private/orders',{quote_id:'TESTQUOTE'},ct)).status,200);
+ await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url=? WHERE id=1").bind(mockOsrm.url).run();
+ clearMemoryRouteCache();
+ const quote=await call('POST','/api/private/quote',{pickup_address:'Rua A',pickup_contact:'Pessoa A',pickup_phone:'5573999992233',customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',originLat:-17.165,originLng:-40.33,destLat:-17.17,destLng:-40.33,count:2,size:'SMALL',weight:1,package_description:'Documento',payment_method:'PIX'},ct);
+ assert.equal(quote.status,200,JSON.stringify(quote.data));assert.equal(quote.data.price.total,6);
+ const created=await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct);assert.equal(created.status,201);
+ assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).status,200);
  const orders=await call('GET','/api/private/orders',undefined,ct);assert.equal(orders.data.orders.length,1);assert.equal(orders.data.orders[0].final_delivery_fee,6);
  const detail=await call('GET','/api/deliveries/'+created.data.delivery.id,undefined,token);assert.equal(detail.data.delivery.private_pickup.pickup_address,'Rua A');
  }finally{local.close()}
