@@ -102,7 +102,7 @@ export async function guestRoute(db,{path,method,body,origin,ip}){
  }
  const u=await guestUser(db,true);if(!u)return err('Serviço indisponível.',503);
  if(path==='/api/guest/quote'){
-  const p=phone(body.pickup_phone);
+  const p=phone(body.pickup_phone);if(!p||!phone(body.customer_phone))return err('Informe os dois WhatsApps com DDD.');
   await run(db,"DELETE FROM private_registration_limits WHERE expires_at<=datetime('now')");
   if(!await guestLimit(db,'quote-ip',ip,30)||(p&&!await guestLimit(db,'quote-phone',p,12)))return err('Muitas cotações. Tente mais tarde.',429);
  }else{
@@ -161,7 +161,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false}
    if(!Number.isInteger(count)||!['SMALL','MEDIUM','LARGE'].includes(size))throw Error('Pacotes inválidos.');
    const d={pickup_address:str(body.pickup_address),pickup_contact:str(body.pickup_contact,100),pickup_phone:phone(body.pickup_phone),street:str(body.street),address_number:str(body.address_number,30)||'S/N',neighborhood:str(body.neighborhood,80),customer_name:str(body.customer_name,100),customer_phone:phone(body.customer_phone),package_description:str(body.package_description,180),count,weight,size,payment_method:['PIX','DINHEIRO'].includes(body.payment_method)?body.payment_method:'A_COMBINAR',originLat:checkNum(body.originLat,-90,90),originLng:checkNum(body.originLng,-180,180),destLat:checkNum(body.destLat,-90,90),destLng:checkNum(body.destLng,-180,180)};
    if(!d.pickup_address||!d.pickup_contact||!d.street||!d.customer_name)throw Error('Informe os endereços e os nomes de quem entrega e recebe.');
-   if(!guest&&!d.pickup_phone)d.pickup_phone=profile.phone||'';
+   if(!d.pickup_phone||!d.customer_phone)throw Error('Informe os dois WhatsApps com DDD.');
    if(simple)d.size='UNSPECIFIED';
    const center=await one(db,'SELECT default_lat,default_lng FROM api_configurations WHERE id=1');
    if(center&&[[d.originLat,d.originLng],[d.destLat,d.destLng]].some(([lat,lng])=>Math.abs(lat-center.default_lat)>0.25||Math.abs(lng-center.default_lng)>0.25))throw Error('Endereço fora da região atendida.');
