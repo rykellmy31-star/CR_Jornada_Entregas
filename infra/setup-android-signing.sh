@@ -33,6 +33,6 @@ export CRJ_KEYSTORE_PASSWORD="$(cat "$DIR/password")"
 keytool -list -keystore "$DIR/release.p12" -storepass:env CRJ_KEYSTORE_PASSWORD -alias crjornada >/dev/null
 unset CRJ_KEYSTORE_PASSWORD
 if ! printf '%s\n' "$SECRETS" | grep -q '^CRJ_KEYSTORE_B64[[:space:]]'; then base64 -w0 "$DIR/release.p12" | gh secret set CRJ_KEYSTORE_B64 --repo "$REPO"; fi
-if ! printf '%s\n' "$SECRETS" | grep -q '^CRJ_KEYSTORE_PASSWORD[[:space:]]'; then gh secret set CRJ_KEYSTORE_PASSWORD --repo "$REPO" < "$DIR/password"; fi
+if ! printf '%s\n' "$SECRETS" | grep -q '^CRJ_KEYSTORE_PASSWORD[[:space:]]'; then printf '%s' "$(cat "$DIR/password")" | gh secret set CRJ_KEYSTORE_PASSWORD --repo "$REPO"; fi
 echo "Assinatura permanente configurada. Faça backup seguro de $DIR e nunca envie os arquivos ao chat."
 echo "A versão definitiva precisa ser compilada pelo workflow Android na branch android-piloto."
