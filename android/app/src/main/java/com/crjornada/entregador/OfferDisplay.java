@@ -21,7 +21,7 @@ final class OfferDisplay {
  void show(JSONArray list){if(svc.stopped)return;JSONObject x=null;String key="";
  if(list!=null)for(int i=0;i<list.length();i++){JSONObject o=list.optJSONObject(i);if(o==null)continue;String k=o.optLong("id")+":"+o.optDouble("courier_pay");if(!k.equals(dismissed)){x=o;key=k;break;}}
  if(x==null){clear();if(list==null||list.length()==0){dismissed="";notified="";}return;}
- final JSONObject d=x;final String k=key;String title="Nova entrega • "+money(d.optDouble("courier_pay",0)),route="Coleta: "+d.optString("pickup_preview")+"\nEntrega: "+d.optString("dropoff_preview");
+ final JSONObject d=x;final String k=key;String title=svc.config.title+" • "+money(d.optDouble("courier_pay",0)),route="Coleta: "+d.optString("pickup_preview")+"\nEntrega: "+d.optString("dropoff_preview");
  alarm.start(k);
  boolean fresh=!k.equals(notified);
  if(fresh||SystemClock.elapsedRealtime()-noticeAt>=REMINDER_MS){
