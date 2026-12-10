@@ -1830,6 +1830,18 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('POST','/api/guest/counter',{token:simpleOrder.data.tracking_token,proposal_id:prop.id,decision:'accept',expected_total:5.5})).status,409);
  assert.equal((await call('POST','/api/guest/counter',{token:guest.data.tracking_token,proposal_id:prop.id,decision:'reject'})).status,200);
  assert.equal((await call('POST','/api/guest/track',{token:guest.data.tracking_token})).data.delivery.counteroffers.length,0);
+ const retryBody={desired_pay:4.6,expected_pay:4.1,expected_total:4.5};
+ const retryPath='/api/courier/deliveries/'+guestId+'/counter';
+ const retryToken=couriers[0].data.token;
+ const retries=await Promise.all([call('POST',retryPath,retryBody,retryToken),call('POST',retryPath,retryBody,retryToken)]);assert.deepEqual(retries.map(x=>x.status).sort(),[201,409]);
+ const retryTrack=(await call('POST','/api/guest/track',{token:guest.data.tracking_token})).data.delivery;assert.equal(retryTrack.counteroffers.length,1);const nextProp=retryTrack.counteroffers[0];assert.notEqual(nextProp.id,prop.id);assert.equal(nextProp.proposed_total,5);assert.equal(retryTrack.final_delivery_fee,4.5);
+ assert.equal((await call('POST','/api/guest/counter',{token:guest.data.tracking_token,proposal_id:prop.id,decision:'accept',expected_total:5.5})).status,409);
+ await local.prepare("UPDATE courier_counteroffers SET expires_at=datetime('now','-1 second') WHERE id=?").bind(nextProp.id).run();
+ const expiredView=(await call('GET','/api/courier/deliveries',undefined,retryToken)).data.offers.find(x=>x.id===guestId);assert.equal(expiredView.counter_state,'EXPIRED');
+ assert.equal((await call('POST',retryPath,retryBody,retryToken)).status,201);
+ const latestProp=(await call('POST','/api/guest/track',{token:guest.data.tracking_token})).data.delivery.counteroffers[0];assert.notEqual(latestProp.id,nextProp.id);
+ assert.equal((await call('POST','/api/guest/counter',{token:guest.data.tracking_token,proposal_id:nextProp.id,decision:'accept',expected_total:5})).status,409);
+ assert.equal((await call('POST','/api/guest/counter',{token:guest.data.tracking_token,proposal_id:latestProp.id,decision:'reject'})).status,200);
  const privateId=created.data.delivery.id;
  const poffer=(await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token)).data.offers.find(x=>x.id===privateId);
  assert.ok(poffer);

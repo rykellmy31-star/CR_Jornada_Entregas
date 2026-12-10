@@ -19,10 +19,10 @@ import * as whatsapp from './js/admin-whatsapp.js';
 import * as mapsConfig from './js/admin-maps.js';
 import * as settings from './js/admin-settings.js';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js?v=2.4.5';
+import * as couriers from './js/couriers.js?v=2.4.6';
 import * as privateClients from './js/private-clients.js';
 const PRIVATE_TABS=[{id:'private-request',label:'Nova encomenda',icon:'📦',module:privateClients,view:'request'},{id:'private-orders',label:'Minhas encomendas',icon:'🧾',module:privateClients,view:'orders'}];
-const COURIER_TABS=[{id:'courier',label:'Minhas entregas',icon:'🏍️',module:couriers}];
+const COURIER_TABS=[{id:'courier',label:'Minhas entregas',icon:'🏍️',module:couriers},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
 const ADMIN_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: '📊', module: dashboard },
@@ -98,7 +98,7 @@ function renderShell() {
         { id: 'financial', label: 'Financeiro', icon: '💰' },
         { id: 'settings', label: 'Ajustes', icon: '⚙️' }
       ]
-    : tabs().slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
+    : tabs().filter(t=>!t.sidebarOnly).slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
   )
     .map(
       (t) => `<button class="mobile-nav-btn ${t.id === state.tab ? 'active' : ''}" data-tab="${t.id}">
