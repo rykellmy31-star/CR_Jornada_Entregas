@@ -107,7 +107,7 @@ function renderShell() {
     : state.user.role==='private_client' ? [{id:'private-home',label:'Início',icon:'⌂'},{id:'private-orders',label:'Entregas',icon:'📦'},{id:'private-support',label:'Suporte',icon:'💬'}] : tabs().filter(t=>!t.sidebarOnly).slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
   )
     .map(
-      (t) => `<button class="mobile-nav-btn ${t.id === state.tab ? 'active' : ''}" data-tab="${t.id}">
+      (t) => `<button class="mobile-nav-btn ${t.id === state.tab || (state.user.role==='private_client'&&t.id==='private-orders'&&state.tab==='private-tracking') || (state.user.role==='private_client'&&t.id==='private-home'&&state.tab==='private-request') ? 'active' : ''}" data-tab="${t.id}">
         <span style="font-size:1.15rem">${t.icon}</span>${esc(t.label)}
       </button>`
     )
@@ -398,6 +398,7 @@ async function boot() {
   try {
     const data = await api('/api/auth/me');
     state.user = data.user;
+    if(state.user.role==='private_client')state.tab='private-home';
   } catch {
     setToken('');
     await boot();
