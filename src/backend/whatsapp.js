@@ -30,7 +30,8 @@ const PAYMENT_LABELS = {
   PIX: 'Pix',
   CARTAO_CREDITO: 'Cartão de crédito',
   CARTAO_DEBITO: 'Cartão de débito',
-  JA_PAGO: 'Já pago'
+  JA_PAGO: 'Já pago',
+  A_COMBINAR: 'A combinar'
 };
 
 export const DEFAULT_WHATSAPP_TEMPLATE = `📦 NOVA ENTREGA SOLICITADA!
