@@ -2499,3 +2499,30 @@ test('Avaliações: consentimento, moderação, privacidade, sugestões e uma av
  const html=publicFeedbackMarkup();assert.match(html,/name="consent"/);assert.match(html,/name="suggestion"/);assert.match(html,/id="avaliacoes"/);
  }finally{local.close()}
 });
+
+
+test('Desempenho: módulos sob demanda, reuso de importação e polling sem sobreposição',async()=>{
+ const {lazyFeature,singleFlight,pollingInterval,guestTrackingInterval}=await import('../public/js/performance.js');
+ let loads=0,renders=0,prepares=0;
+ const f=lazyFeature(async()=>{loads++;return {render:()=>{renders++},isBusy:()=>true}},async()=>{prepares++});
+ assert.equal(loads,0);assert.equal(f.isBusy(),false);
+ await Promise.all([f.preload(),f.preload()]);
+ assert.equal(loads,1);assert.equal(f.isBusy(),true);
+ await f.render({isConnected:false});assert.equal(renders,0);
+ await f.render({isConnected:true});assert.equal(renders,1);assert.equal(loads,1);assert.equal(prepares,2);
+ let attempts=0;
+ const retry=lazyFeature(async()=>{if(++attempts===1)throw Error('offline');return {render(){}}});
+ await assert.rejects(retry.preload());await retry.preload();assert.equal(attempts,2);
+ let calls=0,release;
+ const run=singleFlight(()=>{calls++;return new Promise(r=>{release=r})});
+ const a=run(),b=run();assert.equal(a,b);await Promise.resolve();assert.equal(calls,1);release(42);assert.equal(await a,42);
+ const c=run();await Promise.resolve();assert.equal(calls,2);release(43);assert.equal(await c,43);
+ assert.equal(pollingInterval('private_client'),4000);assert.equal(pollingInterval('courier'),4000);assert.equal(pollingInterval('admin'),8000);
+ assert.equal(guestTrackingInterval(true),4000);assert.equal(guestTrackingInterval(false),6000);
+ const app=fs.readFileSync(path.join(ROOT,'public/app.js'),'utf8'),sw=fs.readFileSync(path.join(ROOT,'public/sw.js'),'utf8'),html=fs.readFileSync(path.join(ROOT,'public/index.html'),'utf8');
+ assert.match(app,/lazyFeature\(\(\)=>import/);assert.match(app,/old\.replaceWith\(next\)/);assert.match(app,/rendering\.has\(container\)/);
+ assert.match(app,/singleFlight\(refreshNotificationBadge\)/);
+ assert.ok(!html.includes('<script src="/vendor/leaflet/leaflet.js"'));assert.match(html,/rel="modulepreload"/);
+ assert.ok(sw.indexOf("url.pathname.startsWith('/api/')")<sw.indexOf('const versionedAsset'));
+ assert.match(sw,/url\.searchParams\.get\('v'\)===SW_VERSION/);assert.match(sw,/if\(hit\)return hit/);
+});
