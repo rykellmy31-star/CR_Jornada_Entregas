@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: ['feat/vitrine-publica-2.4.45']
+    branches: ['fix/moto-realista-2.4.46']
 jobs:
   tests:
     runs-on: ubuntu-latest
