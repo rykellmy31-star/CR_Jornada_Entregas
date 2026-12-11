@@ -2124,13 +2124,15 @@ test('Aprendizado de endereços: GPS, independência, conflito e revisão',async
 });
 
 test('WhatsApp: teste ao entregador sem número de administrador e sem aceitar destinatário arbitrário',async()=>{
- const old=await db.prepare('SELECT admin_whatsapp_number FROM api_configurations WHERE id=1').first();
- const c=await db.prepare("SELECT c.user_id,c.whatsapp FROM couriers c JOIN users u ON u.id=c.user_id WHERE u.is_active=1 LIMIT 1").first();assert.ok(c);
+ const old=await db.prepare('SELECT admin_whatsapp_number,evolution_api_url FROM api_configurations WHERE id=1').first();
+ assert.equal((await req('POST','/api/admin/couriers/initialize',{token:ctx.adminToken,body:{}})).status,200);
+ assert.equal((await req('POST','/api/admin/couriers',{token:ctx.adminToken,body:{name:'Entregador teste WhatsApp',username:'courierwatest',password:'SenhaForte#2026',whatsapp:'5573999991234',pay_mode:'FIXED',pay_rate:7}})).status,201);
+ const c=await db.prepare("SELECT c.user_id,c.whatsapp FROM couriers c JOIN users u ON u.id=c.user_id WHERE u.username='courierwatest'").first();assert.ok(c);
  try{
- await db.prepare("UPDATE api_configurations SET admin_whatsapp_number='' WHERE id=1").run();
+ await db.prepare("UPDATE api_configurations SET admin_whatsapp_number='',evolution_api_url='' WHERE id=1").run();
  const status=await req('GET','/api/whatsapp/status',{token:ctx.adminToken});assert.equal(status.status,200);assert.ok(status.data.test_recipients.some(x=>x.user_id===c.user_id));
  assert.equal((await req('POST','/api/whatsapp/test-send',{token:ctx.adminToken,body:{courier_id:999999999,recipient_number:'5573999998888'}})).status,404);
  const result=await req('POST','/api/whatsapp/test-send',{token:ctx.adminToken,body:{courier_id:c.user_id,recipient_number:'5573999998888'}});assert.equal(result.status,200);
  const row=await db.prepare('SELECT recipient_number FROM notification_queue WHERE id=?').bind(result.data.result.queue_id).first();assert.equal(row.recipient_number,c.whatsapp);
- }finally{await db.prepare('UPDATE api_configurations SET admin_whatsapp_number=? WHERE id=1').bind(old.admin_whatsapp_number).run();}
+ }finally{await db.prepare('UPDATE api_configurations SET admin_whatsapp_number=?,evolution_api_url=? WHERE id=1').bind(old.admin_whatsapp_number,old.evolution_api_url).run();}
 });
