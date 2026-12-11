@@ -1,5 +1,7 @@
 /* Bloqueia o zoom da página sem bloquear a rolagem e os controles normais. */
 (() => {
+  // Public storefront is not a map screen and must allow browser zoom.
+  if(location.pathname==='/'&&!window.__crjNativeApp)return;
   const cancelZoom = (event) => {
     if (event.cancelable) event.preventDefault();
   };
