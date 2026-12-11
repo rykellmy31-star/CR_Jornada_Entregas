@@ -128,7 +128,7 @@ export function startMockEvolution({
 
       if (parts[0] === 'instance' && parts[1] === 'connect') {
         if (!instance.created) return sendJson(res, 404, { message: 'Instance not found' });
-        const number=url.searchParams.get('number');instance.lastPairNumber=number;return sendJson(res, 200, { base64: qrBase64, code: qrCode, pairingCode:number&&!instance.noPairing?'ABCD1234':null, count: 1 });
+        const number=url.searchParams.get('number');instance.lastPairNumber=number;const ignores=instance.ignoreNumberWhileConnecting&&instance.state==='connecting';if(number&&!ignores)instance.state='connecting';return sendJson(res, 200, { base64: qrBase64, code: qrCode, pairingCode:number&&!ignores&&!instance.noPairing?'ABCD1234':null, count: 1 });
       }
 
       if (parts[0] === 'instance' && parts[1] === 'restart') {
@@ -154,7 +154,7 @@ export function startMockEvolution({
           return sendJson(res, 400, { message: 'Instance is not connected' });
         }
         const id = `MOCKMSG${instance.sent.length + 1}`;
-        instance.sent.push({ id, number: body.number, text: body.text });
+        instance.sent.push({ id, number: body.number, text: body.text, linkPreview: body.linkPreview });
         return sendJson(res, 201, { key: { id, remoteJid: `${body.number}@s.whatsapp.net` }, status: 'PENDING' });
       }
 
