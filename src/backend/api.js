@@ -27,6 +27,7 @@ import {
 } from './maps.js';
 import {
   DEFAULT_WHATSAPP_TEMPLATE,
+  deliveryTemplate,
   formatDeliveryWhatsAppMessage,
   formatMaintenanceAlertMessage,
   connectEvolutionInstance,
@@ -3926,7 +3927,7 @@ export async function handleApiRequest(request, env) {
         whatsapp_qr_payload: String(cfg?.whatsapp_qr_payload||'').startsWith('pairing:')?'':cfg?.whatsapp_qr_payload || '',
         whatsapp_pairing_code: !['CONECTADO','NAO_CONFIGURADO'].includes(live?.status||cfg?.whatsapp_status)&&String(cfg?.whatsapp_qr_payload||'').startsWith('pairing:')?String(cfg.whatsapp_qr_payload).slice(8):'',
         whatsapp_qr_updated_at: cfg?.whatsapp_qr_updated_at || '',
-        whatsapp_message_template: cfg?.whatsapp_message_template || DEFAULT_WHATSAPP_TEMPLATE,
+        whatsapp_message_template: deliveryTemplate(cfg?.whatsapp_message_template),
         public_base_url: cfg?.public_base_url || '',
         webhook_url: cfg?.whatsapp_webhook_token ? `${baseUrl}/api/webhooks/evolution` : '',
         has_webhook_token: Boolean(cfg?.whatsapp_webhook_token)
