@@ -1,3 +1,4 @@
+import {walletRoute,walletWebhook} from './wallet.js';
 import { socialPreview } from './social-preview.js';
 import {adminObservations,reviewObservation} from './address-learning.js';
 // =============================================================================
@@ -91,7 +92,7 @@ function fileResponse(body, { contentType, filename }) {
 function isCrossSiteMutation(request, url) {
   const method = request.method.toUpperCase();
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return false;
-  if (url.pathname === '/api/webhooks/evolution') return false;
+  if (['/api/webhooks/evolution','/api/webhooks/mercadopago'].includes(url.pathname)) return false;
 
   // Cabeçalhos modernos de Fetch Metadata
   const site = request.headers.get('Sec-Fetch-Site');
@@ -607,6 +608,7 @@ export async function handleApiRequest(request, env) {
   const path = url.pathname;
   const method = request.method.toUpperCase();
   if (path === '/api/social-preview.png' && ['GET','HEAD'].includes(method)) return socialPreview(method);
+  if(path==='/api/webhooks/mercadopago'&&method==='POST')return walletWebhook(request,env);
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '127.0.0.1';
 
   if (isCrossSiteMutation(request, url)) {
@@ -910,7 +912,12 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ user: currentUser });
   }
 
-  if(path.startsWith('/api/private/') || path.startsWith('/api/admin/private/')) return privateRoute(db,{path,method,body,user:currentUser,origin:url.origin,onOfferChange});
+  if(/^\/api\/(?:admin|private)\/wallet(?:\/|$)/.test(path)){
+    try{return await walletRoute(db,{path,method,body,user:currentUser,env,origin:url.origin})}catch(e){if(e.message==='Valor inválido.')return jsonResponse({error:e.message},400);console.error('wallet route failure');return jsonResponse({error:'Não foi possível concluir a operação da carteira.'},503)}
+  }
+  if(path.startsWith('/api/private/') || path.startsWith('/api/admin/private/')){
+    try{return await privateRoute(db,{path,method,body,user:currentUser,origin:url.origin,onOfferChange})}catch(e){if(String(e.message).includes('WALLET_INSUFFICIENT'))return jsonResponse({error:'Saldo insuficiente ou carteira desativada. Recarregue ou escolha outra forma de pagamento.'},409);throw e}
+  }
   if(currentUser.role==='private_client' && !['/api/push/config','/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path))return jsonResponse({error:'Acesso negado.'},403);
   if(path.startsWith('/api/courier/') || path.startsWith('/api/admin/couriers')) {
     const response=await courierRoute(db,{path,method,body,user:currentUser,origin:url.origin});
