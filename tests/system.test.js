@@ -88,7 +88,7 @@ test('1. Bootstrap inicial exige configuração do administrador', async () => {
   const { status, data } = await req('GET', '/api/auth/bootstrap-status');
   assert.equal(status, 200);
   assert.equal(data.needs_initial_setup, true);
-  assert.equal(data.timezone, 'America/Bahia');
+  assert.equal(data.timezone, 'America/Sao_Paulo');
 });
 
 test('2. Senha administrativa padrão insegura é rejeitada', async () => {
