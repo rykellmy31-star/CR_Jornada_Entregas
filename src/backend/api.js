@@ -1,4 +1,4 @@
-import {shoppingRoute,shoppingByDeliveries,shoppingCanCollect,shoppingCanDeliver} from './shopping.js';
+import {shoppingRoute,shoppingAvailability,shoppingByDeliveries,shoppingCanCollect,shoppingCanDeliver} from './shopping.js';
 import {publicFeedbackRoute,adminFeedbackRoute} from './feedback.js';
 import {walletRoute,walletWebhook} from './wallet.js';
 import { socialPreview } from './social-preview.js';
@@ -851,7 +851,8 @@ export async function handleApiRequest(request, env) {
           role: user.role,
           pharmacy_id: user.pharmacy_id,
           permissions,
-          pharmacy
+          pharmacy,
+          ...(user.role==='private_client'?{shopping_navigation:await shoppingAvailability(db,user.id).catch(()=>null)}:{})
         }
       },
       200,
@@ -912,7 +913,8 @@ export async function handleApiRequest(request, env) {
   if (path === '/api/auth/me' && method === 'GET') {
     const portal=url.searchParams.get('portal');
     if(portal && (!Object.hasOwn(portalRoles,portal)||currentUser.role!==portalRoles[portal]))return jsonResponse({error:'Acesso negado para esta área.'},403);
-    return jsonResponse({ user: currentUser });
+    const shopping_navigation=currentUser.role==='private_client'?await shoppingAvailability(db,currentUser.id).catch(()=>null):undefined;
+    return jsonResponse({ user: {...currentUser,...(currentUser.role==='private_client'?{shopping_navigation}:{})} });
   }
 
   if(/^\/api\/(?:admin|private)\/shopping(?:\/|$)/.test(path))return shoppingRoute(db,{path,method,body,user:currentUser,origin:url.origin,onOfferChange,privateRoute});
