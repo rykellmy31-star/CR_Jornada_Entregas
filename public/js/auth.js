@@ -56,7 +56,7 @@ export async function renderAuth(onAuthenticated) {
       ${bootstrap.guest_order_enabled?'<button class="btn btn-accent" type="button" id="guest-order" style="width:100%;margin-top:12px">Solicitar entrega sem cadastro</button>':''}
       ${bootstrap.private_signup_enabled?'<button class="btn btn-outline" type="button" id="client-register" style="width:100%;margin-top:12px">Criar conta de cliente</button>':''}
     </form>`,
-    `<span>Sistema seguro · LGPD</span><span>${esc(bootstrap.timezone || 'America/Bahia')}</span>`
+    `<span>Sistema seguro · LGPD</span><span>${esc(bootstrap.timezone || 'America/Sao_Paulo')}</span>`
   );
 
   document.getElementById('guest-order')?.addEventListener('click',()=>renderGuestRequest(()=>renderAuth(onAuthenticated)));
