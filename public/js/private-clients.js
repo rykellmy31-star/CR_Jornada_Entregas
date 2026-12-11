@@ -1,3 +1,4 @@
+import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.43';
 import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
@@ -14,7 +15,9 @@ export async function render(root,{view}={}){
  if(state.user.role==='admin'){
   try{return await admin(root)}catch(e){if(e.status!==503)throw e;root.innerHTML='<div class="card"><div class="card-body"><h2>Clientes particulares</h2><p>Ative o módulo e configure os preços. Seus cadastros atuais serão preservados.</p><button id="private-init" class="btn btn-accent">Ativar módulo</button></div></div>';root.querySelector('#private-init').onclick=()=>act(()=>api('/api/admin/private/initialize',{method:'POST'}),()=>admin(root));return}
  }
- if(view==='orders')return orders(root);
+ if(view==='home')return renderClientHome(root,state.user.name,id=>window.__crj.switchTab(id));
+ if(view==='support')return renderClientSupport(root,id=>window.__crj.switchTab(id));
+ if(view==='orders'||view==='tracking')return orders(root,view==='tracking');
  return request(root);
 }
 async function admin(root){
@@ -216,16 +219,18 @@ function markTrackingUnavailable(root){
   if(entry.lastFix!==null&&Date.now()-entry.lastFix>90000&&entry.markers.courier){if(entry.frame)cancelAnimationFrame(entry.frame);entry.map.removeLayer(entry.markers.courier);delete entry.markers.courier;entry.lastFix=null;}
  }
 }
-async function orders(root){
+async function orders(root,trackingOnly=false){
  let data;try{data=await api('/api/private/orders')}catch(e){if(root.isConnected&&root.querySelector('[data-live-map]')&&![401,403,404].includes(e.status)){markTrackingUnavailable(root);return}throw e}
  if(!root.isConnected)return;
  const saved=preserveMaps(root);
- root.innerHTML='<div class="card"><div class="card-header"><div class="card-title">Minhas encomendas</div><button class="btn btn-outline btn-sm" id="orders-refresh">Atualizar</button></div><div class="card-body">'+(data.orders.length?data.orders.map(d=>'<article class="courier-list-item"><div class="courier-list-main"><strong>'+esc(d.order_code)+'</strong> '+statusBadge(d.status)+'<p>Coleta: '+esc(d.pickup_address)+'</p><p>Entrega: '+esc(d.street)+' '+esc(d.address_number)+' · '+esc(d.neighborhood)+'</p><p>'+d.package_count+' pacote(s) · '+money(d.final_delivery_fee)+'</p>'+counterCards(d)+trackingMarkup(d)+chatButton(d)+'</div>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<div class="courier-list-actions">'+boostButton(d,'data-boost="'+d.id+'"')+'<button class="btn btn-danger btn-sm" data-cancel="'+d.id+'">Cancelar</button></div>':'')+'</article>').join(''):emptyState('Nenhuma encomenda solicitada.'))+'</div></div>';
+ if(trackingOnly)data.orders=data.orders.filter(d=>!['ENTREGUE','CANCELADA'].includes(d.status));
+ const refresh=()=>orders(root,trackingOnly);
+ root.innerHTML='<div class="card"><div class="card-header"><div class="card-title">'+(trackingOnly?'Acompanhar entrega':'Minhas entregas')+'</div><button class="btn btn-outline btn-sm" id="orders-refresh">Atualizar</button></div><div class="card-body">'+(data.orders.length?data.orders.map(d=>'<article class="courier-list-item"><div class="courier-list-main"><strong>'+esc(d.order_code)+'</strong> '+statusBadge(d.status)+'<p>Coleta: '+esc(d.pickup_address)+'</p><p>Entrega: '+esc(d.street)+' '+esc(d.address_number)+' · '+esc(d.neighborhood)+'</p><p>'+d.package_count+' pacote(s) · '+money(d.final_delivery_fee)+'</p>'+counterCards(d)+trackingMarkup(d)+chatButton(d)+'</div>'+(d.status==='AGUARDANDO_ATENDIMENTO'?'<div class="courier-list-actions">'+boostButton(d,'data-boost="'+d.id+'"')+'<button class="btn btn-danger btn-sm" data-cancel="'+d.id+'">Cancelar</button></div>':'')+'</article>').join(''):emptyState(trackingOnly?'Nenhuma entrega em andamento.':'Nenhuma encomenda solicitada.'))+'</div></div>';
  restoreMaps(root,saved);mountTracking(root,data.orders);bindChat(root,id=>'/api/private/orders/'+id+'/chat');notifyChat(data.orders,'client');
- root.querySelector('#orders-refresh').onclick=()=>orders(root);
- bindCounters(root,data.orders,d=>'/api/private/orders/'+d.id+'/counter',{},()=>orders(root));
- root.querySelectorAll('[data-boost]').forEach(el=>el.onclick=()=>{const d=data.orders.find(x=>x.id===Number(el.dataset.boost));boostModal(d,'/api/private/orders/'+d.id+'/boost',{},()=>orders(root))});
- root.querySelectorAll('[data-cancel]').forEach(el=>el.onclick=()=>confirmDialog('Cancelar esta solicitação?',()=>act(()=>api('/api/private/orders/'+el.dataset.cancel+'/cancel',{method:'POST'}),()=>orders(root)),{danger:true}));
+ root.querySelector('#orders-refresh').onclick=refresh;
+ bindCounters(root,data.orders,d=>'/api/private/orders/'+d.id+'/counter',{},refresh);
+ root.querySelectorAll('[data-boost]').forEach(el=>el.onclick=()=>{const d=data.orders.find(x=>x.id===Number(el.dataset.boost));boostModal(d,'/api/private/orders/'+d.id+'/boost',{},refresh)});
+ root.querySelectorAll('[data-cancel]').forEach(el=>el.onclick=()=>confirmDialog('Cancelar esta solicitação?',()=>act(()=>api('/api/private/orders/'+el.dataset.cancel+'/cancel',{method:'POST'}),refresh),{danger:true}));
 }
 
 export async function renderGuestRequest(onBack){
