@@ -2,7 +2,7 @@
 // CR JORNADA ENTREGAS — NÚCLEO DO FRONT-END (API, FORMATAÇÃO, UI, ÁUDIO, PDF)
 // =============================================================================
 
-import {currentPortal} from './portals.js?v=2.4.52';
+import {currentPortal} from './portals.js?v=2.4.53';
 export const TOKEN_KEY = 'crj_session_token';
 const portalTokenKey=()=>TOKEN_KEY+'_'+currentPortal().id;
 
