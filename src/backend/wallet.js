@@ -41,7 +41,7 @@ async function mp(env,path,options={}){
 }
 const publicTopup=t=>({id:t.id,amount_cents:t.amount_cents,status:t.status,qr_code:t.qr_code,qr_base64:t.qr_base64,created_at:t.created_at});
 export async function reconcilePayment(db,env,p){
- if(!p||p.live_mode!==true||p.payment_method_id!=='pix'||p.currency_id!=='BRL'||!/^CRJW_[a-f0-9-]{36}$/.test(String(p.external_reference)))return false;
+ if(!p||!/^\d+$/.test(String(p.id))||p.live_mode!==true||p.payment_method_id!=='pix'||p.currency_id!=='BRL'||!/^CRJW_[a-f0-9-]{36}$/.test(String(p.external_reference)))return false;
  const t=await one(db,'SELECT * FROM wallet_topups WHERE id=?',p.external_reference.slice(5));
  if(!t||cents(p.transaction_amount)!==t.amount_cents||(t.payment_id&&t.payment_id!==String(p.id)))return false;
  const refunded=Math.min(t.amount_cents,cents(p.transaction_amount_refunded??0));
@@ -51,8 +51,8 @@ export async function reconcilePayment(db,env,p){
  const qr=p.point_of_interaction?.transaction_data||{};
  // Apply the delta and update the credited total atomically. Refunded/chargeback
  // balances can become negative, preventing subsequent purchases until covered.
- const ledger=q(db,"INSERT INTO wallet_ledger(user_id,amount_cents,kind,topup_id,reason) SELECT user_id,?-credited_cents,CASE WHEN ?>credited_cents THEN 'pix_credit' ELSE 'pix_reversal' END,id,'Confirmação Mercado Pago' FROM wallet_topups WHERE id=? AND (payment_id IS NULL OR payment_id=?) AND credited_cents<>? AND status NOT IN ('refunded','charged_back')",target??0,target??0,t.id,pid,target??0);
- const update=q(db,"UPDATE wallet_topups SET payment_id=?,status=?,credited_cents=CASE WHEN ? IS NULL THEN credited_cents ELSE ? END,qr_code=coalesce(?,qr_code),qr_base64=coalesce(?,qr_base64),updated_at=datetime('now') WHERE id=? AND (payment_id IS NULL OR payment_id=?) AND status NOT IN ('refunded','charged_back')",pid,status,target,target,typeof qr.qr_code==='string'?qr.qr_code:null,typeof qr.qr_code_base64==='string'?qr.qr_code_base64:null,t.id,pid);
+ const ledger=q(db,"INSERT INTO wallet_ledger(user_id,amount_cents,kind,topup_id,reason) SELECT user_id,?-credited_cents,CASE WHEN ?>credited_cents THEN 'pix_credit' ELSE 'pix_reversal' END,id,'Confirmação Mercado Pago' FROM wallet_topups WHERE id=? AND (payment_id IS NULL OR payment_id=?) AND credited_cents<>? AND status NOT IN ('refunded','charged_back') AND (status<>'approved' OR ?<=credited_cents)",target??0,target??0,t.id,pid,target??0,target??0);
+ const update=q(db,"UPDATE wallet_topups SET payment_id=?,status=?,credited_cents=CASE WHEN ? IS NULL THEN credited_cents ELSE ? END,qr_code=coalesce(?,qr_code),qr_base64=coalesce(?,qr_base64),updated_at=datetime('now') WHERE id=? AND (payment_id IS NULL OR payment_id=?) AND status NOT IN ('refunded','charged_back') AND (status<>'approved' OR (? IS NOT NULL AND ?<=credited_cents))",pid,status,target,target,typeof qr.qr_code==='string'?qr.qr_code:null,typeof qr.qr_code_base64==='string'?qr.qr_code_base64:null,t.id,pid,target,target);
  await db.batch(target===null?[update]:[ledger,update]);return true;
 }
 export async function walletWebhook(request,env){
@@ -69,7 +69,7 @@ export async function walletWebhook(request,env){
 export async function walletRoute(db,{path,method,body,user,env,origin}){
  const admin=path.startsWith('/api/admin/wallet'),base=admin?'/api/admin/wallet':'/api/private/wallet';
  if(admin?user.role!=='admin':user.role!=='private_client')return err('Acesso negado.',403);
- if(admin&&path===base+'/initialize'&&method==='POST'){await initWallet(db);return json({ok:true})}
+ if(admin&&path===base+'/initialize'&&method==='POST'){if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_registration_limits'"))return err('Ative primeiro o módulo de clientes particulares.',409);await initWallet(db);return json({ok:true})}
  if(!await walletReady(db))return method==='GET'&&path===base?json({initialized:false,enabled:false,balance_cents:0,configured:false,ledger:[],topups:[]}):err('Carteira indisponível.',503);
  const cfg=await one(db,'SELECT * FROM wallet_settings WHERE id=1');
  if(admin){
