@@ -1865,6 +1865,15 @@ assert.equal(orders.data.orders[0].final_delivery_fee,6);
  assert.equal(preview.pickup_preview,'Rua A, nº 12');assert.equal(preview.dropoff_preview,'Rua B 34');assert.equal(preview.package_count,2);
  for(const k of ['customer_name','customer_phone','pickup_phone','pickup_contact','private_pickup','origin_lat','dest_lat'])assert.equal(preview[k],undefined);
  const courierId=couriers[0].data.user.id;
+ // Exercise the real WhatsApp offer queue, using the isolated local DB.
+ await local.prepare("UPDATE couriers SET whatsapp_enabled=1 WHERE user_id=?").bind(courierId).run();
+ await local.prepare("UPDATE courier_offers SET whatsapp_state='PENDING',whatsapp_at=datetime('now') WHERE delivery_id=? AND courier_user_id=?").bind(id,courierId).run();
+ await processOffers(local,'http://test.local');
+ const pickupMessage=await local.prepare("SELECT n.message_body FROM notification_queue n JOIN courier_offers o ON n.idempotency_key='COURIER_OFFER_'||o.id WHERE o.delivery_id=? AND o.courier_user_id=?").bind(id,courierId).first();
+ assert.ok(pickupMessage);
+ assert.match(pickupMessage.message_body,/Retirada: Rua A, nº 12/);
+ assert.doesNotMatch(pickupMessage.message_body,/Retirada: Entrega particular/);
+ await local.prepare("UPDATE couriers SET whatsapp_enabled=0 WHERE user_id=?").bind(courierId).run();
  for(const [mode,fee,expected] of [['FULL',0,7],['PERCENT',10,6.4],['FIXED_FEE',0.5,6.5],['INCLUDED',0,1],['FIXED_FEE',100,1]]){
   const edit=await call('PUT','/api/admin/couriers/'+courierId,{private_pay_mode:mode,private_fee:fee},token);assert.equal(edit.status,200,JSON.stringify(edit.data));
   const view=await call('GET','/api/courier/deliveries',undefined,couriers[0].data.token);assert.equal(view.data.offers.find(x=>x.id===id).courier_pay,expected);
