@@ -1,5 +1,5 @@
 import {api,esc,state,toast,modal,closeModal} from './core.js';
-import {ensureMaps} from './performance.js?v=2.4.57';
+import {ensureMaps} from './performance.js?v=2.4.58';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
 import {freshPosition} from './fresh-location.js';
 const base='/api/private/addresses';
