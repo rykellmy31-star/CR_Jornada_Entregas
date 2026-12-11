@@ -1,4 +1,5 @@
-import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.51';
+import {validTrackingPoint,applyCourierFix,clearCourierMotion,courierMarkerHtml} from './tracking-motion.js?v=2.4.52';
+import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.52';
 import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
@@ -161,7 +162,7 @@ function boostModal(d,endpoint,body,refresh){
  btn.onclick=async()=>{if(busy||btn.disabled)return;busy=true;btn.disabled=true;try{await api(endpoint,{method:'POST',body:{...body,extra:amount(),expected_total:d.final_delivery_fee}});closeModal();toast('Oferta aumentada.');await refresh()}catch(e){toast(e.message,'error');if(e.status===409){closeModal();await refresh()}}finally{busy=false;calc()}};
 }
 const liveMaps=new Map();
-const trackingTime=t=>{const raw=String(t?.courier?.updated_at||'').replace(' ','T');const n=Date.parse(raw.endsWith('Z')?raw:raw+'Z');return Number.isFinite(n)?n:null};
+const trackingTime=t=>{const raw=String(t?.courier?.updated_at||'').replace(' ','T');const n=Date.parse(/Z$|[+-]\d{2}:?\d{2}$/.test(raw)?raw:raw+'Z');return Number.isFinite(n)?n:null};
 const trackingLabel=t=>{const at=trackingTime(t);return t?.courier&&at!==null&&Date.now()-at<=90000?'Atualização automática · GPS às '+new Date(at).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Aguardando localização atualizada do entregador.'};
 function trackingMarkup(d){
  if(!d.tracking)return '';
@@ -170,22 +171,15 @@ function trackingMarkup(d){
 const markerSvg={
  pickup:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"/></svg>',
  dropoff:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></svg>',
- courier:'<svg viewBox="0 0 32 32" width="27" height="27" fill="none" stroke="white" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="23" r="4"/><circle cx="25" cy="23" r="4"/><path d="M7 23l7-9h6l5 9M10 14h7l-4 9H7M19 14l-2-6h5M19 8l3 6"/><circle cx="15" cy="6" r="2" fill="white" stroke="none"/><path d="M15 9l-4 5"/></svg>'
+ courier:courierMarkerHtml
 };
-function liveIcon(type){return L.divIcon({className:'cr-map-icon cr-'+type,html:markerSvg[type],iconSize:type==='courier'?[44,44]:[34,34],iconAnchor:type==='courier'?[22,22]:[17,17]})}
-const validPoint=p=>Array.isArray(p)&&p.length===2&&p.every(x=>typeof x==='number'&&Number.isFinite(x))&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
+function liveIcon(type){return L.divIcon({className:type==='courier'?'cr-moto-marker':'cr-map-icon cr-'+type,html:markerSvg[type],iconSize:type==='courier'?[64,64]:[34,34],iconAnchor:type==='courier'?[32,32]:[17,17]})}
+const validPoint=validTrackingPoint;
 function preserveMaps(root){return [...root.querySelectorAll('[data-live-map]')].map(el=>[el.dataset.liveMap,el])}
 function restoreMaps(root,saved){for(const [id,el] of saved){const fresh=root.querySelector('[data-live-map="'+id+'"]');if(fresh)fresh.replaceWith(el)}}
 function centerTracking(entry){const points=Object.values(entry.markers).filter(Boolean).map(m=>m.getLatLng());if(points.length>1)entry.map.fitBounds(points,{padding:[36,36],maxZoom:17});else if(points.length===1)entry.map.setView(points[0],17)}
-function moveCourier(entry,target){
- const m=entry.markers.courier;if(!m)return;
- if(entry.frame)cancelAnimationFrame(entry.frame);
- const from=m.getLatLng(),to=L.latLng(target),started=performance.now();
- const animate=now=>{if(!entry.el.isConnected||!entry.markers.courier)return;const f=Math.min(1,(now-started)/900),e=f*f*(3-2*f);m.setLatLng([from.lat+(to.lat-from.lat)*e,from.lng+(to.lng-from.lng)*e]);if(f<1)entry.frame=requestAnimationFrame(animate);else entry.frame=null;};
- entry.frame=requestAnimationFrame(animate);
-}
 function mountTracking(root,orders){
- for(const [el,entry] of liveMaps)if(!el.isConnected){if(entry.frame)cancelAnimationFrame(entry.frame);entry.map.remove();liveMaps.delete(el)}
+ for(const [el,entry] of liveMaps)if(!el.isConnected){clearCourierMotion(entry);entry.map.remove();liveMaps.delete(el)}
  if(!window.L)return;
  for(const d of orders){
   const el=root.querySelector('[data-live-map="'+Number(d.id)+'"]');if(!el||!d.tracking)continue;
@@ -193,16 +187,15 @@ function mountTracking(root,orders){
   if(!entry){
    const map=L.map(el,{zoomControl:true}).setView([-17.1653,-40.3306],15);
    window.crjAddBasemap(map);
-   entry={el,map,markers:{},route:L.layerGroup().addTo(map),routeKey:'',frame:null,lastFix:null};liveMaps.set(el,entry);
+   entry={el,map,markers:{},route:L.layerGroup().addTo(map),routeKey:'',frame:null,lastFix:null,motion:null};liveMaps.set(el,entry);
   }
   const at=trackingTime(t),courier=at!==null&&Date.now()-at<=90000&&t.courier?[t.courier.lat,t.courier.lng]:null;
   for(const [type,point,label] of [['pickup',t.pickup,'Coleta'],['dropoff',t.dropoff,'Destino'],['courier',courier,'Entregador']]){
-   if(!validPoint(point)){if(entry.markers[type]){if(type==='courier'&&entry.frame)cancelAnimationFrame(entry.frame);entry.map.removeLayer(entry.markers[type]);delete entry.markers[type];if(type==='courier')entry.lastFix=null;}continue;}
+   if(!validPoint(point)){if(entry.markers[type]){if(type==='courier')clearCourierMotion(entry);entry.map.removeLayer(entry.markers[type]);delete entry.markers[type];if(type==='courier')entry.lastFix=null;}continue;}
    if(!entry.markers[type])entry.markers[type]=L.marker(point,{icon:liveIcon(type),zIndexOffset:type==='courier'?1000:0}).addTo(entry.map).bindTooltip(label);
-   else if(type==='courier'&&entry.lastFix!==at)moveCourier(entry,point);
-   else if(type!=='courier')entry.markers[type].setLatLng(point);
+   if(type==='courier'){applyCourierFix(entry,point,at,t.courier?.accuracy);entry.lastFix=entry.motion?.at??null;}
+   else entry.markers[type].setLatLng(point);
   }
-  entry.lastFix=at;
   const route=Array.isArray(t.route_geometry)?t.route_geometry.filter(validPoint):[];
   const routeKey=JSON.stringify(route);
   if(routeKey!==entry.routeKey){entry.route.clearLayers();if(route.length>1){L.polyline(route,{color:'#fff',weight:8,opacity:.95}).addTo(entry.route);L.polyline(route,{color:'#009568',weight:5,opacity:.9}).addTo(entry.route);}entry.routeKey=routeKey;}
@@ -216,7 +209,7 @@ function markTrackingUnavailable(root){
   const entry=liveMaps.get(el);if(!entry)continue;
   const label=root.querySelector('[data-live-status="'+el.dataset.liveMap+'"]');
   if(label)label.textContent='Conexão instável. Tentando atualizar…';
-  if(entry.lastFix!==null&&Date.now()-entry.lastFix>90000&&entry.markers.courier){if(entry.frame)cancelAnimationFrame(entry.frame);entry.map.removeLayer(entry.markers.courier);delete entry.markers.courier;entry.lastFix=null;}
+  if(entry.lastFix!==null&&Date.now()-entry.lastFix>90000&&entry.markers.courier){clearCourierMotion(entry);entry.map.removeLayer(entry.markers.courier);delete entry.markers.courier;entry.lastFix=null;}
  }
 }
 async function orders(root,trackingOnly=false){

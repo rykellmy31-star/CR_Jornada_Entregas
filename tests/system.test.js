@@ -2397,3 +2397,48 @@ test('Mercado Pago: credenciais do painel cifradas, acesso restrito, teste e con
  assert.equal(pix.status,200,JSON.stringify(pix.data));assert.equal(pix.data.topup.status,'pending');
  }finally{globalThis.fetch=originalFetch;local.close()}
 });
+
+
+test('Rastreio: moto 3D, direção por GPS, rejeição de pontos antigos e movimento suave',async()=>{
+ const {planTrackingFix,headingBetween,distanceMeters,closestHeading,applyCourierFix,clearCourierMotion,courierMarkerHtml}=await import('../public/js/tracking-motion.js');
+ const a=[-17.165,-40.33],north=[-17.164,-40.33],east=[-17.164,-40.3295];
+ assert.ok(distanceMeters(a,north)>110&&distanceMeters(a,north)<112);
+ assert.equal(Math.round(headingBetween(a,north)),0);
+ assert.ok(Math.abs(headingBetween(north,east)-90)<1);
+ assert.equal(closestHeading(359,1),361);
+ assert.equal(closestHeading(1,359),-1);
+ const first=planTrackingFix(null,a,100000,8);
+ assert.equal(first.duration,0);
+ assert.equal(planTrackingFix(first,north,99999,8),null);
+ assert.equal(planTrackingFix(first,[NaN,0],100001,8),null);
+ const step=planTrackingFix(first,north,105000,8);
+ assert.equal(step.heading,0);assert.ok(step.duration>0);
+ const turn=planTrackingFix(step,east,110000,8);assert.ok(Math.abs(turn.heading-90)<1);
+ const jitter=planTrackingFix(turn,[-17.164001,-40.3295],115000,10);assert.equal(jitter.heading,turn.heading);
+ const jump=planTrackingFix(turn,[-17.18,-40.35],120000,8);assert.equal(jump.duration,0);assert.equal(jump.heading,turn.heading);
+ const stale=planTrackingFix(turn,north,150001,8);assert.equal(stale.duration,0);
+ let coords={lat:a[0],lng:a[1]},rotor={style:{}},frames=new Map(),seq=0;
+ const previousRAF=globalThis.requestAnimationFrame,previousCancel=globalThis.cancelAnimationFrame;
+ globalThis.requestAnimationFrame=fn=>{frames.set(++seq,fn);return seq};
+ globalThis.cancelAnimationFrame=id=>frames.delete(id);
+ try{
+  const marker={getLatLng:()=>coords,setLatLng:p=>{coords={lat:p[0],lng:p[1]}},getElement:()=>({querySelector:()=>rotor})};
+  const entry={el:{isConnected:true},markers:{courier:marker},frame:null,motion:null};
+  applyCourierFix(entry,a,100000,8,{reduced:false});
+  applyCourierFix(entry,north,105000,8,{reduced:false});
+  assert.equal(frames.size,1);assert.equal(coords.lat,a[0]);
+  const [id,frame]=frames.entries().next().value;frames.delete(id);frame(performance.now()+2000);
+  assert.equal(coords.lat,north[0]);assert.equal(entry.frame,null);
+  applyCourierFix(entry,east,110000,8,{reduced:true});
+  assert.equal(coords.lng,east[1]);assert.match(rotor.style.transform,/rotate\(8[9-9]|rotate\(90/);
+  applyCourierFix(entry,north,109999,8,{reduced:true});assert.equal(coords.lng,east[1]);
+  clearCourierMotion(entry);assert.equal(entry.motion,null);
+ }finally{if(previousRAF)globalThis.requestAnimationFrame=previousRAF;else delete globalThis.requestAnimationFrame;if(previousCancel)globalThis.cancelAnimationFrame=previousCancel;else delete globalThis.cancelAnimationFrame}
+ assert.match(courierMarkerHtml,/courier-motorcycle-3d\.svg/);
+ const asset=fs.readFileSync(path.join(ROOT,'public/icons/courier-motorcycle-3d.svg'),'utf8');
+ assert.match(asset,/viewBox="0 0 112 112"/);assert.match(asset,/radialGradient/);
+ const source=fs.readFileSync(path.join(ROOT,'public/js/private-clients.js'),'utf8');
+ assert.match(source,/applyCourierFix\(entry,point,at/);
+ assert.match(source,/mountTracking\(root,\[d\]\)/);
+ const sw=fs.readFileSync(path.join(ROOT,'public/sw.js'),'utf8');assert.match(sw,/courier-motorcycle-3d\.svg/);assert.match(sw,/tracking-motion\.js/);
+});
