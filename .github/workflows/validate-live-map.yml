@@ -28,8 +28,10 @@ jobs:
             page.on('console',m=>{if(m.type()==='error')console.log('BROWSER',m.text())});
             const base='https://cr-jornada-entregas.netssh3-0.workers.dev';
             const v=await (await page.request.get(base+'/version.json?smoke=1')).json();
-            assert.equal(v.version,'2.4.29');
+            assert.equal(v.version,'2.4.30');
             assert.equal(v.overture_supplemental_name_points,5);
+            assert.equal(v.ibge_supplemental_name_points,2);
+            const ibge=await (await page.request.get(base+'/maps/ibge-itanhem-labels.geojson')).json();assert.equal(ibge.features.length,2);
             const supplement=await (await page.request.get(base+'/maps/overture-labels.geojson')).json();assert.equal(supplement.features.length,5);
             const a=await page.request.get(base+'/maps/itanhem-regiao.pmtiles?v=20261210');
             assert.equal(a.status(),200);
@@ -48,6 +50,9 @@ jobs:
             await page.evaluate(()=>window.__testMap.setView([-17.364792,-40.220810],17));
             await page.waitForFunction(()=>[...document.querySelectorAll('.cr-overture-road-name')].some(x=>x.textContent.includes('Anel Viário de Medeiros Neto')),{},{timeout:30000});
             console.log('Nomes complementares Overture carregados.');
+            await page.evaluate(()=>window.__testMap.setView([-16.98922,-40.47835],17));
+            await page.waitForFunction(()=>[...document.querySelectorAll('.cr-overture-road-name')].some(x=>x.textContent.includes('AVENIDA SETE DE SETEMBRO')),{},{timeout:30000});
+            console.log('Nomes complementares IBGE carregados.');
             await page.evaluate(()=>window.__testMap.setView([-23.55,-46.63],14));
             await page.waitForFunction(()=>window.__testMap.hasLayer(window.__testFallback));
             console.log('Mapa de reserva fora da região confirmado.');
@@ -55,7 +60,7 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
           for i in $(seq 1 18); do
-            if curl -fsSL 'https://cr-jornada-entregas.netssh3-0.workers.dev/version.json?smoke=2429' | grep -q '"version":"2.4.29"'; then break; fi
+            if curl -fsSL 'https://cr-jornada-entregas.netssh3-0.workers.dev/version.json?smoke=2430' | grep -q '"version":"2.4.30"'; then break; fi
             sleep 5
           done
           node smoke.cjs
