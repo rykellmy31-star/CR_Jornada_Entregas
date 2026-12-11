@@ -128,7 +128,7 @@ export function startMockEvolution({
 
       if (parts[0] === 'instance' && parts[1] === 'connect') {
         if (!instance.created) return sendJson(res, 404, { message: 'Instance not found' });
-        return sendJson(res, 200, { base64: qrBase64, code: qrCode, count: 1 });
+        const number=url.searchParams.get('number');instance.lastPairNumber=number;return sendJson(res, 200, { base64: qrBase64, code: qrCode, pairingCode:number&&!instance.noPairing?'ABCD1234':null, count: 1 });
       }
 
       if (parts[0] === 'instance' && parts[1] === 'restart') {

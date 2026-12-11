@@ -303,7 +303,11 @@ export async function getEvolutionStatus(db, { updateDb = true } = {}) {
  * Cria a instância (se necessário) e devolve o QR Code REAL retornado pela API.
  * Se a API não responder, retorna erro explícito — jamais um QR fictício.
  */
-export async function connectEvolutionInstance(db) {
+export async function connectEvolutionInstance(db, {method='qr',number=''}={}) {
+  if(!['qr','number'].includes(method)) return {ok:false,status:'ERRO',invalid:true,error:'Método de conexão inválido.'};
+  const phone=String(number||'').replace(/[\s()+-]/g,'');
+  if(method==='number'&&!/^[1-9]\d{9,14}$/.test(phone)) return {ok:false,status:'ERRO',invalid:true,error:'Informe o número completo com DDI e DDD (ex.: 5573999999999).'};
+  const byNumber=method==='number';
   const cfg = await db.prepare('SELECT * FROM api_configurations WHERE id = 1').first();
   const instanceName = assertOwnInstance(cfg?.evolution_instance_name || `${INSTANCE_PREFIX}-entregas`);
 
@@ -341,11 +345,13 @@ export async function connectEvolutionInstance(db) {
   );
 
   let created = false;
+  let createdData = null;
   if (!stateResp.ok && stateResp.status === 404) {
     const createResp = await callEvolutionEndpoint(cfg, '/instance/create', 'POST', {
       instanceName,
       qrcode: true,
-      integration: 'WHATSAPP-BAILEYS'
+      integration: 'WHATSAPP-BAILEYS',
+      ...(byNumber?{number:phone}:{})
     });
     if (!createResp.ok) {
       await clearStoredQr(db);
@@ -357,6 +363,7 @@ export async function connectEvolutionInstance(db) {
       };
     }
     created = true;
+    createdData = createResp.data;
   } else if (!stateResp.ok) {
     await clearStoredQr(db);
     await logEvolutionEvent(db, 'CONNECT_FAIL', stateResp.error);
@@ -369,9 +376,9 @@ export async function connectEvolutionInstance(db) {
   }
 
   // 3. Solicita conexão/QR
-  const connectResp = await callEvolutionEndpoint(
+  const connectResp = byNumber && /^[A-Z0-9]{8}$/i.test(String(createdData?.qrcode?.pairingCode||createdData?.pairingCode||'').replace(/-/g,'')) ? {ok:true,data:createdData} : await callEvolutionEndpoint(
     cfg,
-    `/instance/connect/${encodeURIComponent(instanceName)}`,
+    `/instance/connect/${encodeURIComponent(instanceName)}${byNumber?'?number='+encodeURIComponent(phone):''}`,
     'GET',
     null,
     15000
@@ -384,13 +391,15 @@ export async function connectEvolutionInstance(db) {
       ok: false,
       status: 'ERRO',
       network_error: Boolean(connectResp.network_error),
-      error: `Não foi possível obter o QR Code da Evolution API (${connectResp.error}). Nenhum QR Code fictício foi exibido.`
+      error: `Não foi possível obter o código da Evolution API (${connectResp.error}). Nenhum QR Code fictício foi exibido.`
     };
   }
 
   const data = connectResp.data || {};
   const base64Qr = data.base64 || data.qrcode?.base64 || data.qr || '';
-  const pairingCode = data.code || data.qrcode?.code || data.pairingCode || '';
+  const qrPayload = data.code || data.qrcode?.code || '';
+  const rawPairing = String(data.pairingCode || data.qrcode?.pairingCode || '').trim().replace(/-/g,'').toUpperCase();
+  const pairingCode = /^[A-Z0-9]{8}$/.test(rawPairing)?rawPairing:'';
   const providerState = data.instance?.state || data.state || '';
 
   if (providerState === 'open') {
@@ -405,7 +414,11 @@ export async function connectEvolutionInstance(db) {
     };
   }
 
-  if (!base64Qr && !pairingCode) {
+  if (byNumber && !pairingCode) {
+    await clearStoredQr(db);
+    return {ok:false,status:'ERRO',error:'A Evolution não retornou o código de pareamento por número. Tente gerar novamente ou utilize o QR Code.'};
+  }
+  if (!byNumber && !base64Qr && !qrPayload) {
     await clearStoredQr(db);
     await logEvolutionEvent(db, 'CONNECT_FAIL', 'Resposta sem QR Code e sem código de pareamento.');
     return {
@@ -416,7 +429,7 @@ export async function connectEvolutionInstance(db) {
     };
   }
 
-  const qrImage = base64Qr
+  const qrImage = !byNumber && base64Qr
     ? String(base64Qr).startsWith('data:')
       ? String(base64Qr)
       : `data:image/png;base64,${base64Qr}`
@@ -424,7 +437,7 @@ export async function connectEvolutionInstance(db) {
 
   await persistStatus(db, 'AGUARDANDO_LEITURA_QR', {
     whatsapp_qr_code: qrImage,
-    whatsapp_qr_payload: pairingCode,
+    whatsapp_qr_payload: byNumber?'pairing:'+pairingCode:qrPayload,
     whatsapp_qr_updated_at: new Date().toISOString()
   });
 
@@ -436,9 +449,11 @@ export async function connectEvolutionInstance(db) {
     instance_name: instanceName,
     status: 'AGUARDANDO_LEITURA_QR',
     qr_image: qrImage,
-    qr_payload: pairingCode,
+    qr_payload: byNumber?'':qrPayload,
+    pairing_code: byNumber?pairingCode:'',
+    connection_method: method,
     qr_updated_at: new Date().toISOString(),
-    instructions: providerState
+    instructions: byNumber?'Abra Aparelhos conectados no WhatsApp e escolha conectar com número de telefone. Digite o código exibido.':providerState
       ? `Estado informado pela API: ${providerState}. Abra o WhatsApp no celular e escaneie o QR Code.`
       : 'Abra o WhatsApp no celular (Aparelhos conectados) e escaneie o QR Code.'
   };

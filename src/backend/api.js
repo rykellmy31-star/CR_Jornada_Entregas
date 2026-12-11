@@ -3923,7 +3923,8 @@ export async function handleApiRequest(request, env) {
         whatsapp_status: live?.status || cfg?.whatsapp_status || 'DESCONECTADO',
         whatsapp_connected_number: live?.connected_number || cfg?.whatsapp_connected_number || '',
         whatsapp_qr_code: cfg?.whatsapp_qr_code || '',
-        whatsapp_qr_payload: cfg?.whatsapp_qr_payload || '',
+        whatsapp_qr_payload: String(cfg?.whatsapp_qr_payload||'').startsWith('pairing:')?'':cfg?.whatsapp_qr_payload || '',
+        whatsapp_pairing_code: !['CONECTADO','NAO_CONFIGURADO'].includes(live?.status||cfg?.whatsapp_status)&&String(cfg?.whatsapp_qr_payload||'').startsWith('pairing:')?String(cfg.whatsapp_qr_payload).slice(8):'',
         whatsapp_qr_updated_at: cfg?.whatsapp_qr_updated_at || '',
         whatsapp_message_template: cfg?.whatsapp_message_template || DEFAULT_WHATSAPP_TEMPLATE,
         public_base_url: cfg?.public_base_url || '',
@@ -4011,9 +4012,9 @@ export async function handleApiRequest(request, env) {
 
   if ((path === '/api/whatsapp/connect' || path === '/api/whatsapp/reconnect') && method === 'POST') {
     if (currentUser.role !== 'admin') return jsonResponse({ error: 'Acesso negado.' }, 403);
-    const res = await connectEvolutionInstance(db);
+    const res = await connectEvolutionInstance(db,{method:body?.method??'qr',number:body?.number??''});
     await logAudit(db, currentUser, 'WHATSAPP_CONNECT', 'api_configurations', 1, { status: res.status }, clientIp);
-    return jsonResponse(res, res.ok ? 200 : 502);
+    return jsonResponse(res, res.ok ? 200 : res.invalid?400:502);
   }
 
   if (path === '/api/whatsapp/disconnect' && method === 'POST') {

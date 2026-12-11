@@ -730,6 +730,16 @@ test('33. Conexão Evolution: QR Code REAL da API, reconexão, restart e descone
   mockEvolution.setState('open');
 });
 
+test('33-P. Pareamento por número usa código próprio, nunca o conteúdo do QR', async()=>{
+ const token=ctx.adminToken;mockEvolution.setState('close');
+ const bad=await req('POST','/api/whatsapp/connect',{token,body:{method:'number',number:'123'}});assert.equal(bad.status,400);
+ const res=await req('POST','/api/whatsapp/connect',{token,body:{method:'number',number:'+55 (73) 99999-1234'}});assert.equal(res.status,200);assert.equal(mockEvolution.instance.lastPairNumber,'5573999991234');assert.equal(res.data.pairing_code,'ABCD1234');assert.equal(res.data.qr_payload,'');assert.equal(res.data.qr_image,'');
+ const status=await req('GET','/api/whatsapp/status',{token});assert.equal(status.data.config.whatsapp_pairing_code,'ABCD1234');assert.equal(status.data.config.whatsapp_qr_payload,'');
+ mockEvolution.instance.noPairing=true;const missing=await req('POST','/api/whatsapp/reconnect',{token,body:{method:'number',number:'5573999991234'}});assert.equal(missing.status,502);assert.ok(!missing.data.pairing_code);mockEvolution.instance.noPairing=false;
+ const qr=await req('POST','/api/whatsapp/reconnect',{token,body:{method:'qr'}});assert.equal(qr.status,200);assert.ok(qr.data.qr_image);assert.equal(qr.data.pairing_code,'');
+ mockEvolution.setState('open');const connected=await req('GET','/api/whatsapp/connection-state',{token});assert.equal(connected.data.status,'CONECTADO');const after=await req('GET','/api/whatsapp/status',{token});assert.equal(after.data.config.whatsapp_pairing_code,'');
+});
+
 test('33-A. Sem configuração ou com API fora do ar não existe QR fictício', async () => {
   const cfg = await db.prepare('SELECT * FROM api_configurations WHERE id = 1').first();
 
