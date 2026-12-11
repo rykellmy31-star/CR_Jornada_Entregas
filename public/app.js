@@ -3,8 +3,8 @@
 // Painel Administrativo do Proprietário + Painel Operacional das Farmácias
 // =============================================================================
 
-import { renderAuth } from './js/auth.js?v=2.4.49';
-import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.49';
+import { renderAuth } from './js/auth.js?v=2.4.50';
+import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.50';
 import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR, dateBR } from './js/core.js';
 
 import * as dashboard from './js/admin-dashboard.js';
@@ -16,13 +16,13 @@ import * as closings from './js/admin-closings.js';
 import * as motorcycle from './js/admin-motorcycle.js';
 import * as maintenance from './js/admin-maintenance.js';
 import * as reports from './js/admin-reports.js';
-import * as whatsapp from './js/admin-whatsapp.js?v=2.4.49';
-import * as mapsConfig from './js/admin-maps.js?v=2.4.49';
-import * as settings from './js/admin-settings.js?v=2.4.49';
+import * as whatsapp from './js/admin-whatsapp.js?v=2.4.50';
+import * as mapsConfig from './js/admin-maps.js?v=2.4.50';
+import * as settings from './js/admin-settings.js?v=2.4.50';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js?v=2.4.49';
-import * as privateClients from './js/private-clients.js?v=2.4.49';
-import * as wallet from './js/wallet.js?v=2.4.49';
+import * as couriers from './js/couriers.js?v=2.4.50';
+import * as privateClients from './js/private-clients.js?v=2.4.50';
+import * as wallet from './js/wallet.js?v=2.4.50';
 const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
 const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
@@ -52,7 +52,7 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.49';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.50';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
 
 const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
@@ -385,7 +385,7 @@ async function boot() {
     if(tracking||params.get('solicitar')==='1'||params.get('acompanhar')==='1'){
       history.replaceState(null,'','/cliente'+location.search+location.hash);
     }else{
-      const {renderStorefront}=await import('./js/storefront.js?v=2.4.49');
+      const {renderStorefront}=await import('./js/storefront.js?v=2.4.50');
       const root=document.getElementById('app');
       document.title='CR Jornada Entregas — Sua entrega em Itanhém';
       document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1');
