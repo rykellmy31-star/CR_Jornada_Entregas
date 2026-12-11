@@ -44,7 +44,7 @@ export async function shoppingByDeliveries(db,ids,{courier=false}={}){
 export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChange,privateRoute}){
  const admin=path.startsWith('/api/admin/'),base=admin?'/api/admin/shopping':'/api/private/shopping';
  if(admin?user.role!=='admin':user.role!=='private_client')return err('Acesso negado.',403);
- if(!admin&&path===base+'/availability'&&method==='GET')return json({enabled:await shoppingEnabled(db)});
+ if(!admin&&path===base+'/availability'&&method==='GET')return json({enabled:await shoppingEnabled(db),has_orders:await shoppingReady(db)&&!!await one(db,'SELECT 1 FROM shopping_orders WHERE user_id=? LIMIT 1',user.id)});
  if(admin)await ensure(db);
  else if(!await shoppingReady(db))return err('Modo Compra indisponível.',403);
  const cfg=await one(db,'SELECT * FROM shopping_settings WHERE id=1');
@@ -125,6 +125,7 @@ export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChan
   const details=JSON.parse(quote.details_json),p=details.purchase;if(!p)return err('Cotação inválida.',409);
   const store=await one(db,'SELECT id FROM shopping_stores WHERE id=? AND enabled=1',p.store.id);if(!store)return err('Estabelecimento indisponível.',409);
   for(const item of p.items){const product=await one(db,'SELECT price_cents FROM shopping_products WHERE id=? AND store_id=? AND enabled=1',item.id,p.store.id);if(!product||product.price_cents!==item.price_cents)return err('O catálogo mudou. Recalcule a compra.',409);}
+  if(Number((await one(db,"SELECT count(*) AS n FROM shopping_orders WHERE user_id=? AND state='pending'",user.id)).n)>=10)return err('Limite de compras pendentes atingido.',429);
   const reference=str(body.payment_reference,200);if(reference.length<3)return err('Informe a referência do pagamento direto ao estabelecimento.');
   await run(db,"INSERT INTO shopping_orders(quote_id,user_id,store_id,details_json,payment_reference) VALUES(?,?,?,?,?) ON CONFLICT(quote_id) DO NOTHING",key,user.id,p.store.id,quote.details_json,reference);
   const row=await one(db,'SELECT id FROM shopping_orders WHERE quote_id=? AND user_id=?',key,user.id);return json({ok:true,id:row.id},201);
