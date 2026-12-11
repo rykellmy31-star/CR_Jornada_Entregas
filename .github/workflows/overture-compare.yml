@@ -18,9 +18,25 @@ jobs:
         run: |
           set -euo pipefail
           pip install overturemaps==2.0.0 pmtiles mapbox-vector-tile shapely pyproj
-          curl -fsSL https://stac.overturemaps.org/catalog.json | jq -er '.latest' > /tmp/overture-release.txt
-          cat /tmp/overture-release.txt
-          overturemaps download --bbox=-40.65,-17.50,-40.05,-16.80 -f geojson --type=segment -o /tmp/overture-roads.geojson
+          # Published release documented by Overture; direct public S3 access avoids catalog rate limit.
+          echo 2026-11-18.0 > /tmp/overture-release.txt
+          python - <<'PY'
+          import json
+          import pyarrow.dataset as ds
+          import pyarrow.fs as fs
+          from shapely import from_wkb
+          from shapely.geometry import mapping
+          source=ds.dataset('overturemaps-us-west-2/release/2026-11-18.0/theme=transportation/type=segment',filesystem=fs.S3FileSystem(anonymous=True,region='us-west-2'),format='parquet')
+          q=(ds.field(('bbox','xmin'))<=-40.05)&(ds.field(('bbox','xmax'))>=-40.65)&(ds.field(('bbox','ymin'))<=-16.80)&(ds.field(('bbox','ymax'))>=-17.50)&(ds.field('subtype')=='road')
+          features=[]
+          for batch in source.to_batches(columns=['id','subtype','class','names','sources','geometry'],filter=q):
+           for r in batch.to_pylist():
+            g=r.pop('geometry')
+            if g is not None:features.append({'type':'Feature','id':r['id'],'geometry':mapping(from_wkb(g)),'properties':r})
+          print('Road segments downloaded:',len(features))
+          assert len(features)>100
+          json.dump({'type':'FeatureCollection','features':features},open('/tmp/overture-roads.geojson','w'),default=str)
+          PY
           du -h /tmp/overture-roads.geojson
       - name: Comparar com as ruas do mapa publicado
         run: python scripts/compare-overture.py
