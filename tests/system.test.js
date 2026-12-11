@@ -2058,3 +2058,14 @@ test('Editor de ruas: público somente leitura, admin CRUD, validação e revis�
  assert.equal((await req('DELETE',url+'/'+id,{token,body:{revision:2}})).status,200);
  assert.ok(!(await req('GET',pub)).data.features.some(f=>f.id===id));
 });
+
+test('Nome de rua por ID vetorial: autorização, nome novo, revisão e restauração',async()=>{
+ const url='/api/admin/map-street-names',pub='/api/maps/street-names',token=ctx.adminToken,source_id='35185601870330';
+ const body={source_id,name:'Rua Teste Nome',original_name:'',revision:0};
+ assert.equal((await req('PUT',url,{body})).status,401);
+ assert.equal((await req('PUT',url,{token,body})).status,200);
+ assert.equal((await req('GET',pub)).data.names.find(x=>x.source_id===source_id).name,'Rua Teste Nome');
+ assert.equal((await req('PUT',url,{token,body})).status,409);
+ assert.equal((await req('PUT',url,{token,body:{source_id,revision:1,reset:true}})).status,200);
+ assert.ok(!(await req('GET',pub)).data.names.some(x=>x.source_id===source_id));
+});

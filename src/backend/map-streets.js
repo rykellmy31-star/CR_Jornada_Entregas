@@ -39,3 +39,34 @@ export async function mutateStreet(db,method,id,body){
  if(!res.meta.changes)return {status:409,error:'A rua foi alterada. Recarregue o editor.'};
  return {status:200,id};
 }
+
+// Street names tied to the source vector feature ID, not to a global name.
+const nameSchema="CREATE TABLE IF NOT EXISTS map_street_names (source_id TEXT PRIMARY KEY, name TEXT NOT NULL, original_name TEXT NOT NULL DEFAULT '', revision INTEGER NOT NULL DEFAULT 1, updated_at TEXT NOT NULL DEFAULT (datetime('now')))";
+export async function streetNames(db){
+ await db.prepare(nameSchema).run();
+ const rows=(await db.prepare('SELECT source_id,name,original_name,revision,updated_at FROM map_street_names ORDER BY source_id').all()).results||[];
+ return {names:rows};
+}
+export async function saveStreetName(db,body){
+ const id=typeof body?.source_id==='string'?body.source_id:'',name=clean(body?.name),original=clean(body?.original_name);
+ if(!/^\d{1,16}$/.test(id)||!Number.isSafeInteger(Number(id))||!name||name.length>150||original.length>150)return {status:400,error:'Identificação ou nome inválido.'};
+ await db.prepare(nameSchema).run();
+ const existing=await db.prepare('SELECT revision FROM map_street_names WHERE source_id=?').bind(id).first();
+ const rev=body.revision;
+ if(!Number.isInteger(rev)||rev!==(existing?Number(existing.revision):0))return {status:409,error:'Nome alterado por outra sessão. Atualize o mapa.'};
+ if(existing){
+  const result=await db.prepare("UPDATE map_street_names SET name=?,revision=revision+1,updated_at=datetime('now') WHERE source_id=? AND revision=?").bind(name,id,rev).run();
+  if(!result.meta.changes)return {status:409,error:'Nome alterado. Atualize o mapa.'};
+ }else{
+  const result=await db.prepare('INSERT OR IGNORE INTO map_street_names(source_id,name,original_name) VALUES(?,?,?)').bind(id,name,original).run();
+  if(!result.meta.changes)return {status:409,error:'Nome alterado. Atualize o mapa.'};
+ }
+ return {status:200,source_id:id};
+}
+export async function resetStreetName(db,body){
+ const id=body?.source_id,rev=body?.revision;
+ if(typeof id!=='string'||!/^\d{1,16}$/.test(id)||!Number.isInteger(rev)||rev<1)return {status:400,error:'Identificação inválida.'};
+ await db.prepare(nameSchema).run();
+ const r=await db.prepare('DELETE FROM map_street_names WHERE source_id=? AND revision=?').bind(id,rev).run();
+ return r.meta.changes?{status:200,source_id:id}:{status:409,error:'Nome alterado. Atualize o mapa.'};
+}
