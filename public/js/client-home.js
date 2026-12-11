@@ -4,6 +4,7 @@ const glyphs={
  pin:'<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',
  list:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/>',
  chat:'<path d="M21 11a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.9-5A9 9 0 1 1 21 11Z"/><path d="M8 11h8"/>',
+ wallet:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M21 10h-6v4h6"/>',
  arrow:'<path d="m9 6 6 6-6 6"/>'
 };
 const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+glyphs[name]+'</svg>';
@@ -12,7 +13,8 @@ export const CLIENT_ACTIONS=[
  ['private-request','package','Solicitar entrega','Escolha a coleta e o destino'],
  ['private-tracking','pin','Acompanhar entrega','Veja suas entregas em andamento'],
  ['private-orders','list','Minhas entregas','Consulte seu histórico'],
- ['private-support','chat','Suporte','Fale com seu entregador durante a corrida']
+ ['private-support','chat','Suporte','Fale com seu entregador durante a corrida'],
+ ['private-wallet','wallet','Minha carteira','Consulte seu saldo e recarregue por Pix']
 ];
 const action=([id,symbol,title,desc],primary=false)=>'<button type="button" class="cr-client-action'+(primary?' cr-client-primary':'')+'" data-client-tab="'+id+'"><span class="cr-client-action-icon">'+icon(symbol)+'</span><span class="cr-client-action-copy"><strong>'+title+'</strong><small>'+desc+'</small></span><span class="cr-client-arrow">'+icon('arrow')+'</span></button>';
 export function clientHomeMarkup(name){
