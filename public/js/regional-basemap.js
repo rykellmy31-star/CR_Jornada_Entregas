@@ -41,7 +41,7 @@
     },attribution:'<a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps Foundation</a> (ODbL) · <a href="https://www.ibge.gov.br/geociencias/organizacao-do-territorio/malhas-territoriais/28971-base-de-faces-de-logradouros-do-brasil.html" target="_blank" rel="noopener">IBGE Censo 2022</a>'}).addTo(map);
    });
   }
-  function removeLocal(){map.__crjLocalLayer=null;ready=false;removeLabels();ticket++;clearTimeout(timer);if(local){map.removeLayer(local);local=null;}theme='';}
+  function removeLocal(){map.__crjLocalLayer=null;ready=false;removeLabels();ticket++;clearTimeout(timer);if(local){map.removeLayer(local);local=null;}theme='';map.fire('crjbasemapchange');}
   function fail(){if(disposed)return;broken=true;removeLocal();showFallback()}
   function refresh(){
    if(disposed)return;
@@ -57,7 +57,8 @@
     const id=++ticket;
     const next=window.CRJRegionalMap.leafletLayer({url:p,flavor:selected,lang:'pt',maxZoom:19,maxDataZoom:h.maxZoom,attribution,className:'cr-regional-tiles'});
     window.crjApplyStreetNameRules?.(next);
-    local=next;map.__crjLocalLayer=next;theme=selected;
+    if(!options.streetEditor)window.crjInstallNativeStreets?.(next,map);
+    local=next;map.__crjLocalLayer=next;theme=selected;map.fire('crjbasemapchange');
     next.on('tileerror',()=>{if(id===ticket)fail()});
     next.once('load',()=>{if(!disposed&&id===ticket){clearTimeout(timer);if(map.hasLayer(fallback))map.removeLayer(fallback);ready=true;refreshLabels()}});
     timer=setTimeout(()=>{if(id===ticket)fail()},15000);
