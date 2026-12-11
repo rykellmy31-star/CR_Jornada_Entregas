@@ -1,4 +1,4 @@
-import {api,esc,money,dateTimeBR,toast,state,modal,confirmDialog,closeModal} from './core.js';
+import {api,esc,money,dateTimeBR,toast,state,modal,closeModal} from './core.js';
 const base='/api/private/wallet',adminBase='/api/admin/wallet',cash=n=>money(Number(n||0)/100);
 const labels={pix_credit:'Recarga Pix',pix_reversal:'Reversão Pix',delivery:'Pagamento de entrega',delivery_extra:'Adicional de entrega',delivery_refund:'Estorno de entrega',admin_adjustment:'Ajuste administrativo'};
 const statuses={creating:'Aguardando criação',pending:'Aguardando pagamento',approved:'Aprovado',rejected:'Recusado',cancelled:'Cancelado',refunded:'Estornado',charged_back:'Contestado',in_process:'Em análise'};
