@@ -159,7 +159,7 @@ function boostModal(d,endpoint,body,refresh){
 }
 const liveMaps=new Map();
 const trackingTime=t=>{const raw=String(t?.courier?.updated_at||'').replace(' ','T');const n=Date.parse(raw.endsWith('Z')?raw:raw+'Z');return Number.isFinite(n)?n:null};
-const trackingLabel=t=>{const at=trackingTime(t);return t?.courier&&at!==null&&Date.now()-at<=90000?'Atualização automática · GPS às '+new Date(at).toLocaleTimeString('pt-BR',{timeZone:'America/Bahia',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Aguardando localização atualizada do entregador.'};
+const trackingLabel=t=>{const at=trackingTime(t);return t?.courier&&at!==null&&Date.now()-at<=90000?'Atualização automática · GPS às '+new Date(at).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Aguardando localização atualizada do entregador.'};
 function trackingMarkup(d){
  if(!d.tracking)return '';
  return '<section class="cr-live"><div class="cr-live-head"><strong>Acompanhe sua entrega</strong><span class="cr-live-badge">● GPS</span></div><p class="form-hint" data-live-status="'+Number(d.id)+'">'+esc(trackingLabel(d.tracking))+'</p><div class="private-map map-box cr-live-map" data-live-map="'+Number(d.id)+'"></div><div class="cr-live-footer"><span>🟢 Coleta</span><span>🔴 Destino</span><span>🏍️ Entregador</span><button class="btn btn-outline btn-sm" data-live-center="'+Number(d.id)+'" type="button">Centralizar</button></div></section>';
