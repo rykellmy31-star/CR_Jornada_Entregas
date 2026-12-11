@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.41';
+const SW_VERSION = '2.4.42';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,10 +19,10 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.41',
-  '/app.js?v=2.4.41',
-  '/js/couriers.js?v=2.4.41',
-  '/js/courier-map.js?v=2.4.41',
+  '/styles.css?v=2.4.42',
+  '/app.js?v=2.4.42',
+  '/js/couriers.js?v=2.4.42',
+  '/js/courier-map.js?v=2.4.42',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -30,16 +30,16 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
-  '/vendor/regional-map/renderer.js?v=2.4.41',
-  '/js/regional-basemap.js?v=2.4.41',
-  '/js/street-names.js?v=2.4.41',
-  '/js/street-overlay.js?v=2.4.41',
-  '/js/local-address.js?v=2.4.41',
-  '/js/address-search.js?v=2.4.41',
+  '/vendor/regional-map/renderer.js?v=2.4.42',
+  '/js/regional-basemap.js?v=2.4.42',
+  '/js/street-names.js?v=2.4.42',
+  '/js/street-overlay.js?v=2.4.42',
+  '/js/local-address.js?v=2.4.42',
+  '/js/address-search.js?v=2.4.42',
   '/maps/cnefe-itanhem.json?v=20240520',
-  '/js/maps-ui.js?v=2.4.41',
-  '/js/admin-streets.js?v=2.4.41',
-  '/js/admin-learned-addresses.js?v=2.4.41',
+  '/js/maps-ui.js?v=2.4.42',
+  '/js/admin-streets.js?v=2.4.42',
+  '/js/admin-learned-addresses.js?v=2.4.42',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];
