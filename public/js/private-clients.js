@@ -1,9 +1,9 @@
-import {addressSelectorMarkup,bindAddressSelector,getAddresses} from './client-addresses.js?v=2.4.58';
-import {purchaseSummary} from './shopping.js?v=2.4.58';
-import {guestTrackingInterval} from './performance.js?v=2.4.58';
-import {deliveryReviewButton,bindDeliveryReviews} from './feedback.js?v=2.4.58';
-import {validTrackingPoint,applyCourierFix,clearCourierMotion,courierMarkerHtml} from './tracking-motion.js?v=2.4.58';
-import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.58';
+import {addressSelectorMarkup,bindAddressSelector,getAddresses} from './client-addresses.js?v=2.4.59';
+import {purchaseSummary} from './shopping.js?v=2.4.59';
+import {guestTrackingInterval} from './performance.js?v=2.4.59';
+import {deliveryReviewButton,bindDeliveryReviews} from './feedback.js?v=2.4.59';
+import {validTrackingPoint,applyCourierFix,clearCourierMotion,courierMarkerHtml} from './tracking-motion.js?v=2.4.59';
+import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.59';
 import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
@@ -20,7 +20,7 @@ export async function render(root,{view}={}){
  if(state.user.role==='admin'){
   try{return await admin(root)}catch(e){if(e.status!==503)throw e;root.innerHTML='<div class="card"><div class="card-body"><h2>Clientes particulares</h2><p>Ative o módulo e configure os preços. Seus cadastros atuais serão preservados.</p><button id="private-init" class="btn btn-accent">Ativar módulo</button></div></div>';root.querySelector('#private-init').onclick=()=>act(()=>api('/api/admin/private/initialize',{method:'POST'}),()=>admin(root));return}
  }
- if(view==='home')return renderClientHome(root,state.user.name,id=>window.__crj.switchTab(id));
+ if(view==='home')return renderClientHome(root,state.user.name,id=>window.__crj.switchTab(id),state.user.shopping_navigation);
  if(view==='support')return renderClientSupport(root,id=>window.__crj.switchTab(id));
  if(view==='orders'||view==='tracking')return orders(root,view==='tracking');
  return request(root);
