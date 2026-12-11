@@ -3,7 +3,7 @@
 // =============================================================================
 
 import { api, esc, setToken, state, toast } from './core.js';
-import {renderGuestRequest,renderGuestTracking} from './private-clients.js?v=2.4.37';
+import {renderGuestRequest,renderGuestTracking} from './private-clients.js?v=2.4.43';
 
 function shell(inner, footer = '') {
   return `
