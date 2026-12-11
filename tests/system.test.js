@@ -2270,5 +2270,5 @@ test('Vitrine pública: navegação exclusiva do cliente e acompanhamento privad
  assert.ok(app.includes("history.replaceState(null,'','/cliente'+location.search+location.hash)"));
  assert.ok(app.includes("switchTab('private-tracking')"));
  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT,'public/manifest.webmanifest'),'utf8')).start_url,'/cliente');
- assert.ok(fs.existsSync(path.join(ROOT,'public/icons/storefront-hero.svg')));
+ const hero=fs.readFileSync(path.join(ROOT,'public/icons/storefront-hero.png'));assert.equal(hero.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.ok(html.includes('src="/icons/storefront-hero.png"'));
 });
