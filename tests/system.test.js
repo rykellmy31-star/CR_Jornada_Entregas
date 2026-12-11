@@ -2245,3 +2245,30 @@ test('Portais: administrador, entregador e empresa só entram na área correspon
   assert.equal(manifest.start_url,'/'+portal);
  }
 });
+
+
+test('Vitrine pública: navegação exclusiva do cliente e acompanhamento privado',async()=>{
+ const {storefrontMarkup,trackingToken,renderStorefront}=await import('../public/js/storefront.js');
+ const html=storefrontMarkup(),token='crj_'+'a'.repeat(64),origin='https://entregas.crjornada.com';
+ for(const path of ['/cliente','/cliente?solicitar=1','/cliente?acompanhar=1','#vantagens','#como-funciona','#acompanhar-entrega'])assert.ok(html.includes('href="'+path+'"'),path);
+ for(const path of ['/admin','/entregador','/empresa'])assert.ok(!html.includes('href="'+path+'"'),path);
+ assert.ok(!html.includes('id="login-form"'));
+ assert.match(html,/Precisou de uma entrega/);
+ assert.equal(trackingToken(token,origin),token);
+ for(const url of [origin+'/#acompanhar='+token,origin+'/cliente#acompanhar='+token,'https://cr-jornada-entregas.netssh3-0.workers.dev/#acompanhar='+token])assert.equal(trackingToken(url,origin),token);
+ for(const invalid of ['123','https://example.org/#acompanhar='+token,'javascript:alert(1)','/cliente#acompanhar=crj_invalid'])assert.equal(trackingToken(invalid,origin),null);
+ const form={},input={value:'bad'},error={},note={},links=[{},{}],navigated=[];
+ const root={innerHTML:'',querySelector(sel){return {'#store-track-form':form,'#store-track-link':input,'#store-track-error':error,'[data-guest-note]':note}[sel]},querySelectorAll(){return links}};
+ renderStorefront(root,{origin,guestEnabled:false,navigate:url=>navigated.push(url)});
+ assert.ok(note.hidden);assert.ok(links.every(a=>a.href==='/cliente'));
+ const event={preventDefault(){}};
+ form.onsubmit(event);assert.ok(error.textContent);assert.equal(navigated.length,0);
+ input.value=origin+'/#acompanhar='+token;form.onsubmit(event);
+ assert.equal(navigated[0],'/cliente#acompanhar='+token);
+ const app=fs.readFileSync(path.join(ROOT,'public/app.js'),'utf8');
+ assert.ok(app.includes("location.pathname==='/'&&portal.id==='cliente'"));
+ assert.ok(app.includes("history.replaceState(null,'','/cliente'+location.search+location.hash)"));
+ assert.ok(app.includes("switchTab('private-tracking')"));
+ assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT,'public/manifest.webmanifest'),'utf8')).start_url,'/cliente');
+ assert.ok(fs.existsSync(path.join(ROOT,'public/icons/storefront-hero.svg')));
+});
