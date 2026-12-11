@@ -2637,3 +2637,22 @@ test('Meus endereços: isolamento, cadastro, edição, principal e exclusão',as
  assert.match(shop,/autoDefault:true/);assert.match(shop,/customer_name:saved.recipient/);assert.match(request,/addressSelectorMarkup\('saved-'\+id/);assert.match(request,/confirmed\(id,a.lat,a.lng,a.number\)/);
  }finally{local.close()}
 });
+
+
+test('Modo Compra: menu lateral acompanha ativação e preserva histórico',async()=>{
+ const {shoppingNavLabel}=await import('../public/js/performance.js');
+ assert.equal(shoppingNavLabel(null),null);
+ assert.equal(shoppingNavLabel({enabled:false,has_orders:false}),null);
+ assert.equal(shoppingNavLabel({enabled:true,has_orders:false}),'Modo Compra');
+ assert.equal(shoppingNavLabel({enabled:true,has_orders:true}),'Modo Compra');
+ assert.equal(shoppingNavLabel({enabled:false,has_orders:true}),'Minhas compras');
+ const app=fs.readFileSync(path.join(ROOT,'public/app.js'),'utf8');
+ assert.match(app,/const navItems = tabs\(\)\s*\.map/);
+ assert.match(app,/button\.hidden=!label/);
+ assert.match(app,/shoppingSession!==token/);
+ assert.match(app,/refreshShoppingNavigation\(\{force:true\}\)/);
+ assert.match(app,/shoppingStatus=data;applyShoppingNavigation\(\)/);
+ assert.match(app,/Date\.now\(\)-shoppingChecked<15000/);
+ const home=fs.readFileSync(path.join(ROOT,'public/js/private-clients.js'),'utf8');
+ assert.ok(!home.includes('/api/private/shopping/availability'));
+});
