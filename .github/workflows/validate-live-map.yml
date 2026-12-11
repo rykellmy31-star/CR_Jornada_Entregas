@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
       - name: Testar arquivo e renderização real
@@ -16,7 +16,7 @@ jobs:
           cd /tmp/regional-smoke
           npm init -y >/dev/null
           npm install --no-audit --no-fund playwright@1.58.2
-          npx playwright install chromium
+          npx playwright install chromium --with-deps
           cat > smoke.cjs <<'JS'
           const {chromium}=require('playwright');
           const assert=require('node:assert/strict');
@@ -37,11 +37,11 @@ jobs:
             await page.evaluate(()=>{
              const shell=document.createElement('div');shell.className='cr-courier-map-shell dark';shell.style='position:fixed;inset:0;z-index:999999;background:white';const d=document.createElement('div');d.style='width:100%;height:100%';shell.append(d);document.body.append(shell);window.__testMap=L.map(d).setView([-17.1653,-40.3306],16);window.__testFallback=window.crjAddBasemap(window.__testMap);window.__testShell=shell;
             });
-            await page.waitForFunction(()=>!window.__testMap.hasLayer(window.__testFallback)&&document.querySelector('.cr-regional-tiles canvas,canvas.cr-regional-tiles'),{},{timeout:30000});
+            await page.waitForFunction(()=>!window.__testMap.hasLayer(window.__testFallback)&&document.querySelector('.leaflet-tile-pane canvas.leaflet-tile-loaded'),{},{timeout:30000});
             console.log('Mapa regional escuro carregado; fallback removido.');
             await page.evaluate(()=>window.__testShell.classList.remove('dark'));
             await page.waitForTimeout(500);
-            await page.waitForFunction(()=>!window.__testMap.hasLayer(window.__testFallback)&&document.querySelector('.cr-regional-tiles canvas,canvas.cr-regional-tiles'),{},{timeout:30000});
+            await page.waitForFunction(()=>!window.__testMap.hasLayer(window.__testFallback)&&document.querySelector('.leaflet-tile-pane canvas.leaflet-tile-loaded'),{},{timeout:30000});
             console.log('Mapa claro carregado.');
             await page.evaluate(()=>window.__testMap.setView([-23.55,-46.63],14));
             await page.waitForFunction(()=>window.__testMap.hasLayer(window.__testFallback));
