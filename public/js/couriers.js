@@ -1,4 +1,4 @@
-import {courierPurchaseButton,bindCourierShopping,bindShoppingPayment} from './shopping.js?v=2.4.57';
+import {courierPurchaseButton,bindCourierShopping,bindShoppingPayment} from './shopping.js?v=2.4.58';
 import {mountCourierMap,updateCourierMap,setCourierAvailability} from './courier-map.js?v=2.4.38';
 import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
 import {api,esc,toast,state,money,modal,closeModal,confirmDialog,emptyState,statusBadge,playChime} from './core.js';
