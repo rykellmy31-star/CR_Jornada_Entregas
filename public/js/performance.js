@@ -26,9 +26,9 @@ export function ensureMaps(){
  if(!maps)maps=(async()=>{
   // Leaflet must execute before the regional renderer and map overlays.
   await script('/vendor/leaflet/leaflet.js');
-  await script('/vendor/regional-map/renderer.js?v=2.4.57');
-  await Promise.all([script('/js/street-overlay.js?v=2.4.57'),script('/js/street-names.js?v=2.4.57')]);
-  await script('/js/regional-basemap.js?v=2.4.57');
+  await script('/vendor/regional-map/renderer.js?v=2.4.58');
+  await Promise.all([script('/js/street-overlay.js?v=2.4.58'),script('/js/street-names.js?v=2.4.58')]);
+  await script('/js/regional-basemap.js?v=2.4.58');
   if(!window.L||!window.crjAddBasemap)throw Error('Mapa indisponível. Tente novamente.');
  })().catch(e=>{maps=null;throw e});
  return maps;
@@ -48,3 +48,6 @@ export function singleFlight(fn){
   return pending;
  };
 }
+
+// History remains available when new purchases are disabled.
+export const shoppingNavLabel=status=>status?.enabled===true?'Modo Compra':status?.has_orders===true?'Minhas compras':null;
