@@ -337,7 +337,7 @@ export async function render(root) {
   };
 
   const methodInput=document.getElementById('wa-connect-method'),numberInput=document.getElementById('wa-pair-number');
-  methodInput.onchange=()=>{connectionMethod=methodInput.value;const qr=root.querySelector('[data-wa-qr]');if(qr)qr.hidden=connectionMethod==='number';document.getElementById('wa-pair-number-wrap').hidden=connectionMethod!=='number';document.getElementById('wa-connect').textContent=connectionMethod==='number'?'Gerar código de conexão':'Conectar por QR Code';document.getElementById('wa-reconnect').textContent=connectionMethod==='number'?'Gerar novo código':'Renovar QR / Reconectar';};
+  methodInput.onchange=()=>{connectionMethod=methodInput.value;const qr=root.querySelector('[data-wa-qr]');if(qr)qr.style.display=connectionMethod==='number'?'none':'flex';document.getElementById('wa-pair-number-wrap').hidden=connectionMethod!=='number';document.getElementById('wa-connect').textContent=connectionMethod==='number'?'Gerar código de conexão':'Conectar por QR Code';document.getElementById('wa-reconnect').textContent=connectionMethod==='number'?'Gerar novo código':'Renovar QR / Reconectar';};
   numberInput.oninput=()=>{pairingNumber=numberInput.value};
   const connect=(path,btn)=>{const method=methodInput.value,number=numberInput.value.replace(/[\s()+-]/g,'');if(method==='number'&&!/^[1-9]\d{9,14}$/.test(number)){toast('Informe o número completo com DDI e DDD.','error');numberInput.focus();return;}clearTimers();return callAction(path,'Conexão solicitada.',btn,{method,number:method==='number'?number:''});};
   document.getElementById('wa-connect').onclick=e=>connect('/api/whatsapp/connect',e.target);
