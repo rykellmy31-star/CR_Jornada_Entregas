@@ -39,7 +39,7 @@ jobs:
           printf '%s\n' 'export {leafletLayer} from "protomaps-leaflet"; export {PMTiles} from "pmtiles";' > entry.js
           ./node_modules/.bin/esbuild entry.js --bundle --minify --format=iife --global-name=CRJRegionalMap --target=es2020 --outfile="$GITHUB_WORKSPACE/public/vendor/regional-map/renderer.js"
           cp node_modules/protomaps-leaflet/LICENSE "$GITHUB_WORKSPACE/public/vendor/regional-map/LICENSE-protomaps-leaflet"
-          cp node_modules/pmtiles/LICENSE "$GITHUB_WORKSPACE/public/vendor/regional-map/LICENSE-pmtiles"
+          curl -fsSL --retry 2 https://raw.githubusercontent.com/protomaps/PMTiles/main/LICENSE -o "$GITHUB_WORKSPACE/public/vendor/regional-map/LICENSE-pmtiles"
           cp package-lock.json "$GITHUB_WORKSPACE/public/vendor/regional-map/build-lock.json"
       - name: Salvar mapa e renderizador no GitHub
         run: |
