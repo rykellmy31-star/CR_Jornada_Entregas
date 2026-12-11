@@ -1,5 +1,6 @@
+import {credentialsSchema,credentialStatus,resolveCredentials,saveCredentials,checkAccount} from './wallet-credentials.js';
 // Closed-loop prepaid delivery credit. Monetary values are integer centavos.
-// No credentials in the database, browser or repository.
+// Credentials stored only as encrypted server-side records or secret bindings.
 const q=(db,s,...p)=>db.prepare(s).bind(...p);
 const one=(db,s,...p)=>q(db,s,...p).first();
 const all=async(db,s,...p)=>(await q(db,s,...p).all()).results||[];
@@ -14,6 +15,7 @@ const total="coalesce((SELECT sum(amount_cents) FROM wallet_ledger WHERE user_id
 const paid="coalesce((SELECT -sum(amount_cents) FROM wallet_ledger WHERE delivery_id=NEW.id),0)";
 const target="CASE WHEN NEW.status='CANCELADA' THEN 0 ELSE CAST(round(NEW.final_delivery_fee*100) AS INTEGER) END";
 export const walletSchema=[
+ credentialsSchema,
  "CREATE TABLE IF NOT EXISTS wallet_settings(id INTEGER PRIMARY KEY CHECK(id=1),enabled INTEGER NOT NULL DEFAULT 0,min_cents INTEGER NOT NULL DEFAULT 1000,max_cents INTEGER NOT NULL DEFAULT 20000)",
  "INSERT OR IGNORE INTO wallet_settings(id) VALUES(1)",
  "CREATE TABLE IF NOT EXISTS wallet_topups(id TEXT PRIMARY KEY,user_id INTEGER NOT NULL REFERENCES users(id),amount_cents INTEGER NOT NULL CHECK(amount_cents>0),email TEXT NOT NULL,document_type TEXT NOT NULL,document_number TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'creating',payment_id TEXT UNIQUE,qr_code TEXT,qr_base64 TEXT,credited_cents INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT(datetime('now')),updated_at TEXT NOT NULL DEFAULT(datetime('now')))",
@@ -56,7 +58,9 @@ export async function reconcilePayment(db,env,p){
  await db.batch(target===null?[update]:[ledger,update]);return true;
 }
 export async function walletWebhook(request,env){
- if(!configured(env)||!await walletReady(env.DB))return err('Integração indisponível.',503);
+ if(!await walletReady(env.DB))return err('Integração indisponível.',503);
+ try{env=await resolveCredentials(env.DB,env)}catch{return err('Integração indisponível.',503)}
+ if(!configured(env))return err('Integração indisponível.',503);
  const url=new URL(request.url),id=url.searchParams.get('data.id'),rid=request.headers.get('x-request-id'),sig=request.headers.get('x-signature')||'';
  const parts=Object.fromEntries(sig.split(',').map(x=>x.trim().split('=')));
  if(!/^\d+$/.test(id||'')||!rid||!parts.ts||!/^[a-f0-9]{64}$/i.test(parts.v1||''))return err('Assinatura inválida.',401);
@@ -72,11 +76,24 @@ export async function walletRoute(db,{path,method,body,user,env,origin}){
  if(admin&&path===base+'/initialize'&&method==='POST'){if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_registration_limits'"))return err('Ative primeiro o módulo de clientes particulares.',409);await initWallet(db);return json({ok:true})}
  if(!await walletReady(db))return method==='GET'&&path===base?json({initialized:false,enabled:false,balance_cents:0,configured:false,ledger:[],topups:[]}):err('Carteira indisponível.',503);
  const cfg=await one(db,'SELECT * FROM wallet_settings WHERE id=1');
+ const serverEnv=env;
+ const status=await credentialStatus(db,serverEnv);
+ try{env=await resolveCredentials(db,serverEnv)}catch{env={DB:db}}
  if(admin){
+  if(path===base+'/credentials'&&method==='PUT'){
+   try{return json(await saveCredentials(db,serverEnv,user,body))}catch(e){
+    const allowed=['Chave de proteção do servidor indisponível.','Informe o Access Token de produção e a assinatura secreta.','Mercado Pago recusou a conexão. Confira o Access Token.','Use uma conta brasileira válida do Mercado Pago.','A conta recebedora já está vinculada. Troca de conta exige revisão das recargas.','A conta recebedora anterior precisa ser preservada.','A conta recebedora já está vinculada.'];
+    return err(allowed.includes(e.message)?e.message:'Não foi possível salvar as credenciais. Confira os dados e tente novamente.',409);
+   }
+  }
+  if(path===base+'/credentials/test'&&method==='POST'){
+   if(!configured(env))return err('Salve as credenciais antes de testar.',409);
+   try{const account=await checkAccount(env.MERCADO_PAGO_ACCESS_TOKEN);if(status.account_id&&account!==status.account_id)return err('Conta recebedora divergente.',409);return json({ok:true,account_id:account,webhook_verified:false})}catch{return err('Não foi possível conectar ao Mercado Pago. Confira o Access Token.',409)}
+  }
   if(path===base&&method==='GET'){
    const clients=await all(db,"SELECT u.id,u.name,c.phone,coalesce((SELECT sum(amount_cents) FROM wallet_ledger WHERE user_id=u.id),0) AS balance_cents FROM private_clients c JOIN users u ON u.id=c.user_id ORDER BY u.name LIMIT 1000");
    const topups=await all(db,"SELECT t.id,t.user_id,u.name,t.amount_cents,t.status,t.payment_id,t.credited_cents,t.created_at FROM wallet_topups t JOIN users u ON u.id=t.user_id ORDER BY t.created_at DESC LIMIT 100");
-   return json({initialized:true,configured:configured(env),enabled:!!cfg.enabled,min_cents:cfg.min_cents,max_cents:cfg.max_cents,clients,topups});
+   return json({initialized:true,...status,enabled:!!cfg.enabled,min_cents:cfg.min_cents,max_cents:cfg.max_cents,clients,topups});
   }
   if(path===base+'/settings'&&method==='PUT'){
    const min=cents(body.min),max=cents(body.max);if(min<100||max<min||max>100000)return err('Limites inválidos.');
