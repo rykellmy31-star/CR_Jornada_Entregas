@@ -1,4 +1,4 @@
-import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.27';
+import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.28';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.12';
 import {freshPosition} from './fresh-location.js';
@@ -162,7 +162,7 @@ function mountTracking(root,orders){
   const t=d.tracking;let entry=liveMaps.get(el),fresh=!entry;
   if(!entry){
    const map=L.map(el,{zoomControl:true}).setView([-17.1653,-40.3306],15);
-   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+   window.crjAddBasemap(map);
    entry={el,map,markers:{},route:L.layerGroup().addTo(map),routeKey:'',frame:null,lastFix:null};liveMaps.set(el,entry);
   }
   const at=trackingTime(t),courier=at!==null&&Date.now()-at<=90000&&t.courier?[t.courier.lat,t.courier.lng]:null;

@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.27';
+const SW_VERSION = '2.4.28';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,10 +19,10 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.27',
-  '/app.js?v=2.4.27',
-  '/js/couriers.js?v=2.4.27',
-  '/js/courier-map.js?v=2.4.27',
+  '/styles.css?v=2.4.28',
+  '/app.js?v=2.4.28',
+  '/js/couriers.js?v=2.4.28',
+  '/js/courier-map.js?v=2.4.28',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -30,6 +30,8 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
+  '/vendor/regional-map/renderer.js?v=2.4.28',
+  '/js/regional-basemap.js?v=2.4.28',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];
@@ -76,6 +78,11 @@ self.addEventListener('fetch', (event) => {
   // Dados privados / autenticados nunca são cacheados
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/webhooks/')) {
     return;
+  }
+
+  // Immutable regional map: cache first.
+  if(url.pathname==='/maps/itanhem-regiao.pmtiles'){
+    event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME);const cached=await cache.match(request);if(cached)return cached;const fresh=await fetch(request);if(isCacheable(fresh))await cache.put(request,fresh.clone());return fresh;})());return;
   }
 
   // Navegação: rede primeiro, caindo para cache da página e depois página offline
