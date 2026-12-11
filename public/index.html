@@ -23,7 +23,9 @@
   <!-- Leaflet CSS local -->
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
   <!-- Estilos Oficiais CR Jornada Entregas -->
-  <link rel="stylesheet" href="/styles.css?v=2.4.53" />
+  <link rel="stylesheet" href="/styles.css?v=2.4.54" />
+  <link rel="modulepreload" href="/app.js?v=2.4.54" />
+  <link rel="modulepreload" href="/js/performance.js?v=2.4.54" />
 </head>
 <body>
   <div id="app">
@@ -42,14 +44,7 @@
   <div id="modal-root"></div>
   <div id="toast-root" class="toast-container"></div>
 
-  <script src="/viewport-lock.js"></script>
-  <script src="/vendor/qrcode/qrcode.js"></script>
-  <script src="/vendor/qrcode/qrcode_UTF8.js"></script>
-  <script src="/vendor/leaflet/leaflet.js"></script>
-  <script src="/vendor/regional-map/renderer.js?v=2.4.53"></script>
-  <script src="/js/street-overlay.js?v=2.4.53"></script>
-  <script src="/js/street-names.js?v=2.4.53"></script>
-  <script src="/js/regional-basemap.js?v=2.4.53"></script>
-  <script type="module" src="/app.js?v=2.4.53"></script>
+  <script defer src="/viewport-lock.js"></script>
+  <script type="module" src="/app.js?v=2.4.54"></script>
 </body>
 </html>
