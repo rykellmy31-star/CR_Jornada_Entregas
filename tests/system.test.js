@@ -2442,3 +2442,60 @@ test('Rastreio: moto 3D, direção por GPS, rejeição de pontos antigos e movim
  assert.match(source,/mountTracking\(root,\[d\]\)/);
  const sw=fs.readFileSync(path.join(ROOT,'public/sw.js'),'utf8');assert.match(sw,/courier-motorcycle-3d\.svg/);assert.match(sw,/tracking-motion\.js/);
 });
+
+
+test('Avaliações: consentimento, moderação, privacidade, sugestões e uma avaliação por entrega',async()=>{
+ const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+ const call=async(method,p,body,token)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),{DB:local});return {status:r.status,data:await r.json()}};
+ try{
+ const admin=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'admfeedback',password:'SenhaForte#2026'});const at=admin.data.token;
+ assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:4,max_km:4}},at)).status,200);
+ assert.deepEqual((await call('GET','/api/public/feedback')).data,{reviews:[]});
+ assert.equal((await call('POST','/api/public/feedback',{platform_rating:6})).status,400);
+ assert.equal((await call('POST','/api/public/feedback',{platform_rating:5,website:'bot'})).status,400);
+ assert.equal((await call('POST','/api/public/feedback',{suggestion:'Sugestão exclusivamente privada'})).status,201);
+ assert.equal((await call('POST','/api/public/feedback',{platform_rating:4,comment:'Comentário autorizado',suggestion:'Não publicar esta sugestão',consent:true})).status,201);
+ assert.equal((await call('POST','/api/public/feedback',{platform_rating:1,comment:'Sem consentimento'})).status,201);
+ assert.deepEqual((await call('GET','/api/public/feedback')).data.reviews,[]);
+ assert.equal((await call('GET','/api/admin/feedback')).status,401);
+ let a=await call('GET','/api/admin/feedback',undefined,at);assert.equal(a.status,200);assert.equal(a.data.summary.total,3);assert.equal(a.data.summary.unread_suggestions,2);assert.equal(a.data.summary.platform_average,2.5);
+ const allowed=a.data.rows.find(r=>r.comment==='Comentário autorizado'),denied=a.data.rows.find(r=>r.comment==='Sem consentimento');
+ assert.equal((await call('PUT','/api/admin/feedback/'+denied.id,{published:true},at)).status,409);
+ assert.equal((await call('PUT','/api/admin/feedback/'+allowed.id,{published:true,state:'read'},at)).status,200);
+ let pub=await call('GET','/api/public/feedback');assert.deepEqual(pub.data.reviews,[{source:'visitor',rating:4,comment:'Comentário autorizado'}]);assert.ok(!JSON.stringify(pub.data).includes('sugestão'));
+ assert.equal((await call('PUT','/api/admin/feedback/'+allowed.id,{published:false},at)).status,200);
+ assert.deepEqual((await call('GET','/api/public/feedback')).data.reviews,[]);
+ await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url=? WHERE id=1").bind(mockOsrm.url).run();clearMemoryRouteCache();
+ const payload={pickup_address:'Rua A',pickup_number:'12',pickup_contact:'Pessoa A',pickup_phone:'5573999992233',customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',originLat:-17.165,originLng:-40.33,destLat:-17.17,destLng:-40.33,count:1,payment_method:'PIX'};
+ const client=await call('POST','/api/auth/register-client',{name:'Cliente',phone:'73999991119',password:'SenhaForte#2026'});assert.equal(client.status,201);
+ const login=await call('POST','/api/auth/login/cliente',{username:'73999991119',password:'SenhaForte#2026'});const ct=login.data.token;
+ assert.equal((await call('GET','/api/admin/feedback',undefined,ct)).status,403);
+ assert.equal((await call('PUT','/api/admin/feedback/'+allowed.id,{published:true},ct)).status,403);
+ const quote=await call('POST','/api/private/quote',payload,ct);assert.equal(quote.status,200,JSON.stringify(quote.data));
+ const created=await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct);assert.equal(created.status,201,JSON.stringify(created.data));
+ const id=created.data.delivery.id,endpoint='/api/private/orders/'+id+'/feedback',rating={platform_rating:5,courier_rating:4,comment:'Ótima entrega',suggestion:'Agendar horários',consent:true};
+ assert.equal((await call('POST',endpoint,rating,ct)).status,409);
+ await local.prepare("UPDATE deliveries SET status='ENTREGUE' WHERE id=?").bind(id).run();
+ assert.equal((await call('POST','/api/guest/feedback',{...rating,token:quote.data.quote_id})).status,404);
+ assert.equal((await call('POST',endpoint,rating,ct)).status,201);
+ assert.equal((await call('POST',endpoint,rating,ct)).status,409);
+ assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders[0].reviewed,true);
+ const gq=await call('POST','/api/guest/quote',payload);assert.equal(gq.status,200,JSON.stringify(gq.data));
+ const guest=await call('POST','/api/guest/orders',{quote_id:gq.data.quote_id});assert.equal(guest.status,201,JSON.stringify(guest.data));
+ const gid=guest.data.delivery.id,gt=guest.data.tracking_token;
+ await local.prepare("UPDATE deliveries SET status='ENTREGUE' WHERE id=?").bind(gid).run();
+ assert.equal((await call('POST','/api/private/orders/'+gid+'/feedback',rating,ct)).status,404);
+ assert.equal((await call('POST','/api/guest/feedback',{...rating,token:gt})).status,201);
+ assert.equal((await call('POST','/api/guest/feedback',{...rating,token:gt})).status,409);
+ assert.equal((await call('POST','/api/guest/track',{token:gt})).data.delivery.reviewed,true);
+ a=await call('GET','/api/admin/feedback?source=delivery',undefined,at);assert.equal(a.data.summary.total,2);assert.equal(a.data.summary.platform_average,5);assert.equal(a.data.summary.courier_average,4);
+ const order=a.data.rows.find(r=>r.delivery_id===id);
+ assert.equal((await call('PUT','/api/admin/feedback/'+order.id,{published:true,state:'implemented'},at)).status,200);
+ pub=await call('GET','/api/public/feedback');assert.deepEqual(pub.data.reviews,[{source:'delivery',rating:5,comment:'Ótima entrega'}]);
+ assert.equal((await call('POST','/api/public/feedback',{suggestion:'Teste 4'})).status,201);
+ assert.equal((await call('POST','/api/public/feedback',{suggestion:'Teste 5'})).status,201);
+ assert.equal((await call('POST','/api/public/feedback',{suggestion:'Teste 6'})).status,429);
+ const {publicFeedbackMarkup}=await import('../public/js/feedback-form.js');
+ const html=publicFeedbackMarkup();assert.match(html,/name="consent"/);assert.match(html,/name="suggestion"/);assert.match(html,/id="avaliacoes"/);
+ }finally{local.close()}
+});
