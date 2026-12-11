@@ -45,7 +45,7 @@ const adminPass = process.env.UI_ADMIN_PASS || 'SenhaForte#2025';
 const pharmacyUser = process.env.UI_PHARMACY_USER || 'farmacia1';
 const pharmacyPass = process.env.UI_PHARMACY_PASS || 'Farmacia#2025';
 
-await page.goto(BASE, { waitUntil: 'networkidle' });
+await page.goto(BASE+'/admin', { waitUntil: 'networkidle' });
 
 await step('configuração inicial ou login administrativo', async () => {
   if (await page.locator('#su-user').count()) {
@@ -109,7 +109,7 @@ await step('aba WhatsApp sem qualquer simulação de QR / conexão', async () =>
 });
 
 await step('push: chave pública VAPID exposta sem chave privada', async () => {
-  const token = await page.evaluate(() => localStorage.getItem('crj_session_token'));
+  const token = await page.evaluate(() => localStorage.getItem('crj_session_token_admin'));
   const resp = await page.request.get(`${BASE}/api/push/config`, {
     headers: { Authorization: `Bearer ${token}` }
   });
@@ -120,7 +120,7 @@ await step('push: chave pública VAPID exposta sem chave privada', async () => {
 });
 
 await step('exportação PDF real gerada pelo servidor', async () => {
-  const token = await page.evaluate(() => localStorage.getItem('crj_session_token'));
+  const token = await page.evaluate(() => localStorage.getItem('crj_session_token_admin'));
   const resp = await page.request.get(`${BASE}/api/reports/export-pdf?period=mes`, {
     headers: { Authorization: `Bearer ${token}` }
   });
@@ -163,7 +163,7 @@ await step('painel operacional da farmácia', async () => {
   const pharmCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const pharmPage = await pharmCtx.newPage();
   pharmPage.on('pageerror', (err) => errors.push(`PHARMACY PAGEERROR: ${err.message}`));
-  await pharmPage.goto(BASE, { waitUntil: 'networkidle' });
+  await pharmPage.goto(BASE+'/empresa', { waitUntil: 'networkidle' });
   await pharmPage.waitForSelector('#login-user', { timeout: 20000 });
   await pharmPage.fill('#login-user', pharmacyUser);
   await pharmPage.fill('#login-pass', pharmacyPass);
@@ -175,7 +175,7 @@ await step('painel operacional da farmácia', async () => {
 await step('layout mobile (390x844)', async () => {
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const mp = await mobile.newPage();
-  await mp.goto(BASE, { waitUntil: 'networkidle' });
+  await mp.goto(BASE+'/empresa', { waitUntil: 'networkidle' });
   await mp.waitForSelector('#login-user', { timeout: 20000 });
   await mp.fill('#login-user', pharmacyUser);
   await mp.fill('#login-pass', pharmacyPass);
