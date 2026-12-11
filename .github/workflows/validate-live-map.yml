@@ -31,7 +31,7 @@ jobs:
             page.on('console',m=>{if(m.type()==='error')console.log('BROWSER',m.text())});
             const base='https://cr-jornada-entregas.netssh3-0.workers.dev';
             const v=await (await page.request.get(base+'/version.json?smoke=1')).json();
-            assert.equal(v.version,'2.4.32');
+            assert.equal(v.version,'2.4.33');
             assert.equal(v.overture_supplemental_name_points,5);
             assert.equal(v.ibge_supplemental_name_points,2);
             const ibge=await (await page.request.get(base+'/maps/ibge-itanhem-labels.geojson')).json();assert.equal(ibge.features.length,2);
@@ -39,6 +39,8 @@ jobs:
             const a=await page.request.get(base+'/maps/itanhem-regiao.pmtiles?v=20261210');
             assert.equal(a.status(),200);
             const bytes=await a.body();assert.equal(bytes.subarray(0,7).toString(),'PMTiles');console.log('Arquivo:',bytes.length,'bytes');
+            const custom={type:'FeatureCollection',features:[{type:'Feature',id:987654321,geometry:{type:'LineString',coordinates:[[-40.3312,-17.1659],[-40.3305,-17.1654],[-40.3298,-17.1650]]},properties:{name:'Rua Teste Visual',revision:1,kind:'new'}}]};
+            await page.route('**/api/maps/street-edits',route=>route.fulfill({json:custom}));
             await page.goto(base+'/?map-smoke=1',{waitUntil:'domcontentloaded'});
             await page.waitForFunction(()=>window.L&&window.CRJRegionalMap&&window.crjAddBasemap);
             await page.evaluate(()=>{
@@ -50,6 +52,24 @@ jobs:
             await page.waitForTimeout(500);
             await page.waitForFunction(()=>!window.__testMap.hasLayer(window.__testFallback)&&document.querySelector('.leaflet-tile-pane canvas.leaflet-tile-loaded'),{},{timeout:30000});
             console.log('Mapa claro carregado.');
+            await page.evaluate(()=>window.__testMap.setView([-17.1654,-40.3305],18));
+            await page.waitForFunction(()=>window.__testMap.__crjLocalLayer?.__crjOwnStreets);
+            for(const dark of [false,true]){
+             await page.evaluate(d=>window.__testShell.classList.toggle('dark',d),dark);
+             await page.waitForTimeout(650);
+             const native=await page.evaluate(async()=>{
+              const m=window.__testMap,l=m.__crjLocalLayer,p=m.project(m.getCenter(),18);
+              const v=[...l.views.values()][0],t=await v.getDisplayTile({x:Math.floor(p.x/256),y:Math.floor(p.y/256),z:18});
+              const f=t.data.get('roads').find(f=>f.id===-987654321);
+              if(!f)return null;
+              const base=t.data.get('roads').find(f=>f.id>0&&f.props.kind==='minor_road');
+              return {name:f.props.name,kind:f.props.kind,geom:f.geom.length,paint:l.paintRules.filter(r=>r.dataLayer==='roads'&&(!r.filter||r.filter(18,f))).length,label:l.labelRules.filter(r=>r.dataLayer==='roads'&&(!r.filter||r.filter(18,f))).length,baseKind:base?.props.kind,oldBoxes:document.querySelectorAll('.cr-own-road-name').length};
+             });
+             assert.ok(native);assert.equal(native.name,'Rua Teste Visual');assert.equal(native.kind,native.baseKind);assert.ok(native.geom&&native.paint&&native.label);assert.equal(native.oldBoxes,0);
+             console.log('Rua própria no renderizador nativo, tema '+(dark?'escuro':'claro'),JSON.stringify(native));
+            }
+            await page.evaluate(()=>window.__testShell.classList.remove('dark'));
+            await page.waitForTimeout(500);
             const index=JSON.parse(require('fs').readFileSync(process.env.GITHUB_WORKSPACE+'/public/maps/base-streets.geojson','utf8'));
             const named=index.features.find(f=>f.properties.name==='Avenida Nova Olinda Beco 2'&&f.properties.kind==='minor_road');
             assert.ok(named);
@@ -84,7 +104,7 @@ jobs:
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
           for i in $(seq 1 18); do
-            if curl -fsSL 'https://cr-jornada-entregas.netssh3-0.workers.dev/version.json?smoke=2432' | grep -q '"version":"2.4.32"'; then break; fi
+            if curl -fsSL 'https://cr-jornada-entregas.netssh3-0.workers.dev/version.json?smoke=2433' | grep -q '"version":"2.4.33"'; then break; fi
             sleep 5
           done
           node smoke.cjs
