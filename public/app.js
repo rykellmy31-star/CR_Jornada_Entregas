@@ -23,7 +23,7 @@ import * as pharmacyPanel from './js/pharmacy-panel.js';
 import * as couriers from './js/couriers.js?v=2.4.49';
 import * as privateClients from './js/private-clients.js?v=2.4.49';
 import * as wallet from './js/wallet.js?v=2.4.49';
-const PRIVATE_TABS=[{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
+const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
 const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
 const ADMIN_TABS = [
@@ -107,7 +107,7 @@ function renderShell() {
         { id: 'financial', label: 'Financeiro', icon: '💰' },
         { id: 'settings', label: 'Ajustes', icon: '⚙️' }
       ]
-    : state.user.role==='private_client' ? [{id:'private-home',label:'Início',icon:'⌂'},{id:'private-orders',label:'Entregas',icon:'📦'},{id:'private-support',label:'Suporte',icon:'💬'}] : tabs().filter(t=>!t.sidebarOnly).slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
+    : state.user.role==='private_client' ? [{id:'private-home',label:'Início',icon:'⌂'},{id:'private-orders',label:'Entregas',icon:'📦'},{id:'private-wallet',label:'Carteira',icon:'💳'},{id:'private-support',label:'Suporte',icon:'💬'}] : tabs().filter(t=>!t.sidebarOnly).slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
   )
     .map(
       (t) => `<button class="mobile-nav-btn ${t.id === state.tab || (state.user.role==='private_client'&&t.id==='private-orders'&&state.tab==='private-tracking') || (state.user.role==='private_client'&&t.id==='private-home'&&state.tab==='private-request') ? 'active' : ''}" data-tab="${t.id}">
