@@ -35,6 +35,12 @@ export function pixPayload(config,amount,id){
 }
 async function paymentRows(db,ids){if(!ids.length||!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='shopping_receipts'"))return new Map();return new Map((await all(db,'SELECT delivery_id,method,amount_cents,received_at FROM shopping_receipts WHERE delivery_id IN ('+ids.map(()=>'?').join(',')+')',...ids)).map(r=>[r.delivery_id,r]));}
 
+// Return both flags together; no catalog or order details are loaded.
+export async function shoppingAvailability(db,userId){
+ if(!await shoppingReady(db))return {enabled:false,has_orders:false};
+ const r=await one(db,'SELECT coalesce((SELECT enabled FROM shopping_settings WHERE id=1),0) AS enabled, EXISTS(SELECT 1 FROM shopping_orders WHERE user_id=?) AS has_orders',userId);
+ return {enabled:!!r?.enabled,has_orders:!!r?.has_orders};
+}
 export async function shoppingEnabled(db){return await shoppingReady(db)&&!!(await one(db,'SELECT enabled FROM shopping_settings WHERE id=1'))?.enabled}
 const str=(v,max=160)=>String(v??'').trim().slice(0,max);
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
@@ -62,7 +68,7 @@ export async function shoppingByDeliveries(db,ids,{courier=false}={}){
 export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChange,privateRoute}){
  const admin=path.startsWith('/api/admin/'),base=admin?'/api/admin/shopping':'/api/private/shopping';
  if(admin?user.role!=='admin':user.role!=='private_client')return err('Acesso negado.',403);
- if(!admin&&path===base+'/availability'&&method==='GET')return json({enabled:await shoppingEnabled(db),has_orders:await shoppingReady(db)&&!!await one(db,'SELECT 1 FROM shopping_orders WHERE user_id=? LIMIT 1',user.id)});
+ if(!admin&&path===base+'/availability'&&method==='GET')return json(await shoppingAvailability(db,user.id));
  if(admin){await ensure(db);await ensurePayments(db);}
  else if(!await shoppingReady(db))return err('Modo Compra indisponível.',403);
  const cfg=await one(db,'SELECT * FROM shopping_settings WHERE id=1');
