@@ -2076,3 +2076,12 @@ test('Nomes isolados por trecho geográfico mesmo com ID compartilhado',async()=
  assert.equal((await req('PUT',url,{token,body:{source_id,scope:a.scope,revision:2,reset:true}})).status,200);
  d=(await req('GET',pub)).data;assert.ok(!d.names.some(x=>x.scope===a.scope));assert.equal(d.names.find(x=>x.scope===b.scope).name,'Rua B');
 });
+
+test('Endereço local: rua sem nome não é substituída por uma rua vizinha; cruzamento exige confirmação',async()=>{
+ const {chooseStreet}=await import('../public/js/local-address.js');
+ assert.equal(chooseStreet([{name:'Rua correta',distance:1},{name:'Rua distante',distance:40}]).street,'Rua correta');
+ assert.equal(chooseStreet([{name:'',distance:1},{name:'Rua vizinha',distance:19}]).status,'unnamed');
+ assert.equal(chooseStreet([{name:'Rua A',distance:1},{name:'Rua B',distance:4}]).status,'ambiguous');
+ assert.equal(chooseStreet([{name:'Rua A',distance:1},{name:'Rua A',distance:2}]).street,'Rua A');
+ assert.equal(chooseStreet([{name:'Rua distante',distance:31}]).status,'missing');
+});

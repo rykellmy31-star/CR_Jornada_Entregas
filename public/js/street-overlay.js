@@ -2,6 +2,7 @@
 (function(){
  let cached=[],pending=null,last=0,signature='';
  const listeners=new Set();
+ window.crjLoadStreetEdits=(force=false)=>data(force);
  function prepare(f){
   if(f.geometry?.type!=='LineString'||!Array.isArray(f.geometry.coordinates)||f.geometry.coordinates.length<2)return null;
   const coords=f.geometry.coordinates,latlngs=coords.map(p=>L.latLng(p[1],p[0]));

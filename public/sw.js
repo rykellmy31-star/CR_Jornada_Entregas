@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.34';
+const SW_VERSION = '2.4.35';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,10 +19,10 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.34',
-  '/app.js?v=2.4.34',
-  '/js/couriers.js?v=2.4.34',
-  '/js/courier-map.js?v=2.4.34',
+  '/styles.css?v=2.4.35',
+  '/app.js?v=2.4.35',
+  '/js/couriers.js?v=2.4.35',
+  '/js/courier-map.js?v=2.4.35',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -30,11 +30,13 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
-  '/vendor/regional-map/renderer.js?v=2.4.34',
-  '/js/regional-basemap.js?v=2.4.34',
-  '/js/street-names.js?v=2.4.34',
-  '/js/street-overlay.js?v=2.4.34',
-  '/js/admin-streets.js?v=2.4.34',
+  '/vendor/regional-map/renderer.js?v=2.4.35',
+  '/js/regional-basemap.js?v=2.4.35',
+  '/js/street-names.js?v=2.4.35',
+  '/js/street-overlay.js?v=2.4.35',
+  '/js/local-address.js?v=2.4.35',
+  '/js/maps-ui.js?v=2.4.35',
+  '/js/admin-streets.js?v=2.4.35',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];

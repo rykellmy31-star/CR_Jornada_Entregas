@@ -1,6 +1,7 @@
-import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.34';
+import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.35';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
-import {createPickerMap} from './maps-ui.js?v=2.4.12';
+import {createPickerMap} from './maps-ui.js?v=2.4.35';
+import {resolveMapStreet} from './local-address.js?v=2.4.35';
 import {freshPosition} from './fresh-location.js';
 let busy=false;export const isBusy=()=>busy;
 const num=(id,label,value,step='0.01')=>'<div class="form-group"><label class="form-label" for="'+id+'">'+label+'</label><input class="form-input" id="'+id+'" type="text" inputmode="decimal" value="'+esc(String(value??'').replace('.',','))+'"></div>';
@@ -67,11 +68,22 @@ async function request(root,{guest=false,onBack}={}){
   input.value='';status.textContent='Identificando endereço…';
   reverseTimer[id]=setTimeout(async()=>{
    try{
-    const result=await api(endpoint+'/reverse',{method:'POST',body:{lat:Number(lat),lng:Number(lng)}});
+    const result=await resolveMapStreet(maps[id]?.map,Number(lat),Number(lng),accuracy);
     if(stamp!==seq[id]||!input.isConnected)return;
-    if(result.ok&&result.address){input.value=[result.street,result.neighborhood,result.locality].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' - ')||result.address;const number=get('r-'+id+'-number');if(!number.value&&/^\d+[A-Za-z0-9 ]*$/.test(String(result.house_number||'').trim()))number.value=String(result.house_number).trim();status.textContent=number.value?'Confira o endereço e o número.':'Informe o número do imóvel para continuar.';}
-    else status.textContent='Ponto marcado. Digite o endereço completo.';
-   }catch(e){if(stamp===seq[id]&&input.isConnected)status.textContent='Ponto marcado. Digite o endereço completo.';}
+    if(result.status==='named'){
+     input.value=result.street;
+     status.textContent='Rua identificada no nosso mapa. Confira o nome e informe o número.';
+    }else if(result.status==='ambiguous'){
+     status.textContent='Há mais de uma possibilidade ou o GPS está impreciso. Escolha a rua correta ou digite o endereço.';
+     const options=get('r-'+id+'-results');options.replaceChildren();
+     for(const candidate of result.candidates){
+      if(!candidate.name)continue;
+      const button=document.createElement('button');button.type='button';button.className='btn btn-outline simple-result';button.textContent=candidate.name;
+      button.onclick=()=>{if(stamp!==seq[id])return;input.value=candidate.name;options.replaceChildren();status.textContent='Rua confirmada. Informe o número do imóvel.';clear();};
+      options.append(button);
+     }
+    }else status.textContent=result.status==='unnamed'?'Rua sem nome no mapa. Digite o nome da rua e o número; o ponto está confirmado.':'Ponto marcado. Digite o endereço completo e o número.';
+   }catch(e){if(stamp===seq[id]&&input.isConnected)status.textContent='Ponto marcado. Digite o endereço completo e o número.';}
    finally{if(stamp===seq[id]){pending[id]=false;clear()}}
   },300);
  };
