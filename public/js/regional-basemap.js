@@ -3,7 +3,7 @@
  const path='/maps/itanhem-regiao.pmtiles?v=20261210';
  const attribution='<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">&copy; OpenStreetMap</a> · Protomaps · Mapa próprio 10/12/2026';
  let archivePromise, labelsPromise;
- function labels(){if(!labelsPromise)labelsPromise=fetch('/maps/overture-labels.geojson?v=20261118').then(r=>{if(!r.ok)throw Error('Labels unavailable');return r.json()}).then(d=>{if(d.type!=='FeatureCollection'||!Array.isArray(d.features))throw Error('Invalid labels');return d}).catch(()=>{labelsPromise=null;return null});return labelsPromise;}
+ function labels(){if(!labelsPromise)labelsPromise=Promise.all(['/maps/overture-labels.geojson?v=20261118','/maps/ibge-itanhem-labels.geojson?v=20240607'].map(url=>fetch(url).then(r=>{if(!r.ok)throw Error('Labels unavailable');return r.json()}).then(d=>{if(d.type!=='FeatureCollection'||!Array.isArray(d.features))throw Error('Invalid labels');return d.features}).catch(()=>[]))).then(parts=>({type:'FeatureCollection',features:parts.flat()}));return labelsPromise;}
  function archive(){
   if(!archivePromise)archivePromise=(async()=>{
    const lib=window.CRJRegionalMap;if(!lib||!lib.PMTiles||!lib.leafletLayer)throw Error('Regional renderer unavailable');
@@ -38,7 +38,7 @@
     labelLayer=L.geoJSON(data,{pointToLayer:(feature,latlng)=>{
      const label=document.createElement('span');label.textContent=String(feature.properties?.name||'');
      const marker=L.marker(latlng,{interactive:false,keyboard:false,icon:L.divIcon({className:'cr-overture-road-name',html:label,iconSize:[0,0],iconAnchor:[0,0]})});return marker;
-    },attribution:'<a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps Foundation</a> (ODbL)'}).addTo(map);
+    },attribution:'<a href="https://overturemaps.org/" target="_blank" rel="noopener">Overture Maps Foundation</a> (ODbL) · <a href="https://www.ibge.gov.br/geociencias/organizacao-do-territorio/malhas-territoriais/28971-base-de-faces-de-logradouros-do-brasil.html" target="_blank" rel="noopener">IBGE Censo 2022</a>'}).addTo(map);
    });
   }
   function removeLocal(){ready=false;removeLabels();ticket++;clearTimeout(timer);if(local){map.removeLayer(local);local=null;}theme='';}
