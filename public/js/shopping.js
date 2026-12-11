@@ -1,6 +1,6 @@
-import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.57';
+import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.58';
 import {api,esc,money,state,toast,modal,closeModal} from './core.js';
-import {ensureMaps,ensureQr} from './performance.js?v=2.4.57';
+import {ensureMaps,ensureQr} from './performance.js?v=2.4.58';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
 const base='/api/private/shopping',admin='/api/admin/shopping';
 const cash=n=>money(Number(n)/100);
