@@ -1,6 +1,7 @@
-import {deliveryReviewButton,bindDeliveryReviews} from './feedback.js?v=2.4.53';
-import {validTrackingPoint,applyCourierFix,clearCourierMotion,courierMarkerHtml} from './tracking-motion.js?v=2.4.53';
-import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.53';
+import {guestTrackingInterval} from './performance.js?v=2.4.54';
+import {deliveryReviewButton,bindDeliveryReviews} from './feedback.js?v=2.4.54';
+import {validTrackingPoint,applyCourierFix,clearCourierMotion,courierMarkerHtml} from './tracking-motion.js?v=2.4.54';
+import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.54';
 import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
@@ -56,7 +57,7 @@ function settingsModal(s,refresh){
 }
 async function request(root,{guest=false,onBack}={}){
  const endpoint=guest?'/api/guest':'/api/private';
- const me=await api(guest?endpoint+'/config':endpoint+'/me');
+ const me=await api(guest?endpoint+'/config':endpoint+'/me');if(!root.isConnected)return;
  if(!me.approved||!me.enabled){root.innerHTML='<div class="card"><div class="card-body"><h2>Nova encomenda</h2><p>'+(!me.approved?'Seu acesso está bloqueado. Contate o administrador.':'Novas solicitações estão temporariamente indisponíveis.')+'</p><button class="btn btn-outline" id="p-refresh">Atualizar</button></div></div>';root.querySelector('#p-refresh').onclick=()=>request(root,{guest,onBack});return}
  const address=(id,label,person)=>`<div class="simple-stop"><h3>${label}</h3><label class="form-label" for="r-${id}">Endereço completo</label><div class="simple-address"><input class="form-input" id="r-${id}" required placeholder="Rua, número e bairro" autocomplete="off"><button class="btn btn-outline btn-sm" type="button" id="r-${id}-search">Buscar</button></div><div id="r-${id}-results"></div><div class="simple-location"><span id="r-${id}-status" class="form-hint"></span><button class="btn btn-outline btn-sm" type="button" id="r-${id}-map-toggle">Marcar no mapa</button></div>${id==='pickup'?'<button id="r-location" class="btn btn-outline cr-locate" type="button">◎ Usar minha localização atual</button>':''}<div hidden id="r-${id}-map-wrap"><div id="r-${id}-map" class="map-box private-map cr-picker"></div><p class="form-hint">Toque ou arraste o marcador para ajustar o local exato.</p><button type="button" class="btn btn-accent btn-sm" id="r-${id}-map-confirm">Confirmar este local</button></div><div class="form-group" id="r-${id}-number-wrap" hidden><label class="form-label" for="r-${id}-number">Número *</label><input class="form-input" id="r-${id}-number" placeholder="Ex.: 123" maxlength="30" disabled required pattern="[0-9][A-Za-z0-9 ]*" title="Informe o número do imóvel, por exemplo 123 ou 123 A"></div>${field('r-'+id+'-name',person)}${field('r-'+id+'-phone',id==='pickup'?'WhatsApp de quem entrega':'WhatsApp de quem recebe','tel')}</div>`;
  root.innerHTML=`<div class="card simple-order"><div class="card-header"><div class="card-title">Enviar encomenda</div></div><div class="card-body"><form id="private-request-form">${address('pickup','Remetente (Quem envia)','Quem entrega o pacote? (Com quem o motoboy retira)')}${address('dest','Destinatário (Quem recebe)','Quem recebe o pacote? (Quem o motoboy entrega)')}<div class="simple-quantity"><label class="form-label" for="r-count">Quantidade de pacotes</label><div class="simple-counter"><button type="button" class="btn btn-outline" id="r-minus" aria-label="Diminuir quantidade">−</button><input class="form-input" id="r-count" type="number" inputmode="numeric" min="1" max="${me.pricing.max_packages}" step="1" value="1" required><button type="button" class="btn btn-outline" id="r-plus" aria-label="Aumentar quantidade">＋</button></div></div><div class="form-group"><label class="form-label" for="r-payment">Forma de pagamento da entrega *</label><select class="form-select" id="r-payment" required><option value="">Selecione a forma de pagamento</option><option value="PIX">Pix</option><option value="DINHEIRO">Dinheiro</option>${!guest&&me.wallet?.enabled?'<option value="CARTEIRA">Saldo da carteira ('+money(me.wallet.balance_cents/100)+')</option>':''}</select></div><button class="btn btn-accent" id="r-calculate" type="submit" style="width:100%">Calcular preço</button></form><div id="r-quote" style="margin-top:12px"></div></div></div>`;
@@ -252,7 +253,7 @@ export async function renderGuestTracking(root,token,onBack){
   root.querySelector('#guest-refresh').onclick=()=>renderGuestTracking(root,token,onBack);
   const boost=root.querySelector('#guest-boost');if(boost)boost.onclick=()=>boostModal(d,'/api/guest/boost',{token},()=>renderGuestTracking(root,token,onBack));
   const poll=()=>{if(!root.isConnected||new URLSearchParams(location.hash.slice(1)).get('acompanhar')!==token)return;if(busy||document.hidden||(document.querySelector('.modal-backdrop')&&!document.querySelector('#cr-chat-form'))){guestPoll=setTimeout(poll,5000);return}renderGuestTracking(root,token,onBack)};
-  if(!['ENTREGUE','CANCELADA'].includes(d.status))guestPoll=setTimeout(poll,d.tracking?5000:10000);
+  if(!['ENTREGUE','CANCELADA'].includes(d.status))guestPoll=setTimeout(poll,guestTrackingInterval(!!d.tracking));
   const cancel=root.querySelector('#guest-cancel');
   if(cancel)cancel.onclick=()=>confirmDialog('Deseja cancelar esta entrega? Esta ação não pode ser desfeita.',async()=>{
    if(cancel.disabled)return;cancel.disabled=true;
