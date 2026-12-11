@@ -3,16 +3,18 @@
 // =============================================================================
 
 import { api, esc, setToken, state, toast } from './core.js';
-import {renderGuestRequest,renderGuestTracking} from './private-clients.js?v=2.4.43';
+import {currentPortal,acceptsRole} from './portals.js?v=2.4.44';
+import {renderGuestRequest,renderGuestTracking} from './private-clients.js?v=2.4.44';
 
 function shell(inner, footer = '') {
+  const portal=currentPortal();
   return `
   <div class="auth-wrapper">
     <div class="auth-card">
       <div class="auth-header">
         <div class="auth-logo-badge"><img src="/icons/icon.svg" alt="CR Jornada Entregas" width="52" height="52" /></div>
         <h1>CR Jornada Entregas</h1>
-        <p>Gestão profissional de entregas terceirizadas</p>
+        <p>${esc(portal.title)} · ${esc(portal.subtitle)}</p>
       </div>
       <div class="auth-body">${inner}</div>
       ${footer ? `<div class="auth-footer">${footer}</div>` : ''}
@@ -22,8 +24,9 @@ function shell(inner, footer = '') {
 
 export async function renderAuth(onAuthenticated) {
   const app = document.getElementById('app');
+  const portal=currentPortal(),isClient=portal.id==='cliente';
   const tracking=new URLSearchParams(location.hash.slice(1)).get('acompanhar');
-  if(tracking){app.innerHTML='<div class="content-container" id="guest-track-root"></div>';return renderGuestTracking(app.querySelector('#guest-track-root'),tracking,()=>renderAuth(onAuthenticated));}
+  if(isClient&&tracking){app.innerHTML='<div class="content-container" id="guest-track-root"></div>';return renderGuestTracking(app.querySelector('#guest-track-root'),tracking,()=>renderAuth(onAuthenticated));}
   let bootstrap = { needs_initial_setup: false, has_admin: true };
   try {
     bootstrap = await api('/api/auth/bootstrap-status');
@@ -35,15 +38,16 @@ export async function renderAuth(onAuthenticated) {
   }
 
   if (bootstrap.needs_initial_setup) {
-    renderSetup(onAuthenticated);
+    if(portal.id==='admin')renderSetup(onAuthenticated);
+    else app.innerHTML=shell('<p>O serviço ainda não está disponível. Tente novamente mais tarde.</p>');
     return;
   }
 
   app.innerHTML = shell(
     `<form id="login-form" autocomplete="on">
       <div class="form-group" style="margin-bottom:14px">
-        <label class="form-label" for="login-user">Usuário, e-mail ou WhatsApp com DDD</label>
-        <input class="form-input" id="login-user" name="username" autocomplete="username" placeholder="Ex.: 73999991234" required />
+        <label class="form-label" for="login-user">${esc(portal.identifier)}</label>
+        <input class="form-input" id="login-user" name="username" autocomplete="username" placeholder="${isClient?'Ex.: 73999991234':'Informe seu usuário'}" required />
       </div>
       <div class="form-group" style="margin-bottom:18px">
         <label class="form-label" for="login-pass">Senha</label>
@@ -51,10 +55,10 @@ export async function renderAuth(onAuthenticated) {
       </div>
       <button class="btn btn-accent btn-lg" type="submit" style="width:100%" id="login-btn">Entrar no sistema</button>
       <p class="form-hint" style="text-align:center;margin-top:12px">
-        Acesso para estabelecimentos, entregadores e clientes.
+        ${isClient?'Acesse sua conta para solicitar ou acompanhar entregas.':'Acesso exclusivo a usuários autorizados desta área.'}
       </p>
-      ${bootstrap.guest_order_enabled?'<button class="btn btn-accent" type="button" id="guest-order" style="width:100%;margin-top:12px">Solicitar entrega sem cadastro</button>':''}
-      ${bootstrap.private_signup_enabled?'<button class="btn btn-outline" type="button" id="client-register" style="width:100%;margin-top:12px">Criar conta de cliente</button>':''}
+      ${isClient&&bootstrap.guest_order_enabled?'<button class="btn btn-accent" type="button" id="guest-order" style="width:100%;margin-top:12px">Solicitar entrega sem cadastro</button>':''}
+      ${isClient&&bootstrap.private_signup_enabled?'<button class="btn btn-outline" type="button" id="client-register" style="width:100%;margin-top:12px">Criar conta de cliente</button>':''}
     </form>`,
     `<span>Sistema seguro · LGPD</span><span>${esc(bootstrap.timezone || 'America/Sao_Paulo')}</span>`
   );
@@ -67,10 +71,11 @@ export async function renderAuth(onAuthenticated) {
     btn.disabled = true;
     btn.textContent = 'Entrando...';
     try {
-      const data = await api('/api/auth/login', {
+      const data = await api('/api/auth/login/'+portal.id, {
         method: 'POST',
         body: { username: document.getElementById('login-user').value.trim(), password: document.getElementById('login-pass').value }
       });
+      if(!acceptsRole(portal,data.user?.role))throw Error('Acesso negado para esta área.');
       setToken(data.token);
       state.user = data.user;
       toast(`Bem-vindo, ${data.user.name}!`);
