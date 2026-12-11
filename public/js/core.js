@@ -2,10 +2,12 @@
 // CR JORNADA ENTREGAS — NÚCLEO DO FRONT-END (API, FORMATAÇÃO, UI, ÁUDIO, PDF)
 // =============================================================================
 
+import {currentPortal} from './portals.js?v=2.4.44';
 export const TOKEN_KEY = 'crj_session_token';
+const portalTokenKey=()=>TOKEN_KEY+'_'+currentPortal().id;
 
 export const state = {
-  token: localStorage.getItem(TOKEN_KEY) || '',
+  token: localStorage.getItem(portalTokenKey()) || localStorage.getItem(TOKEN_KEY) || '',
   user: null,
   tab: 'dashboard',
   notifications: { list: [], unread: 0, pending: 0, sound: true, push: true },
@@ -17,9 +19,13 @@ export const state = {
 };
 
 export function setToken(token) {
+  const previous=state.token;
   state.token = token || '';
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  if (token) localStorage.setItem(portalTokenKey(), token);
+  else localStorage.removeItem(portalTokenKey());
+  if(typeof window!=='undefined'&&window.__crjNativeApp&&currentPortal().id==='entregador'){
+    if(token)localStorage.setItem(TOKEN_KEY,token);else localStorage.removeItem(TOKEN_KEY);
+  }else if(previous&&localStorage.getItem(TOKEN_KEY)===previous)localStorage.removeItem(TOKEN_KEY);
 }
 
 // -----------------------------------------------------------------------------
