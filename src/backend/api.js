@@ -4207,7 +4207,7 @@ export async function handleApiRequest(request, env) {
       payload: {
         title: '🔔 Teste de notificação CR Jornada',
         body: 'Se você recebeu esta mensagem, o Web Push está funcionando neste dispositivo.',
-        url: '/',
+        url: ({admin:'/admin',courier:'/entregador',pharmacy:'/empresa',private_client:'/cliente'})[currentUser.role]||'/',
         tag: 'push-test',
         urgency: 'high'
       }
