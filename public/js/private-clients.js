@@ -1,5 +1,5 @@
 import {validTrackingPoint,applyCourierFix,clearCourierMotion,courierMarkerHtml} from './tracking-motion.js?v=2.4.52';
-import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.51';
+import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.52';
 import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
