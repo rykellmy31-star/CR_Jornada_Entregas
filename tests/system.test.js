@@ -2350,3 +2350,10 @@ test('Carteira: Pix confirmado uma única vez, isolamento, débito atômico e es
  assert.equal((await call('POST','/api/private/orders',{quote_id:q2.data.quote_id},ct)).status,409);
  }finally{local.close()}
 });
+
+
+test('Solicitação particular explica os contatos de retirada e entrega',()=>{
+ const source=fs.readFileSync(path.join(ROOT,'public/js/private-clients.js'),'utf8');
+ assert.ok(source.includes('Quem entrega o pacote? (Com quem o motoboy retira)'));
+ assert.ok(source.includes('Quem recebe o pacote? (Quem o motoboy entrega)'));
+});
