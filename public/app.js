@@ -402,6 +402,7 @@ async function boot() {
   try {
     const data = await api('/api/auth/me?portal='+portal.id);
     if(!acceptsRole(portal,data.user?.role))throw Error('Acesso negado para esta área.');
+    setToken(state.token);
     state.user = data.user;
     if(state.user.role==='private_client')state.tab='private-home';
   } catch {
