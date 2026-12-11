@@ -1,3 +1,4 @@
+import { socialPreview } from './social-preview.js';
 import {adminObservations,reviewObservation} from './address-learning.js';
 // =============================================================================
 // CR JORNADA ENTREGAS — CONTROLADOR COMPLETO DA API BACK-END
@@ -89,6 +90,7 @@ function fileResponse(body, { contentType, filename }) {
  */
 function isCrossSiteMutation(request, url) {
   const method = request.method.toUpperCase();
+  if (path === '/api/social-preview.png' && ['GET','HEAD'].includes(method)) return socialPreview(method);
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return false;
   if (url.pathname === '/api/webhooks/evolution') return false;
 
