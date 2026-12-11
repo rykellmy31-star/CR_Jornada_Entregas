@@ -2271,4 +2271,11 @@ test('Vitrine pública: navegação exclusiva do cliente e acompanhamento privad
  assert.ok(app.includes("switchTab('private-tracking')"));
  assert.equal(JSON.parse(fs.readFileSync(path.join(ROOT,'public/manifest.webmanifest'),'utf8')).start_url,'/cliente');
  assert.ok(fs.existsSync(path.join(ROOT,'public/icons/storefront-hero.svg')));
+ const hero=fs.readFileSync(path.join(ROOT,'public/icons/storefront-hero.svg'),'utf8');
+ const photo=hero.match(/href="data:image\/webp;base64,([A-Za-z0-9+/=]+)"/);
+ assert.ok(photo,'A vitrine deve conter uma moto fotorrealista incorporada');
+ const image=Buffer.from(photo[1],'base64');
+ assert.equal(image.toString('ascii',0,4),'RIFF');
+ assert.equal(image.toString('ascii',8,12),'WEBP');
+ assert.equal(image.readUInt32LE(4)+8,image.length);
 });
