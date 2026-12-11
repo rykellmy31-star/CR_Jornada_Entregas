@@ -1,6 +1,6 @@
-import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.60';
+import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.61';
 import {api,esc,money,state,toast,modal,closeModal} from './core.js';
-import {ensureMaps,ensureQr} from './performance.js?v=2.4.60';
+import {ensureMaps,ensureQr} from './performance.js?v=2.4.61';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
 const base='/api/private/shopping',admin='/api/admin/shopping';
 const cash=n=>money(Number(n)/100);
@@ -96,7 +96,7 @@ async function renderClient(root){
  root.querySelectorAll('[data-shop-cancel]').forEach(b=>b.onclick=async()=>{if(!window.confirm('Cancelar esta solicitação antiga? Se já houve pagamento, contate o suporte.'))return;b.disabled=true;try{await api(base+'/orders/'+b.dataset.shopCancel+'/cancel',{method:'POST',body:{}});await renderClient(root)}catch(e){toast(e.message,'error');b.disabled=false}});
  root.querySelectorAll('[data-shop-track]').forEach(b=>b.onclick=()=>window.__crj.switchTab('private-orders'));
  if(!availability.enabled)return;
- const draw=()=>{const term=root.querySelector('#shop-search').value.toLowerCase(),target=root.querySelector('#shop-stores');target.innerHTML=stores.filter(s=>(s.name+' '+s.category).toLowerCase().includes(term)).map(s=>'<button class="shop-store" data-open-store="'+s.id+'">'+image(s.photo,s.name)+'<strong>'+esc(s.name)+'</strong><small>'+esc(s.category)+'</small><small>'+esc(s.hours||'Consulte horário')+'</small></button>').join('')||'<p>Nenhum estabelecimento disponível.</p>';target.querySelectorAll('[data-open-store]').forEach(b=>b.onclick=()=>catalog(root,Number(b.dataset.openStore)).catch(e=>toast(e.message,'error')))};
+ const draw=()=>{const term=root.querySelector('#shop-search').value.toLowerCase(),target=root.querySelector('#shop-stores');target.innerHTML=stores.filter(s=>(s.name+' '+s.category).toLowerCase().includes(term)).map(s=>'<button class="shop-store" data-open-store="'+s.id+'"><div class="shop-store-media">'+image(s.photo,s.name)+'</div><div class="shop-store-info"><strong>'+esc(s.name)+'</strong><small>'+esc(s.category)+'</small><small>'+esc(s.hours||'Consulte horário')+'</small><span class="shop-store-action">Ver produtos <span aria-hidden="true">›</span></span></div></button>').join('')||'<p>Nenhum estabelecimento disponível.</p>';target.querySelectorAll('[data-open-store]').forEach(b=>b.onclick=()=>catalog(root,Number(b.dataset.openStore)).catch(e=>toast(e.message,'error')))};
  root.querySelector('#shop-search').oninput=draw;draw();
 }
 async function catalog(root,id,previousCart=null){
