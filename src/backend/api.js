@@ -38,6 +38,7 @@ import {
   getQueueSummary,
   handleEvolutionWebhook
 } from './whatsapp.js';
+import { streetFeatures, mutateStreet } from './map-streets.js';
 import { generateVapidKeys, sendPushToAudience } from './push.js';
 import { buildPdf, buildCsv } from './pdf.js';
 import { isCourier, route as courierRoute, distribute, processOffers } from './couriers.js';
@@ -612,11 +613,14 @@ export async function handleApiRequest(request, env) {
   }
 
   let body = {};
-  if (['POST', 'PUT', 'PATCH'].includes(method)) {
+  if (['POST', 'PUT', 'PATCH'].includes(method)||(method==='DELETE'&&path.startsWith('/api/admin/map-streets/'))) {
     try {
+      const streetPath=path.startsWith('/api/admin/map-streets');
+      if(streetPath&&Number(request.headers.get('Content-Length')||0)>40000)return jsonResponse({error:'Rua muito grande.'},413);
       const chatPath=/^\/api\/(?:guest\/chat|(?:courier\/deliveries|private\/orders)\/\d+\/chat)$/.test(path);
       if(chatPath&&Number(request.headers.get('Content-Length')||0)>800000)return jsonResponse({error:'Áudio muito grande.'},413);
       const text = await request.text();
+      if(streetPath&&text.length>40000)return jsonResponse({error:'Rua muito grande.'},413);
       if(chatPath&&text.length>800000)return jsonResponse({error:'Áudio muito grande.'},413);
       body = text ? JSON.parse(text) : {};
     } catch {
@@ -643,6 +647,7 @@ export async function handleApiRequest(request, env) {
     });
   }
 
+  if(path==='/api/maps/street-edits'&&method==='GET')return jsonResponse(await streetFeatures(db));
   if(path.startsWith('/api/guest/'))return guestRoute(db,{path,method,body,origin:url.origin,ip:clientIp,onOfferChange});
   if(path==='/api/auth/register-client' && method==='POST')return registerPrivate(db,body,clientIp);
   // Webhook da Evolution API (público, autenticado por token secreto da instância)
@@ -847,6 +852,18 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ error: 'Sessão expirada ou não autenticada. Faça login novamente.' }, 401);
   }
 
+  if(path==='/api/admin/map-streets'||/^\/api\/admin\/map-streets\/\d+$/.test(path)){
+    if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);
+    if(path==='/api/admin/map-streets'&&method==='GET')return jsonResponse(await streetFeatures(db));
+    const id=Number(path.split('/').pop());
+    if((path==='/api/admin/map-streets'&&method==='POST')||(Number.isSafeInteger(id)&&id>0&&['PUT','DELETE'].includes(method))){
+      const result=await mutateStreet(db,method,id,body);
+      if(result.error)return jsonResponse({error:result.error},result.status);
+      await logAudit(db,currentUser,'MAP_STREET_'+method,'map_street_edits',result.id,{name:body.name||''},clientIp);
+      return jsonResponse({ok:true,id:result.id},result.status);
+    }
+    return jsonResponse({error:'Método inválido.'},405);
+  }
   if(path==='/api/courier/events'&&method==='GET'){if(currentUser.role!=='courier')return jsonResponse({error:'Acesso negado.'},403);return waitForOfferChange(env,url.searchParams.get('cursor'));}
   if (path === '/api/auth/logout' && method === 'POST') {
     await db.prepare('DELETE FROM sessions WHERE token = ?').bind(currentUser.token).run();

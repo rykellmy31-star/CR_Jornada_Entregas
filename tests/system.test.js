@@ -2044,3 +2044,17 @@ test('mapas Leaflet ficam isolados abaixo dos modais e avisos',()=>{
  const z=selector=>Number(rule(selector).match(/z-index:\s*(\d+)/)?.[1]);
  assert.ok(z('#modal-root')>=1000);assert.ok(z('.modal-backdrop')>=1000);assert.ok(z('.toast-container')>z('#modal-root'));
 });
+
+test('Editor de ruas: público somente leitura, admin CRUD, validação e revisão',async()=>{
+ const url='/api/admin/map-streets',pub='/api/maps/street-edits',token=ctx.adminToken;
+ const body={name:'Rua Teste',kind:'new',coordinates:[[-40.33,-17.16],[-40.331,-17.161]]};
+ assert.equal((await req('POST',url,{body})).status,401);
+ assert.equal((await req('POST',url,{token,body:{...body,coordinates:[[999,0],[0,0]]}})).status,400);
+ const made=await req('POST',url,{token,body});assert.equal(made.status,201);const id=made.data.id;
+ let result=await req('GET',pub);assert.equal(result.status,200);let feat=result.data.features.find(f=>f.id===id);assert.equal(feat.properties.name,'Rua Teste');assert.equal(feat.properties.revision,1);
+ assert.equal((await req('PUT',url+'/'+id,{token,body:{...body,revision:0}})).status,409);
+ assert.equal((await req('PUT',url+'/'+id,{token,body:{...body,name:'Rua Corrigida',kind:'correction',original_name:'Rua Teste',revision:1}})).status,200);
+ result=await req('GET',pub);feat=result.data.features.find(f=>f.id===id);assert.equal(feat.properties.name,'Rua Corrigida');assert.equal(feat.properties.revision,2);
+ assert.equal((await req('DELETE',url+'/'+id,{token,body:{revision:2}})).status,200);
+ assert.ok(!(await req('GET',pub)).data.features.some(f=>f.id===id));
+});

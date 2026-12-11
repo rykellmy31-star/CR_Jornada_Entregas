@@ -17,10 +17,7 @@ export function createPickerMap(container, { lat, lng, onPick, zoom = 16 } = {})
   const start = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) ? [Number(lat), Number(lng)] : DEFAULT_CENTER;
   const map = L.map(el, { zoomControl: true, attributionControl: true }).setView(start, zoom);
 
-  const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap (ODbL)'
-  });
+  const tiles = window.crjAddBasemap ? window.crjAddBasemap(map) : L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19,attribution:'&copy; OpenStreetMap (ODbL)'}).addTo(map);
   tiles.on('tileerror', () => {
     if (!tileLayerWarned) {
       tileLayerWarned = true;
@@ -32,7 +29,7 @@ export function createPickerMap(container, { lat, lng, onPick, zoom = 16 } = {})
       setTimeout(() => note.remove(), 8000);
     }
   });
-  tiles.addTo(map);
+
 
   const marker = L.marker(start, { draggable: true, icon: L.divIcon({className:'cr-picker-pin',html:'<span></span>',iconSize:[34,42],iconAnchor:[17,39]}) }).addTo(map);
   let accuracyCircle=null;

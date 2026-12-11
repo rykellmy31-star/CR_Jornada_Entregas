@@ -21,7 +21,7 @@
   })().catch(e=>{archivePromise=null;throw e});
   return archivePromise;
  }
- window.crjAddBasemap=function(map){
+ window.crjAddBasemap=function(map,options={}){
   const L=window.L;
   const fallback=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'});
   let local=null,disposed=false,loading=false,broken=false,theme='',ticket=0,timer=null,observer=null,labelLayer=null,ready=false;
@@ -67,6 +67,6 @@
   const shell=map.getContainer().closest('.cr-courier-map-shell');
   if(shell){observer=new MutationObserver(refresh);observer.observe(shell,{attributes:true,attributeFilter:['class']})}
   map.once('unload',()=>{disposed=true;ready=false;removeLabels();clearTimeout(timer);observer?.disconnect();map.off('moveend zoomend resize',refresh)});
-  refresh();return fallback;
+  refresh();if(!options.streetEditor)window.crjAttachStreetEdits?.(map);return fallback;
  };
 })();
