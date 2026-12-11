@@ -1,3 +1,4 @@
+import {adminObservations,reviewObservation} from './address-learning.js';
 // =============================================================================
 // CR JORNADA ENTREGAS — CONTROLADOR COMPLETO DA API BACK-END
 // Compatível com Cloudflare Workers + D1 e Servidor Node.js + SQLite
@@ -853,6 +854,12 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ error: 'Sessão expirada ou não autenticada. Faça login novamente.' }, 401);
   }
 
+  if(path==='/api/admin/learned-addresses'){
+    if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);
+    if(method==='GET')return jsonResponse(await adminObservations(db));
+    if(method==='PUT'){if(!await reviewObservation(db,body))return jsonResponse({error:'Revisão inválida.'},400);await logAudit(db,currentUser,'MAP_ADDRESS_REVIEW','map_address_observations',body.id,{state:body.state},clientIp);return jsonResponse({ok:true});}
+    return jsonResponse({error:'Método inválido.'},405);
+  }
   if(path==='/api/admin/map-street-names'){
     if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);
     if(method==='GET')return jsonResponse(await streetNames(db));

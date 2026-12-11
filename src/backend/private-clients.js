@@ -1,3 +1,4 @@
+import {learnedSearch} from './address-learning.js';
 import {deliveryChat,chatSummary} from './delivery-chat.js';
 import {generateSalt,hashPassword,generateSessionToken} from './crypto.js';
 import {calculateFullStreetRoute,searchAddresses,reverseAddress} from './maps.js';
@@ -137,7 +138,7 @@ export async function guestRoute(db,{path,method,body,origin,ip,onOfferChange}){
   if(!await guestLimit(db,'address',ip,30))return err('Muitas buscas. Tente novamente mais tarde.',429);
   const query=str(body.address,160);if(query.length<3)return err('Informe o endereço.');
   const city=await one(db,'SELECT city_default,state_default FROM api_configurations WHERE id=1');
-  return json(await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA',{strict:true}));
+  const learned=await learnedSearch(db,query);if(body.learned_only===true)return json({results:learned});const external=await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA',{strict:true});return json({...external,results:[...learned,...external.results]});
  }
  const u=await guestUser(db,true);if(!u)return err('Serviço indisponível.',503);
  if(path==='/api/guest/quote'){
@@ -260,7 +261,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
  if(path==='/api/private/address'&&method==='POST'){
   if(!await guestLimit(db,'client-address',user.id,40))return err('Muitas buscas. Tente mais tarde.',429);
   const query=str(body.address,160);if(query.length<3)return err('Informe o endereço.');
-  const city=await one(db,'SELECT city_default,state_default FROM api_configurations WHERE id=1');return json(await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA',{strict:true}));
+  const city=await one(db,'SELECT city_default,state_default FROM api_configurations WHERE id=1');const learned=await learnedSearch(db,query);if(body.learned_only===true)return json({results:learned});const external=await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA',{strict:true});return json({...external,results:[...learned,...external.results]});
  }
  if(path==='/api/private/quote'&&method==='POST'){
   try{

@@ -1,3 +1,4 @@
+import {recordObservation} from './address-learning.js';
 import {deliveryChat,chatSummary} from './delivery-chat.js';
 import {courierApproachRoute,calculateFullStreetRoute} from './maps.js';
 import {generateSalt,hashPassword} from './crypto.js';
@@ -349,7 +350,9 @@ export async function route(db,{path,method,body,user,origin}){
   const n={ENTREGA_ACEITA:['PEDIDO_COLETADO','collected_at'],PEDIDO_COLETADO:['SAIU_PARA_ENTREGA','out_for_delivery_at'],SAIU_PARA_ENTREGA:['ENTREGUE','delivered_at']}[d.status];
   if(!n||body.status!==n[0])return err('Transição inválida.',409);
   if(!changed(await run(db,"UPDATE deliveries SET status=?,"+n[1]+"=datetime('now'),updated_at=datetime('now') WHERE id=? AND courier_user_id=? AND status=?",n[0],id,uid,d.status)))return err('Entrega alterada.',409);
-  await notify(db,d,user,n[0]);return ok({ok:true});
+  let address_learning=null;
+  if(body.address_observation&&['PEDIDO_COLETADO','ENTREGUE'].includes(n[0]))try{address_learning=await recordObservation(db,d,uid,n[0]==='PEDIDO_COLETADO'?'pickup':'dropoff',body.address_observation)}catch(e){console.error('address learning:',e.message);address_learning={saved:false};}
+  await notify(db,d,user,n[0]);return ok({ok:true,address_learning});
  }
  return err('Rota não encontrada.',404);
 }

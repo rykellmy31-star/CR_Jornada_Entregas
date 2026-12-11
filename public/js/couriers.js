@@ -1,5 +1,5 @@
-import {mountCourierMap,updateCourierMap,setCourierAvailability} from './courier-map.js?v=2.4.37';
-import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.37';
+import {mountCourierMap,updateCourierMap,setCourierAvailability} from './courier-map.js?v=2.4.38';
+import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
 import {api,esc,toast,state,money,modal,closeModal,confirmDialog,emptyState,statusBadge,playChime} from './core.js';
 import {enablePushNotifications,disablePushNotifications,getPushState,isIosWithoutInstall} from './push-client.js';
 let busy=false;export const isBusy=()=>busy;
@@ -135,6 +135,25 @@ function offerCard(d,me){
 }
 async function courierHistory(c){const [data,summary]=await Promise.all([api('/api/courier/deliveries'),api('/api/courier/earnings')]);if(!c.isConnected)return;const e=summary.earnings||{};c.innerHTML='<div class="card"><div class="card-body"><h2>Ganhos de entregas concluídas</h2><p>Hoje: <strong>'+money(e.today)+'</strong> · 7 dias: '+money(e.week)+' · Mês: '+money(e.month)+'</p></div></div><h3>Histórico</h3>'+(data.deliveries.filter(d=>!['ENTREGA_ACEITA','PEDIDO_COLETADO','SAIU_PARA_ENTREGA'].includes(d.status)).map(d=>'<div class="card"><div class="card-body"><strong>'+esc(d.order_code)+' • '+esc(d.pharmacy_name)+'</strong><p>'+esc(d.status)+' · '+money(d.courier_pay)+'</p></div></div>').join('')||'<p>Nenhuma entrega concluída.</p>');}
 let lastSound=0,lastOfferKey='';const pendingProposals=new Map();const courierReads=new WeakMap();
+async function freshLearningPosition(){
+ const valid=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Number.isFinite(p.accuracy)&&p.accuracy>0&&p.accuracy<=20&&Number.isFinite(p.at)&&Date.now()-p.at<=20000&&p.at<=Date.now()+5000;
+ if(window.__crjNativeApp){const p=window.__crjNativePosition;return valid(p)?{lat:p.lat,lng:p.lng,accuracy:p.accuracy,at:p.at}:null}
+ if(!navigator.geolocation)return null;
+ return new Promise(resolve=>navigator.geolocation.getCurrentPosition(p=>{const x={lat:p.coords.latitude,lng:p.coords.longitude,accuracy:p.coords.accuracy,at:p.timestamp};resolve(valid(x)?x:null)},()=>resolve(null),{enableHighAccuracy:true,maximumAge:0,timeout:8000}));
+}
+async function confirmStop(d,status,refresh){
+ if(busy||!d)return;
+ if(!['PEDIDO_COLETADO','ENTREGUE'].includes(status))return act(()=>api('/api/courier/deliveries/'+d.id+'/status',{method:'PATCH',body:{status}}),refresh);
+ busy=true;let p=null;try{p=await freshLearningPosition()}catch(e){}finally{busy=false}
+ const pickup=status==='PEDIDO_COLETADO',lat=pickup?d.origin_lat:d.dest_lat,lng=pickup?d.origin_lng:d.dest_lng;
+ const address=pickup?(d.pickup_preview||d.private_pickup?.pickup_address||[d.pharmacy_street,d.pharmacy_number].filter(Boolean).join(' ')):(d.dropoff_preview||[d.street,d.address_number,d.neighborhood].filter(Boolean).join(' '));
+ let metres=null;if(p&&lat!=null&&lng!=null){const dy=(p.lat-Number(lat))*111195,dx=(p.lng-Number(lng))*111195*Math.cos(p.lat*Math.PI/180);metres=Math.round(Math.hypot(dx,dy))}
+ const canLearn=p&&metres!==null;
+ const r=modal({title:pickup?'Confirmar coleta':'Confirmar entrega',body:'<p><strong>'+esc(address||'Endereço informado')+'</strong></p>'+(canLearn?'<p>GPS atual: precisão de '+Math.round(p.accuracy)+' m. '+(metres>20?'Você está a '+metres+' m do ponto marcado.':'Você está próximo do ponto marcado.')+'</p><p>Você está realmente em frente ao imóvel correto? Confirme somente no endereço real. O mapa poderá aprender para futuras entregas.</p>':'<p>GPS sem precisão suficiente. Você pode concluir sem ensinar o mapa.</p>'),footer:'<button class="btn btn-outline" id="stop-cancel">Cancelar</button><button class="btn btn-outline" id="stop-skip">Confirmar sem salvar GPS</button>'+(canLearn?'<button class="btn btn-accent" id="stop-learn">Sim, estou no local correto</button>':'')});
+ const submit=learn=>{closeModal();return act(async()=>{const result=await api('/api/courier/deliveries/'+d.id+'/status',{method:'PATCH',body:{status,...(learn?{address_observation:{...p,confirmed:true}}:{})}});if(learn)toast(result.address_learning?.saved?'Local registrado para verificação.':'Status atualizado, mas GPS não registrado.');},refresh)};
+ r.querySelector('#stop-cancel').onclick=closeModal;r.querySelector('#stop-skip').onclick=()=>submit(false);const yes=r.querySelector('#stop-learn');if(yes)yes.onclick=()=>submit(true);
+}
+
 async function courier(c){
  const seq=(courierReads.get(c)||0)+1;courierReads.set(c,seq);
  const [me,data,earnings,places]=await Promise.all([api('/api/courier/me'),api('/api/courier/deliveries'),api('/api/courier/earnings').catch(()=>null),api('/api/courier/establishments').catch(()=>null)]);if(!c.isConnected||courierReads.get(c)!==seq)return;const online=Number(me.courier.available)===1;window.__crjNativeOnline=online;window.__crjNativeActive=data.deliveries.some(d=>['ENTREGA_ACEITA','PEDIDO_COLETADO','SAIU_PARA_ENTREGA'].includes(d.status));const refresh=()=>courier(c);
@@ -163,5 +182,5 @@ async function courier(c){
   r.querySelector('#abandon-back').onclick=closeModal;
   r.querySelector('#abandon-confirm').onclick=async()=>{if(busy)return;const reason=r.querySelector('#abandon-reason').value,detail=r.querySelector('#abandon-detail').value.trim();if(!reason||(reason==='OTHER'&&!detail)){toast('Informe o motivo da desistência.','error');return;}busy=true;const btn=r.querySelector('#abandon-confirm');btn.disabled=true;try{await api('/api/courier/deliveries/'+id+'/abandon',{method:'POST',body:{reason,detail}});closeModal();toast('Corrida devolvida à fila.');await refresh()}catch(e){toast(e.message,'error');if(e.status===409||e.status===404){closeModal();await refresh()}}finally{busy=false;btn.disabled=false;}};
  });
- c.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>act(()=>api('/api/courier/deliveries/'+b.dataset.status+'/status',{method:'PATCH',body:{status:b.dataset.next}}),refresh));
+ c.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>confirmStop(activeDeliveries.find(d=>Number(d.id)===Number(b.dataset.status)),b.dataset.next,refresh));
 }

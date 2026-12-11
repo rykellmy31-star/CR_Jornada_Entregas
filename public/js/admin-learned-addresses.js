@@ -1,0 +1,15 @@
+import {api,esc,toast,modal,closeModal} from './core.js';
+export async function mountLearnedAddresses(root){
+ const el=root.querySelector('#cr-learned-addresses');if(!el)return;
+ try{
+ const {observations=[]}=await api('/api/admin/learned-addresses');if(!el.isConnected)return;
+ el.innerHTML='<p class="form-hint">Duas entregas de motoboys diferentes com GPS preciso e pontos compatíveis verificam o endereço. Divergências aguardam revisão. Até 200 registros recentes.</p><button class="btn btn-outline btn-sm" data-refresh>Atualizar</button><div class="cr-street-list">'+(observations.length?observations.map(o=>'<button type="button" class="btn btn-outline cr-street-row" data-id="'+o.id+'">'+esc(o.street+', '+o.number+' '+o.locality)+' · '+({PENDING:'Observação',APPROVED:'Aprovado',REJECTED:'Descartado'}[o.state])+' · '+Math.round(o.accuracy)+' m GPS</button>').join(''):'Nenhum endereço aprendido ainda.')+'</div>';
+ el.querySelector('[data-refresh]').onclick=()=>mountLearnedAddresses(root);
+ el.querySelectorAll('[data-id]').forEach(b=>b.onclick=()=>{
+ const o=observations.find(x=>x.id===Number(b.dataset.id));if(!o)return;
+ const r=modal({title:'Revisar endereço',body:'<p><strong>'+esc(o.street+', '+o.number+' '+o.locality)+'</strong></p><p>Diferença do ponto original: '+Math.round(o.deviation)+' m</p><div id="learned-preview" style="height:260px"></div><label>Latitude<input class="form-input" id="learn-lat" type="number" step="any" value="'+o.lat+'"></label><label>Longitude<input class="form-input" id="learn-lng" type="number" step="any" value="'+o.lng+'"></label><p class="form-hint">Arraste o marcador para ajustar antes de aprovar.</p>',footer:'<button class="btn btn-outline" id="learn-reject">Descartar</button><button class="btn btn-accent" id="learn-approve">Aprovar ponto</button>'});
+ if(window.L){const div=r.querySelector('#learned-preview'),m=L.map(div).setView([o.lat,o.lng],18);window.crjAddBasemap(m);const marker=L.marker([o.lat,o.lng],{draggable:true}).addTo(m);const move=p=>{r.querySelector('#learn-lat').value=p.lat.toFixed(6);r.querySelector('#learn-lng').value=p.lng.toFixed(6)};marker.on('dragend',()=>move(marker.getLatLng()));m.on('click',e=>{marker.setLatLng(e.latlng);move(e.latlng)});setTimeout(()=>m.invalidateSize(),150);const obs=new MutationObserver(()=>{if(!div.isConnected){obs.disconnect();m.remove()}});obs.observe(document.body,{childList:true,subtree:true});}
+ let busy=false;const save=async state=>{if(busy)return;busy=true;try{await api('/api/admin/learned-addresses',{method:'PUT',body:{id:o.id,state,...(state==='APPROVED'?{lat:Number(r.querySelector('#learn-lat').value),lng:Number(r.querySelector('#learn-lng').value)}:{})}});closeModal();toast('Revisão salva.');await mountLearnedAddresses(root)}catch(e){toast(e.message,'error')}finally{busy=false}};r.querySelector('#learn-approve').onclick=()=>save('APPROVED');r.querySelector('#learn-reject').onclick=()=>save('REJECTED');
+ });
+ }catch(e){el.textContent='Não foi possível carregar os endereços: '+e.message}
+}

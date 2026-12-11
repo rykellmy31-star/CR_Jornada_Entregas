@@ -13,15 +13,17 @@ import {
   toast,
   val
 } from './core.js';
-import { createPickerMap } from './maps-ui.js?v=2.4.37';
-import { mountStreetEditor } from './admin-streets.js?v=2.4.37';
+import { createPickerMap } from './maps-ui.js?v=2.4.38';
+import { mountStreetEditor } from './admin-streets.js?v=2.4.38';
 
+import {mountLearnedAddresses} from './admin-learned-addresses.js?v=2.4.38';
 export async function render(root) {
   const data = await api('/api/admin/maps-config');
   const c = data.config || {};
 
   root.innerHTML = `
     <div class="card"><div class="card-header"><div class="card-title">🗺️ CR Jornada Maps — Editor de ruas</div></div><div class="card-body" id="cr-street-editor"></div></div>
+    <div class="card"><div class="card-header"><div class="card-title">📍 Endereços aprendidos</div></div><div class="card-body" id="cr-learned-addresses">Carregando…</div></div>
     <div class="kpi-grid">
       <div class="kpi-card ${c.near_limit_alert ? 'kpi-yellow' : 'kpi-green'}">
         <div class="kpi-label">Consultas hoje</div>
@@ -105,6 +107,7 @@ export async function render(root) {
     </div>`;
 
   mountStreetEditor(root);
+  mountLearnedAddresses(root);
   const picker = createPickerMap('mp-map', {
     lat: Number(c.default_lat),
     lng: Number(c.default_lng),

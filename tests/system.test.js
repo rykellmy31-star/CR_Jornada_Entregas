@@ -2102,3 +2102,23 @@ test('Busca de imóveis: CNEFE, números reais e distinção de localidades',asy
  assert.equal(filterExternalAddresses([{...base,house_number:'12'},{...base,street:'Rua Teixeira de Freitas'},{...base,city:'Outra Cidade'},base],'Rua Bela Vista,935').length,1);
  assert.equal(parseAddress('Rua Bela Vista,935').number,'935');
 });
+
+test('Aprendizado de endereços: GPS, independência, conflito e revisão',async()=>{
+ const {validObservation,recordObservation,learnedSearch,reviewObservation}=await import('../src/backend/address-learning.js');
+ const now=Date.now(),p={lat:-17.16,lng:-40.33,accuracy:8,at:now,confirmed:true};
+ assert.ok(validObservation(p,now));assert.ok(!validObservation({...p,accuracy:50},now));assert.ok(!validObservation({...p,confirmed:false},now));assert.ok(!validObservation({...p,at:now-61000},now));
+ const d={id:900001,street:'Rua Aprendizado Teste - Centro',address_number:'935',dest_lat:-17.161,dest_lng:-40.33};
+ assert.equal((await recordObservation(db,d,1001,'dropoff',p)).saved,true);
+ assert.equal((await recordObservation(db,d,1001,'dropoff',p)).saved,false);
+ assert.equal((await learnedSearch(db,'Rua Aprendizado Teste,935,Centro')).length,0);
+ await recordObservation(db,{...d,id:900002},1001,'dropoff',p);
+ assert.equal((await learnedSearch(db,'Rua Aprendizado Teste,935,Centro')).length,0);
+ await recordObservation(db,{...d,id:900003},1002,'dropoff',{...p,lat:-17.16001});
+ const result=await learnedSearch(db,'Rua Aprendizado Teste,935,Centro');assert.equal(result.length,1);assert.equal(result[0].source,'crj_learned');assert.equal(result[0].courier_id,undefined);
+ assert.equal((await learnedSearch(db,'Rua Aprendizado Teste,936,Centro')).length,0);assert.equal((await learnedSearch(db,'Rua Aprendizado Teste,935,Outro Bairro')).length,0);
+ await recordObservation(db,{...d,id:900004},1003,'dropoff',{...p,lat:-17.163});
+ assert.equal((await learnedSearch(db,'Rua Aprendizado Teste,935,Centro')).length,0);
+ const row=await db.prepare('SELECT id FROM map_address_observations WHERE delivery_id=900001').first();
+ assert.ok(await reviewObservation(db,{id:row.id,state:'APPROVED'}));assert.equal((await learnedSearch(db,'Rua Aprendizado Teste,935,Centro')).length,1);
+ assert.equal((await req('GET','/api/admin/learned-addresses')).status,401);assert.equal((await req('GET','/api/admin/learned-addresses',{token:ctx.adminToken})).status,200);
+});
