@@ -2,7 +2,7 @@
 // CR JORNADA ENTREGAS — ABA CONFIGURAÇÕES (SEGURANÇA, LGPD, BACKUP, PWA)
 // =============================================================================
 
-import { api, checked, dateTimeBR, downloadText, emptyState, esc, field, playChime, state, toast, val } from './core.js';
+import { api, checked, dateTimeBR, downloadText, emptyState, esc, field, playChime, state, toast, val, todayISO } from './core.js';
 import {enablePushNotifications} from './push-client.js';
 
 export async function render(root) {
@@ -231,7 +231,7 @@ export async function render(root) {
     try {
       const data = await api('/api/system/backup');
       downloadText(
-        `backup-cr-jornada-entregas-${new Date().toISOString().slice(0, 10)}.json`,
+        `backup-cr-jornada-entregas-${todayISO()}.json`,
         JSON.stringify(data, null, 2),
         'application/json'
       );

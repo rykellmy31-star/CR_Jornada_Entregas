@@ -110,7 +110,7 @@ function isCrossSiteMutation(request, url) {
 function getBahiaDateTimeParts(date = new Date()) {
   try {
     const formatter = new Intl.DateTimeFormat('pt-BR', {
-      timeZone: 'America/Bahia',
+      timeZone: 'America/Sao_Paulo',
       year: 'numeric',
       month: '2-digit',
       day: '2-digit',
@@ -642,7 +642,7 @@ export async function handleApiRequest(request, env) {
       has_admin: Boolean(adminRow),
       private_signup_enabled: Boolean(adminRow)&&await publicEnabled(db),
       guest_order_enabled: Boolean(adminRow)&&await guestEnabled(db),
-      timezone: cfg?.timezone || 'America/Bahia',
+      timezone: 'America/Sao_Paulo',
       city_default: cfg?.city_default || 'Itanhém',
       state_default: cfg?.state_default || 'BA'
     });

@@ -2146,3 +2146,23 @@ test('WhatsApp: teste ao entregador sem número de administrador e sem aceitar d
  const row=await db.prepare('SELECT recipient_number FROM notification_queue WHERE id=?').bind(result.data.result.queue_id).first();assert.equal(row.recipient_number,c.whatsapp);
  }finally{await db.prepare('UPDATE api_configurations SET admin_whatsapp_number=?,evolution_api_url=? WHERE id=1').bind(old.admin_whatsapp_number,old.evolution_api_url).run();}
 });
+
+
+test('Horário de Brasília: UTC, SQLite, offsets, virada de dia e datas civis', async () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null } });
+  try {
+    const { dateBR, timeBR, dateTimeBR, todayISO } = await import('../public/js/core.js');
+    assert.equal(dateTimeBR('2026-12-11T03:51:00.000Z'), '11/12/2026 00:51');
+    assert.equal(dateTimeBR('2026-12-11 03:51:00'), '11/12/2026 00:51');
+    assert.equal(dateTimeBR('2026-12-11T00:51:00-03:00'), '11/12/2026 00:51');
+    assert.equal(dateTimeBR('2026-12-11T02:59:00Z'), '10/12/2026 23:59');
+    assert.equal(dateBR('2026-12-11'), '11/12/2026');
+    assert.equal(timeBR('2026-12-11T03:00:00Z'), '00:00');
+    assert.equal(dateTimeBR(null), '—');
+    assert.equal(todayISO(), new Intl.DateTimeFormat('en-CA', {timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()));
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else delete globalThis.localStorage;
+  }
+});

@@ -89,18 +89,38 @@ export function numInput(value) {
   return String(n).replace('.', ',');
 }
 
+export const BRASILIA_TIME_ZONE = 'America/Sao_Paulo';
+
+const brDateFormatter = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: BRASILIA_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit'
+});
+const brTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: BRASILIA_TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+});
+
+// D1/SQLite timestamps without an explicit offset are stored in UTC.
+// Date-only fields (due dates, reporting periods) are calendar dates, not instants.
+function utcInstant(value) {
+  if (value instanceof Date) return Number.isFinite(value.getTime()) ? value : null;
+  const s = String(value).trim();
+  if (!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(s)) return null;
+  const normalized = s.replace(' ', 'T');
+  const date = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(normalized) ? normalized : normalized + 'Z');
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
 export function dateBR(iso) {
   if (!iso) return '—';
   const s = String(iso);
-  const d = s.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return s;
-  return d.split('-').reverse().join('/');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s.split('-').reverse().join('/');
+  const instant = utcInstant(iso);
+  return instant ? brDateFormatter.format(instant) : s;
 }
 
 export function timeBR(iso) {
   if (!iso) return '—';
-  const s = String(iso);
-  return s.length >= 16 ? s.slice(11, 16) : '—';
+  const instant = utcInstant(iso);
+  return instant ? brTimeFormatter.format(instant) : '—';
 }
 
 export function dateTimeBR(iso) {
@@ -110,7 +130,7 @@ export function dateTimeBR(iso) {
 
 export function todayISO() {
   const parts = new Intl.DateTimeFormat('pt-BR', {
-    timeZone: 'America/Bahia',
+    timeZone: BRASILIA_TIME_ZONE,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit'
@@ -355,7 +375,7 @@ export function printBrandedPdf(title, subtitle, innerHtml) {
     @media print{body{padding:12px}}
   </style></head><body>
   <div class="head"><div><div class="brand">CR JORNADA ENTREGAS<span>GESTÃO DE ENTREGAS TERCEIRIZADAS</span></div></div>
-  <div style="text-align:right;font-size:11px;color:#475569">Emitido em ${new Date().toLocaleString('pt-BR', { timeZone: 'America/Bahia' })}<br>America/Bahia</div></div>
+  <div style="text-align:right;font-size:11px;color:#475569">Emitido em ${new Date().toLocaleString('pt-BR', { timeZone: BRASILIA_TIME_ZONE })}<br>Horário de Brasília</div></div>
   <h1>${esc(title)}</h1><div class="sub">${esc(subtitle || '')}</div>
   ${innerHtml}
   <div class="foot"><span>CR Jornada Entregas — Documento gerado eletronicamente</span><span>Itanhém — Bahia</span></div>
