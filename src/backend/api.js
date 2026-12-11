@@ -859,7 +859,7 @@ export async function handleApiRequest(request, env) {
     if(method==='POST'||method==='PUT'){
       const result=body.reset===true?await resetStreetName(db,body):await saveStreetName(db,body);
       if(result.error)return jsonResponse({error:result.error},result.status);
-      await logAudit(db,currentUser,body.reset===true?'MAP_STREET_NAME_RESET':'MAP_STREET_NAME_UPDATE','map_street_names',result.source_id,{name:body.name||''},clientIp);
+      await logAudit(db,currentUser,body.reset===true?'MAP_STREET_NAME_RESET':'MAP_STREET_NAME_UPDATE','map_street_names',result.source_id,{name:body.name||'',scope:result.scope},clientIp);
       return jsonResponse({ok:true,source_id:result.source_id});
     }
     return jsonResponse({error:'Método inválido.'},405);

@@ -2059,13 +2059,20 @@ test('Editor de ruas: público somente leitura, admin CRUD, validação e revis�
  assert.ok(!(await req('GET',pub)).data.features.some(f=>f.id===id));
 });
 
-test('Nome de rua por ID vetorial: autorização, nome novo, revisão e restauração',async()=>{
+test('Nomes isolados por trecho geográfico mesmo com ID compartilhado',async()=>{
  const url='/api/admin/map-street-names',pub='/api/maps/street-names',token=ctx.adminToken,source_id='35185601870330';
- const body={source_id,name:'Rua Teste Nome',original_name:'',revision:0};
- assert.equal((await req('PUT',url,{body})).status,401);
- assert.equal((await req('PUT',url,{token,body})).status,200);
- assert.equal((await req('GET',pub)).data.names.find(x=>x.source_id===source_id).name,'Rua Teste Nome');
- assert.equal((await req('PUT',url,{token,body})).status,409);
- assert.equal((await req('PUT',url,{token,body:{source_id,revision:1,reset:true}})).status,200);
- assert.ok(!(await req('GET',pub)).data.names.some(x=>x.source_id===source_id));
+ const a={source_id,scope:source_id+':15:12712:17940:0123456789abcdef',coordinates:[[-40.33,-17.16],[-40.331,-17.161]],name:'Rua A',original_name:'Luiz Roberto Santana',revision:0};
+ const b={...a,scope:source_id+':15:12714:17942:fedcba9876543210',coordinates:[[-40.35,-17.18],[-40.351,-17.181]],name:'Rua B'};
+ assert.equal((await req('PUT',url,{body:a})).status,401);
+ assert.equal((await req('PUT',url,{token,body:{...a,scope:undefined}})).status,400);
+ await db.prepare("CREATE TABLE IF NOT EXISTS map_street_names (source_id TEXT PRIMARY KEY,name TEXT NOT NULL,original_name TEXT NOT NULL DEFAULT '',revision INTEGER NOT NULL DEFAULT 1,updated_at TEXT NOT NULL DEFAULT (datetime('now')))").run();
+ await db.prepare("INSERT OR REPLACE INTO map_street_names(source_id,name,original_name) VALUES(?,?,?)").bind(source_id,'Nome antigo global','Original').run();
+ assert.equal((await req('PUT',url,{token,body:a})).status,200);
+ assert.equal((await req('PUT',url,{token,body:b})).status,200);
+ let d=(await req('GET',pub)).data;
+ assert.equal(d.names.find(x=>x.scope===a.scope).name,'Rua A');assert.equal(d.names.find(x=>x.scope===b.scope).name,'Rua B');assert.equal(d.legacy.find(x=>x.source_id===source_id).name,'Nome antigo global');
+ assert.equal((await req('PUT',url,{token,body:{...a,name:'Rua A corrigida',revision:1}})).status,200);
+ d=(await req('GET',pub)).data;assert.equal(d.names.find(x=>x.scope===b.scope).name,'Rua B');
+ assert.equal((await req('PUT',url,{token,body:{source_id,scope:a.scope,revision:2,reset:true}})).status,200);
+ d=(await req('GET',pub)).data;assert.ok(!d.names.some(x=>x.scope===a.scope));assert.equal(d.names.find(x=>x.scope===b.scope).name,'Rua B');
 });

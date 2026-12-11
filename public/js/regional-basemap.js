@@ -56,7 +56,7 @@
     const selected=dark();removeLocal();showFallback();
     const id=++ticket;
     const next=window.CRJRegionalMap.leafletLayer({url:p,flavor:selected,lang:'pt',maxZoom:19,maxDataZoom:h.maxZoom,attribution,className:'cr-regional-tiles'});
-    window.crjApplyStreetNameRules?.(next);
+    window.crjApplyStreetNameRules?.(next,map);
     if(!options.streetEditor)window.crjInstallNativeStreets?.(next,map);
     local=next;map.__crjLocalLayer=next;theme=selected;map.fire('crjbasemapchange');
     next.on('tileerror',()=>{if(id===ticket)fail()});
