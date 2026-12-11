@@ -301,7 +301,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
   const created=await one(db,'SELECT d.id,d.order_code FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?',idem,user.id);
   if(!created)return err('Não foi possível registrar a entrega.',500);
   if(created.order_code===code){
-   const url='/?deliveryId='+created.id;
+   const url='/admin?deliveryId='+created.id;
    try{const api=await one(db,'SELECT admin_whatsapp_number FROM api_configurations WHERE id=1');if(api?.admin_whatsapp_number)await enqueueWhatsAppNotification(db,{idempotencyKey:'NEW_DELIVERY_'+created.id,deliveryId:created.id,notificationType:'NOVA_ENTREGA',recipientNumber:api.admin_whatsapp_number,messageBody:'📦 Nova encomenda particular '+code+' · R$ '+price.total.toFixed(2)+'\n'+origin+url});await sendPushToAudience(db,{audience:{role:'admin'},notificationType:'NOVA_ENTREGA',deliveryId:created.id,payload:{title:'Nova encomenda '+code,body:'Toque para acompanhar.',url,deliveryId:created.id}})}catch(e){console.error('private notify',e.message)}
    try{await distribute(db,created.id);await onOfferChange?.();await processOffers(db,origin)}catch(e){console.error('private dispatch',e.message)}
   }
