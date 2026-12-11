@@ -2201,7 +2201,7 @@ test('Painel particular: início, ações navegáveis e saudação segura',async
  renderClientHome(root,'Cliente Teste',id=>selected.push(id));
  assert.match(root.innerHTML,/Olá, Cliente!/);
  for(const btn of buttons){assert.ok(root.innerHTML.includes('data-client-tab="'+btn.dataset.clientTab+'"'));btn.onclick();}
- assert.deepEqual(selected,['private-request','private-tracking','private-orders','private-support']);
+ assert.deepEqual(selected,['private-request','private-tracking','private-orders','private-support','private-wallet']);
  renderClientSupport(root,()=>{});
  assert.match(root.innerHTML,/chat da própria entrega/);
  assert.match(root.innerHTML,/data-client-tab="private-tracking"/);
@@ -2290,4 +2290,63 @@ test('Solicitação particular identifica remetente e destinatário',()=>{
  assert.ok(source.includes("address('dest','Destinatário (Quem recebe)'"));
  assert.ok(!source.includes("address('pickup','De onde?'"));
  assert.ok(!source.includes("address('dest','Para onde?'"));
+});
+
+
+test('Carteira: Pix confirmado uma única vez, isolamento, débito atômico e estorno',async()=>{
+ const {cents,reconcilePayment,walletInfo}=await import('../src/backend/wallet.js');
+ assert.equal(cents('10,05'),1005);assert.throws(()=>cents('1.001'));
+ const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+ const env={DB:local,MERCADO_PAGO_ACCESS_TOKEN:'mock-token',MERCADO_PAGO_WEBHOOK_SECRET:'mock-secret'};
+ const call=async(method,p,body,token,e=env)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),e);return {status:r.status,data:await r.json()}};
+ try{
+ const admin=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'admwallet',password:'SenhaForte#2026'});
+ const at=admin.data.token;
+ assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:4,max_km:4}},at)).status,200);
+ assert.equal((await call('POST','/api/admin/wallet/initialize',{},at)).status,200);
+ assert.equal((await call('PUT','/api/admin/wallet/settings',{enabled:true,min:10,max:200},at,{DB:local})).status,409);
+ assert.equal((await call('PUT','/api/admin/wallet/settings',{enabled:true,min:10,max:200},at)).status,200);
+ assert.equal((await call('POST','/api/auth/register-client',{name:'Cliente',phone:'73999991111',password:'SenhaForte#2026'})).status,201);
+ const login=await call('POST','/api/auth/login/cliente',{username:'73999991111',password:'SenhaForte#2026'});
+ const uid=login.data.user.id,ct=login.data.token;
+ assert.equal((await call('GET','/api/admin/wallet',undefined,ct)).status,403);
+ assert.equal((await call('GET','/api/private/wallet',undefined,ct)).data.balance_cents,0);
+ const key=crypto.randomUUID();
+ const mock={id:987654321,live_mode:true,currency_id:'BRL',payment_method_id:'pix',external_reference:'CRJW_'+key,transaction_amount:10,status:'pending',point_of_interaction:{transaction_data:{qr_code:'PIX-TEST',qr_code_base64:'AA=='}}};
+ const originalFetch=globalThis.fetch;
+ try{
+ globalThis.fetch=async(input,options)=>{if(String(input)==='https://api.mercadopago.com/v1/payments'){assert.equal(options.headers['X-Idempotency-Key'],key);const payload=JSON.parse(options.body);assert.equal(payload.transaction_amount,10);assert.equal(payload.external_reference,'CRJW_'+key);return new Response(JSON.stringify(mock));}if(String(input)==='https://api.mercadopago.com/v1/payments/987654321')return new Response(JSON.stringify({...mock,status:'approved'}));return originalFetch(input,options);};
+ const pix=await call('POST','/api/private/wallet/topups',{amount:10,email:'teste@example.com',document:'12345678901',key},ct);
+ assert.equal(pix.status,200,JSON.stringify(pix.data));assert.equal(pix.data.topup.qr_code,'PIX-TEST');assert.equal((await walletInfo(local,uid)).balance_cents,0);
+ assert.equal((await call('POST','/api/webhooks/mercadopago',{})).status,401);
+ const ts=String(Math.floor(Date.now()/1000)),rid='request-test',enc=new TextEncoder(),hmac=await crypto.subtle.importKey('raw',enc.encode(env.MERCADO_PAGO_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const sig=Buffer.from(await crypto.subtle.sign('HMAC',hmac,enc.encode('id:987654321;request-id:'+rid+';ts:'+ts+';'))).toString('hex');
+ const hook=()=>handleApiRequest(new Request('http://test.local/api/webhooks/mercadopago?data.id=987654321',{method:'POST',headers:{'x-signature':'ts='+ts+',v1='+sig,'x-request-id':rid}}),env);
+ assert.equal((await hook()).status,200);assert.equal((await hook()).status,200);assert.equal((await walletInfo(local,uid)).balance_cents,1000);
+ assert.equal(await reconcilePayment(local,env,{...mock,status:'approved',transaction_amount:11}),false);
+ assert.equal(await reconcilePayment(local,env,{...mock,status:'approved',live_mode:false}),false);
+ }finally{globalThis.fetch=originalFetch}
+ await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url=? WHERE id=1").bind(mockOsrm.url).run();clearMemoryRouteCache();
+ const requestBody={pickup_address:'Rua A',pickup_number:'12',pickup_contact:'Pessoa A',pickup_phone:'5573999992233',customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',originLat:-17.165,originLng:-40.33,destLat:-17.17,destLng:-40.33,count:1,payment_method:'CARTEIRA'};
+ const quote=await call('POST','/api/private/quote',requestBody,ct);assert.equal(quote.status,200,JSON.stringify(quote.data));
+ const order=await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct);assert.equal(order.status,201,JSON.stringify(order.data));
+ assert.equal((await walletInfo(local,uid)).balance_cents,600);
+ assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).status,200);
+ assert.equal((await walletInfo(local,uid)).balance_cents,600);
+ const id=order.data.delivery.id;
+ assert.equal((await local.prepare('SELECT payment_method FROM deliveries WHERE id=?').bind(id).first()).payment_method,'JA_PAGO');
+ await local.prepare('UPDATE deliveries SET final_delivery_fee=5 WHERE id=?').bind(id).run();
+ assert.equal((await walletInfo(local,uid)).balance_cents,500);
+ await assert.rejects(local.prepare('UPDATE deliveries SET final_delivery_fee=20 WHERE id=?').bind(id).run(),/WALLET_INSUFFICIENT/);
+ assert.equal((await call('POST','/api/private/orders/'+id+'/cancel',{},ct)).status,200);
+ assert.equal((await call('POST','/api/private/orders/'+id+'/cancel',{},ct)).status,200);
+ assert.equal((await walletInfo(local,uid)).balance_cents,1000);
+ assert.equal((await call('POST','/api/guest/quote',requestBody)).status,403);
+ const refund={...mock,status:'refunded',transaction_amount_refunded:10};
+ assert.equal(await reconcilePayment(local,env,refund),true);
+ assert.equal(await reconcilePayment(local,env,{...mock,status:'approved'}),true);
+ assert.equal((await walletInfo(local,uid)).balance_cents,0);
+ const q2=await call('POST','/api/private/quote',requestBody,ct);assert.equal(q2.status,200);
+ assert.equal((await call('POST','/api/private/orders',{quote_id:q2.data.quote_id},ct)).status,409);
+ }finally{local.close()}
 });
