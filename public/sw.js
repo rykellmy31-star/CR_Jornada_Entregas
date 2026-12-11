@@ -28,6 +28,7 @@ const STATIC_ASSETS = [
   '/icons/courier-motorcycle-3d.svg',
   '/js/wallet.js?v=2.4.53',
   '/js/feedback.js?v=2.4.53',
+  '/js/feedback-form.js?v=2.4.53',
   '/icons/storefront-hero.svg',
   '/manifest-admin.webmanifest',
   '/manifest-entregador.webmanifest',
