@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.47';
+const SW_VERSION = '2.4.48';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,18 +19,18 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.47',
-  '/app.js?v=2.4.47',
-  '/js/client-home.js?v=2.4.47',
-  '/js/portals.js?v=2.4.47',
-  '/js/storefront.js?v=2.4.47',
+  '/styles.css?v=2.4.48',
+  '/app.js?v=2.4.48',
+  '/js/client-home.js?v=2.4.48',
+  '/js/portals.js?v=2.4.48',
+  '/js/storefront.js?v=2.4.48',
   '/icons/storefront-hero.svg',
   '/manifest-admin.webmanifest',
   '/manifest-entregador.webmanifest',
   '/manifest-empresa.webmanifest',
-  '/js/private-clients.js?v=2.4.47',
-  '/js/couriers.js?v=2.4.47',
-  '/js/courier-map.js?v=2.4.47',
+  '/js/private-clients.js?v=2.4.48',
+  '/js/couriers.js?v=2.4.48',
+  '/js/courier-map.js?v=2.4.48',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -38,16 +38,16 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
-  '/vendor/regional-map/renderer.js?v=2.4.47',
-  '/js/regional-basemap.js?v=2.4.47',
-  '/js/street-names.js?v=2.4.47',
-  '/js/street-overlay.js?v=2.4.47',
-  '/js/local-address.js?v=2.4.47',
-  '/js/address-search.js?v=2.4.47',
+  '/vendor/regional-map/renderer.js?v=2.4.48',
+  '/js/regional-basemap.js?v=2.4.48',
+  '/js/street-names.js?v=2.4.48',
+  '/js/street-overlay.js?v=2.4.48',
+  '/js/local-address.js?v=2.4.48',
+  '/js/address-search.js?v=2.4.48',
   '/maps/cnefe-itanhem.json?v=20240520',
-  '/js/maps-ui.js?v=2.4.47',
-  '/js/admin-streets.js?v=2.4.47',
-  '/js/admin-learned-addresses.js?v=2.4.47',
+  '/js/maps-ui.js?v=2.4.48',
+  '/js/admin-streets.js?v=2.4.48',
+  '/js/admin-learned-addresses.js?v=2.4.48',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];
