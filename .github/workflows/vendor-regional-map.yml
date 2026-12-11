@@ -1,0 +1,50 @@
+name: Preparar mapa local para produção
+on:
+  push:
+    branches: [mapa-regional-download]
+    paths: ['.github/workflows/vendor-regional-map.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mapa-itanhem-regiao
+          run-id: 48679012521
+          github-token: ${{ github.token }}
+          path: /tmp/regional-map
+      - name: Validar e copiar arquivo original
+        run: |
+          set -euo pipefail
+          cd /tmp/regional-map
+          cat metadata.txt
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p public/maps public/vendor/regional-map
+          cp /tmp/regional-map/itanhem-regiao.pmtiles public/maps/
+          cp /tmp/regional-map/metadata.txt public/maps/
+          test "$(head -c 7 public/maps/itanhem-regiao.pmtiles)" = PMTiles
+          test "$(wc -c < public/maps/itanhem-regiao.pmtiles)" -lt 26214400
+      - name: Empacotar renderizador Leaflet local
+        run: |
+          set -euo pipefail
+          mkdir /tmp/map-renderer
+          cd /tmp/map-renderer
+          npm init -y
+          npm install --no-audit --no-fund --save-exact protomaps-leaflet@5.1.0 pmtiles@3.2.0 esbuild@0.25.12
+          printf '%s\n' 'export {leafletLayer} from "protomaps-leaflet"; export {PMTiles} from "pmtiles";' > entry.js
+          ./node_modules/.bin/esbuild entry.js --bundle --minify --format=iife --global-name=CRJRegionalMap --target=es2020 --outfile="$GITHUB_WORKSPACE/public/vendor/regional-map/renderer.js"
+          cp node_modules/protomaps-leaflet/LICENSE "$GITHUB_WORKSPACE/public/vendor/regional-map/LICENSE-protomaps-leaflet"
+          cp node_modules/pmtiles/LICENSE "$GITHUB_WORKSPACE/public/vendor/regional-map/LICENSE-pmtiles"
+          cp package-lock.json "$GITHUB_WORKSPACE/public/vendor/regional-map/build-lock.json"
+      - name: Salvar mapa e renderizador no GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/maps public/vendor/regional-map
+          git commit -m "Mapa regional original e renderizador Leaflet local"
+          git push origin HEAD:mapa-regional-download
