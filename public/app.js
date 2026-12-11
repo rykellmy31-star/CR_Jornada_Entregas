@@ -3,7 +3,7 @@
 // Painel Administrativo do Proprietário + Painel Operacional das Farmácias
 // =============================================================================
 
-import { renderAuth } from './js/auth.js?v=2.4.42';
+import { renderAuth } from './js/auth.js?v=2.4.43';
 import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR, dateBR } from './js/core.js';
 
 import * as dashboard from './js/admin-dashboard.js';
@@ -15,13 +15,13 @@ import * as closings from './js/admin-closings.js';
 import * as motorcycle from './js/admin-motorcycle.js';
 import * as maintenance from './js/admin-maintenance.js';
 import * as reports from './js/admin-reports.js';
-import * as whatsapp from './js/admin-whatsapp.js?v=2.4.42';
-import * as mapsConfig from './js/admin-maps.js?v=2.4.42';
-import * as settings from './js/admin-settings.js?v=2.4.42';
+import * as whatsapp from './js/admin-whatsapp.js?v=2.4.43';
+import * as mapsConfig from './js/admin-maps.js?v=2.4.43';
+import * as settings from './js/admin-settings.js?v=2.4.43';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js?v=2.4.42';
-import * as privateClients from './js/private-clients.js?v=2.4.42';
-const PRIVATE_TABS=[{id:'private-request',label:'Nova encomenda',icon:'📦',module:privateClients,view:'request'},{id:'private-orders',label:'Minhas encomendas',icon:'🧾',module:privateClients,view:'orders'}];
+import * as couriers from './js/couriers.js?v=2.4.43';
+import * as privateClients from './js/private-clients.js?v=2.4.43';
+const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
 const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
 const ADMIN_TABS = [
@@ -49,7 +49,7 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.42';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.43';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
 
 const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
@@ -104,7 +104,7 @@ function renderShell() {
         { id: 'financial', label: 'Financeiro', icon: '💰' },
         { id: 'settings', label: 'Ajustes', icon: '⚙️' }
       ]
-    : tabs().filter(t=>!t.sidebarOnly).slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
+    : state.user.role==='private_client' ? [{id:'private-home',label:'Início',icon:'⌂'},{id:'private-orders',label:'Entregas',icon:'📦'},{id:'private-support',label:'Suporte',icon:'💬'}] : tabs().filter(t=>!t.sidebarOnly).slice(0, 3).map((t) => ({ id: t.id, label: t.label.split(' ')[0], icon: t.icon }))
   )
     .map(
       (t) => `<button class="mobile-nav-btn ${t.id === state.tab ? 'active' : ''}" data-tab="${t.id}">
@@ -114,7 +114,7 @@ function renderShell() {
     .join('');
 
   document.getElementById('app').innerHTML = `
-    <div class="app-layout ${state.user.role==='courier'&&state.tab==='courier'?'cr-courier-layout':''}">
+    <div class="app-layout ${state.user.role==='private_client'?'cr-client-layout '+(state.tab==='private-home'||state.tab==='private-support'?'cr-client-dark':''):''} ${state.user.role==='courier'&&state.tab==='courier'?'cr-courier-layout':''}">
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-brand">
           <img src="/icons/icon.svg" alt="CR Jornada Entregas" />
@@ -154,7 +154,7 @@ function renderShell() {
         </main>
       </div>
     </div>
-    <nav class="mobile-bottom-nav">${mobileItems}${developerCredit}${versionLabel}</nav>`;
+    <nav class="mobile-bottom-nav ${state.user.role==='private_client'?'cr-client-bottom-nav':''}">${mobileItems}${developerCredit}${versionLabel}</nav>`;
 
   document.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.onclick = () => {
@@ -239,8 +239,8 @@ async function logout() {
 let lastAdminChime=0,refreshingRole=false;
 async function refreshNotificationBadge({ alertOnNew = true } = {}) {
   if(['private_client','courier'].includes(state.user?.role)){
-   const courier=state.user.role==='courier',tab=courier?'courier':'private-orders',module=courier?couriers:privateClients;
-   if(alertOnNew&&state.tab===tab&&!document.hidden&&!module.isBusy()&&!refreshingRole&&(!document.querySelector('.modal-backdrop')||document.querySelector('#cr-chat-form'))){
+   const courier=state.user.role==='courier',activeTabs=courier?['courier']:['private-orders','private-tracking'],module=courier?couriers:privateClients;
+   if(alertOnNew&&activeTabs.includes(state.tab)&&!document.hidden&&!module.isBusy()&&!refreshingRole&&(!document.querySelector('.modal-backdrop')||document.querySelector('#cr-chat-form'))){
     refreshingRole=true;try{await renderCurrentTab({quiet:true})}finally{refreshingRole=false}
    }
    return;
@@ -389,7 +389,7 @@ async function boot() {
   if (!state.token) {
     await renderAuth((user) => {
       state.user = user;
-      state.tab = user.role === 'admin' ? 'dashboard' : user.role==='courier' ? 'courier' : user.role==='private_client'?'private-request':'request';
+      state.tab = user.role === 'admin' ? 'dashboard' : user.role==='courier' ? 'courier' : user.role==='private_client'?'private-home':'request';
       start();
     });
     return;
@@ -466,7 +466,7 @@ async function start() {
   window.__crj = { switchTab, openDeliveryDetail, requestPushPermission, promptInstall };
   const savedTab = localStorage.getItem('crj_last_tab');
   if (!state.tab || state.tab === 'dashboard' || !tabs().some((t) => t.id === state.tab)) {
-    const fallback = state.user.role === 'admin' ? 'dashboard' : state.user.role==='courier' ? 'courier' : state.user.role==='private_client'?'private-request':'request';
+    const fallback = state.user.role === 'admin' ? 'dashboard' : state.user.role==='courier' ? 'courier' : state.user.role==='private_client'?'private-home':'request';
     state.tab = tabs().some((t) => t.id === savedTab) ? savedTab : fallback;
   }
   renderShell();
