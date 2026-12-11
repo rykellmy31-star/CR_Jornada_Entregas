@@ -13,8 +13,8 @@ import {
   toast,
   val
 } from './core.js';
-import { createPickerMap } from './maps-ui.js?v=2.4.36';
-import { mountStreetEditor } from './admin-streets.js?v=2.4.36';
+import { createPickerMap } from './maps-ui.js?v=2.4.37';
+import { mountStreetEditor } from './admin-streets.js?v=2.4.37';
 
 export async function render(root) {
   const data = await api('/api/admin/maps-config');

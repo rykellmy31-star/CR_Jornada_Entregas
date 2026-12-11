@@ -1,8 +1,8 @@
-import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.36';
+import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.37';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
-import {createPickerMap} from './maps-ui.js?v=2.4.36';
-import {resolveMapStreet} from './local-address.js?v=2.4.36';
-import {parseAddress,searchLocalAddresses,filterExternalAddresses,normalizeStreet,normalizeNumber} from './address-search.js?v=2.4.36';
+import {createPickerMap} from './maps-ui.js?v=2.4.37';
+import {resolveMapStreet} from './local-address.js?v=2.4.37';
+import {parseAddress,searchLocalAddresses,filterExternalAddresses,normalizeStreet,normalizeNumber} from './address-search.js?v=2.4.37';
 import {freshPosition} from './fresh-location.js';
 let busy=false;export const isBusy=()=>busy;
 const num=(id,label,value,step='0.01')=>'<div class="form-group"><label class="form-label" for="'+id+'">'+label+'</label><input class="form-input" id="'+id+'" type="text" inputmode="decimal" value="'+esc(String(value??'').replace('.',','))+'"></div>';
@@ -77,15 +77,16 @@ async function request(root,{guest=false,onBack}={}){
      if(selected&&normalizeStreet(result.street)!==normalizeStreet(selected.street)){
       points[id]=null;status.textContent='O mapa indica '+result.street+'. Confirme qual rua corresponde ao imóvel.';
       const box=get('r-'+id+'-results');box.replaceChildren();
-      for(const [label,street,keep] of [['Manter '+selected.street,selected.street,true],['Usar '+result.street,result.street,false]]){const b=document.createElement('button');b.type='button';b.className='btn btn-outline simple-result';b.textContent=label;b.onclick=()=>{if(stamp!==seq[id])return;input.value=street;confirmed(id,lat,lng,keep?savedNumber:'');points[id].fromMap=true;requested[id]=keep?selected:null;status.textContent='Local confirmado. Confira a rua e o número.';};box.append(b)}
+      for(const [label,street,keep] of [['Manter '+selected.street,selected.street,true],['Usar '+result.street,result.street,false]]){const b=document.createElement('button');b.type='button';b.className='btn btn-outline simple-result';b.textContent=label;b.onclick=()=>{if(stamp!==seq[id])return;input.value=keep?[street,selected.locality].filter(Boolean).join(' - '):street;confirmed(id,lat,lng,keep?savedNumber:'');points[id].fromMap=true;requested[id]=keep?selected:null;status.textContent='Local confirmado. Confira a rua e o número.';};box.append(b)}
      }else{input.value=selected?[result.street,selected.locality].filter(Boolean).join(' - '):result.street;status.textContent='Rua identificada no nosso mapa. Confira o nome e o número.';}
     }else if(result.status==='ambiguous'){
-     status.textContent='Há mais de uma possibilidade ou o GPS está impreciso. Escolha a rua correta ou digite o endereço.';
+     status.textContent='Há mais de uma possibilidade ou o GPS está impreciso. Escolha a rua correta ou ajuste o marcador.';
      const options=get('r-'+id+'-results');options.replaceChildren();
+     if(selected){points[id]=null;const keepButton=document.createElement('button');keepButton.type='button';keepButton.className='btn btn-outline simple-result';keepButton.textContent='Manter '+selected.street;keepButton.onclick=()=>{if(stamp!==seq[id])return;input.value=[selected.street,selected.locality].filter(Boolean).join(' - ');confirmed(id,lat,lng,savedNumber);points[id].fromMap=true;status.textContent='Local confirmado manualmente. Confira o número.';};options.append(keepButton)}
      for(const candidate of result.candidates){
       if(!candidate.name)continue;
       const button=document.createElement('button');button.type='button';button.className='btn btn-outline simple-result';button.textContent=candidate.name;
-      button.onclick=()=>{if(stamp!==seq[id])return;input.value=candidate.name;const keep=selected&&normalizeStreet(selected.street)===normalizeStreet(candidate.name);confirmed(id,lat,lng,keep?savedNumber:'');points[id].fromMap=true;if(!keep)requested[id]=null;status.textContent='Rua confirmada. Confira o número do imóvel.';clear();};
+      button.onclick=()=>{if(stamp!==seq[id])return;const keep=selected&&normalizeStreet(selected.street)===normalizeStreet(candidate.name);input.value=keep?[candidate.name,selected.locality].filter(Boolean).join(' - '):candidate.name;confirmed(id,lat,lng,keep?savedNumber:'');points[id].fromMap=true;if(!keep)requested[id]=null;status.textContent='Rua confirmada. Confira o número do imóvel.';clear();};
       options.append(button);
      }
     }else status.textContent=result.status==='unnamed'?'Rua sem nome no mapa. Digite o nome da rua e o número; o ponto está confirmado.':'Ponto marcado. Digite o endereço completo e o número.';
@@ -99,13 +100,13 @@ async function request(root,{guest=false,onBack}={}){
   get('r-'+id+'-map-toggle').onclick=()=>{const wrap=get('r-'+id+'-map-wrap');if(!wrap.hidden){wrap.hidden=true;return}openMap(id,points[id]?.lat,points[id]?.lng)};
   get('r-'+id+'-map-confirm').onclick=()=>{const p=maps[id]?.getPosition();if(p)selectPoint(id,p.lat,p.lng);};
   get('r-'+id+'-number').addEventListener('input',()=>{if(requested[id]){requested[id].number=normalizeNumber(v('r-'+id+'-number'));points[id]=null;get('r-'+id+'-status').textContent='Número alterado. Confirme novamente o local no mapa.';}clear()});
-  get('r-'+id+'-search').onclick=async()=>{const address=v('r-'+id).trim();if(address.length<3)return toast('Digite o endereço.','error');const stamp=++seq[id],btn=get('r-'+id+'-search');clearTimeout(reverseTimer[id]);pending[id]=true;btn.disabled=true;points[id]=null;requested[id]=null;hideNumber(id);clear();get('r-'+id+'-status').textContent='Buscando rua e número…';try{
+  get('r-'+id+'-search').onclick=async()=>{const raw=v('r-'+id).trim(),oldQuery=parseAddress(raw),separateNumber=get('r-'+id+'-number').disabled?'':normalizeNumber(v('r-'+id+'-number'));const address=separateNumber&&!oldQuery.number?[oldQuery.street,separateNumber,oldQuery.locality].filter(Boolean).join(', '):raw;if(address.length<3)return toast('Digite o endereço.','error');const stamp=++seq[id],btn=get('r-'+id+'-search');clearTimeout(reverseTimer[id]);pending[id]=true;btn.disabled=true;points[id]=null;requested[id]=null;hideNumber(id);clear();get('r-'+id+'-status').textContent='Buscando rua e número…';try{
    let q=parseAddress(address),results=[];
    try{const local=await searchLocalAddresses(address);q=local.query;results=local.results;}catch(e){}
    if(!results.length){try{const res=await api(endpoint+'/address',{method:'POST',body:{address}});results=filterExternalAddresses(res.results,q);}catch(e){}}
    if(stamp!==seq[id]||!root.isConnected||!get('r-'+id+'-results'))return;
    const input=get('r-'+id),status=get('r-'+id+'-status'),box=get('r-'+id+'-results');
-   requested[id]={street:q.street,number:q.number,locality:q.locality};input.value=q.street;showNumber(id,q.number);
+   requested[id]={street:q.street,number:q.number,locality:q.locality};input.value=[q.street,q.locality].filter(Boolean).join(' - ');showNumber(id,q.number);
    status.textContent=results.length?'Escolha o endereço e o bairro.':'Número não localizado. Marque o imóvel no mapa.';
    box.replaceChildren();
    const choose=x=>{if(stamp!==seq[id])return;box.replaceChildren();const number=q.number||x.house_number||'';requested[id]={street:x.street,number,locality:x.neighborhood||q.locality};input.value=[x.street,x.neighborhood||q.locality].filter(Boolean).join(' - ');showNumber(id,number);points[id]=null;const m=openMap(id,Number(x.lat),Number(x.lng));m?.map?.setView([Number(x.lat),Number(x.lng)],18);status.textContent=x.accuracy==='numero'?'Número '+number+' localizado. Confira e confirme o imóvel no mapa.':x.accuracy==='aproximado'?'Referência do nº '+x.reference_number+'. Ajuste o marcador para o nº '+number+' e confirme.':'Localizamos a rua, não o imóvel. Ajuste e confirme o marcador.';};

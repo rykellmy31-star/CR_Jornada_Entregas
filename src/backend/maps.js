@@ -412,7 +412,7 @@ export async function calculateFullStreetRoute(db, { originLat, originLng, destL
 // -----------------------------------------------------------------------------
 // GEOCODIFICAÇÃO REAL — Nominatim (OpenStreetMap) com cache e limite de 1 req/s
 // -----------------------------------------------------------------------------
-async function fetchNominatim(db, query, { city = 'Itanhém', state = 'BA', structured = null, limit = 6 } = {}) {
+async function fetchNominatim(db, query, { city = 'Itanhém', state = 'BA', structured = null, limit = 6, strict = false } = {}) {
   const params = new URLSearchParams({
     format: 'jsonv2',
     addressdetails: '1',
@@ -450,10 +450,10 @@ async function fetchNominatim(db, query, { city = 'Itanhém', state = 'BA', stru
     return items
       .map((item) => ({
         label: item.display_name,
-        street: item.address?.road || item.address?.pedestrian || item.address?.footway || item.name || query,
+        street: item.address?.road || item.address?.pedestrian || item.address?.footway || item.address?.residential || (strict?'':item.name || query),
         house_number: item.address?.house_number || '',
         neighborhood: item.address?.suburb || item.address?.neighbourhood || item.address?.city_district || '',
-        city: item.address?.city || item.address?.town || item.address?.municipality || city,
+        city: item.address?.city || item.address?.town || item.address?.municipality || (strict?'':city),
         state: item.address?.state_code || item.address?.state || state,
         postal_code: item.address?.postcode || '',
         lat: Number(item.lat),
@@ -546,7 +546,7 @@ export async function searchAddresses(db, queryText, city = 'Itanhém', state = 
     return { results: [], not_found: false, hint: 'Digite ao menos 3 caracteres para buscar o endereço.' };
   }
 
-  const cacheKey = `${strict?'strict-v2|':''}${query.toLowerCase()}|${city.toLowerCase()}|${state.toLowerCase()}`;
+  const cacheKey = `${strict?'strict-v3|':''}${query.toLowerCase()}|${city.toLowerCase()}|${state.toLowerCase()}`;
   const cached = await db.prepare('SELECT results_json FROM geocode_cache WHERE query_key = ?').bind(cacheKey).first();
   if (cached) {
     try {
@@ -585,20 +585,21 @@ export async function searchAddresses(db, queryText, city = 'Itanhém', state = 
   const hasNumber = /\d/.test(query);
   const streetOnly = strict?parseAddress(query).street:query.replace(/\s*\d+\s*/g, ' ').trim();
 
-  let results = await fetchNominatim(db, `${query}, ${city}, ${state}, Brasil`, { city, state });
+  let results = await fetchNominatim(db, `${query}, ${city}, ${state}, Brasil`, { city, state, strict });
 
   if(strict)results=filterExternalAddresses(results,query,city);
   if (results.length === 0) {
     results = await fetchNominatim(db, '', {
       city,
       state,
-      structured: { street: query, city, state }
+      strict,
+      structured: { street: strict?[parseAddress(query).street,parseAddress(query).number].filter(Boolean).join(' '):query, city, state }
     });
   }
 
   if(strict)results=filterExternalAddresses(results,query,city);
   if (results.length === 0 && streetOnly.length >= 3) {
-    results = await fetchNominatim(db, `${streetOnly}, ${city}, ${state}, Brasil`, { city, state, limit: 4 });
+    results = await fetchNominatim(db, `${streetOnly}, ${city}, ${state}, Brasil`, { city, state, limit: 4, strict });
   }
 
   if(strict)results=filterExternalAddresses(results,query,city);
