@@ -1,0 +1,31 @@
+pmtiles spec version: 3
+tile type: mvt
+bounds: (long: -40.650000, lat: -17.500000) (long: -40.050000, lat: -16.800000)
+min zoom: 0
+max zoom: 15
+center: (long: -40.350000, lat: -17.150000)
+center zoom: 0
+addressed tiles count: 5225
+tile entries count: 5161
+tile contents count: 4931
+clustered: true
+internal compression: gzip
+tile compression: gzip
+vector_layers <object, use --metadata to view full JSON metadata>
+description Basemap layers derived from OpenStreetMap and Natural Earth
+planetiler:githash 0e5588c4a6e8c29a270a33afe8df62027d889604
+planetiler:osm:osmosisreplicationseq 124845
+planetiler:osm:osmosisreplicationtime 2026-12-10T04:00:00Z
+planetiler:osm:osmosisreplicationurl https://planet.osm.org/replication/hour/
+planetiler:version 0.10.2
+type baselayer
+attribution <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap</a>
+name Protomaps Basemap
+pgf:devanagari:name NotoSansDevanagari-Regular
+pgf:devanagari:version 1
+planetiler:buildtime 2026-03-28T14:41:39.524Z
+version 4.15.2
+
+Fonte: https://build.protomaps.com/20261210.pmtiles
+Recorte: -40.65,-17.50,-40.05,-16.80
+Dados: OpenStreetMap contributors (ODbL); Protomaps Basemap.
