@@ -137,7 +137,7 @@ export async function guestRoute(db,{path,method,body,origin,ip,onOfferChange}){
   if(!await guestLimit(db,'address',ip,30))return err('Muitas buscas. Tente novamente mais tarde.',429);
   const query=str(body.address,160);if(query.length<3)return err('Informe o endereço.');
   const city=await one(db,'SELECT city_default,state_default FROM api_configurations WHERE id=1');
-  return json(await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA'));
+  return json(await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA',{strict:true}));
  }
  const u=await guestUser(db,true);if(!u)return err('Serviço indisponível.',503);
  if(path==='/api/guest/quote'){
@@ -260,7 +260,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
  if(path==='/api/private/address'&&method==='POST'){
   if(!await guestLimit(db,'client-address',user.id,40))return err('Muitas buscas. Tente mais tarde.',429);
   const query=str(body.address,160);if(query.length<3)return err('Informe o endereço.');
-  const city=await one(db,'SELECT city_default,state_default FROM api_configurations WHERE id=1');return json(await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA'));
+  const city=await one(db,'SELECT city_default,state_default FROM api_configurations WHERE id=1');return json(await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA',{strict:true}));
  }
  if(path==='/api/private/quote'&&method==='POST'){
   try{

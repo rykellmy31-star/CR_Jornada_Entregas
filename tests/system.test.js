@@ -2085,3 +2085,20 @@ test('Endereço local: rua sem nome não é substituída por uma rua vizinha; cr
  assert.equal(chooseStreet([{name:'Rua A',distance:1},{name:'Rua A',distance:2}]).street,'Rua A');
  assert.equal(chooseStreet([{name:'Rua distante',distance:31}]).status,'missing');
 });
+
+test('Busca de imóveis: CNEFE, números reais e distinção de localidades',async()=>{
+ const {findLocalAddresses,filterExternalAddresses,parseAddress}=await import('../public/js/address-search.js');
+ const data=JSON.parse(fs.readFileSync(path.join(ROOT,'public/maps/cnefe-itanhem.json'),'utf8'));
+ assert.equal(data.groups.reduce((a,g)=>a+g.points.length,0),4323);
+ const found=findLocalAddresses('Rua Bela Vista,935',data).results;
+ assert.ok(found.some(x=>x.accuracy==='numero'&&x.house_number==='935'&&x.neighborhood==='Sao Joao'));
+ assert.ok(found.some(x=>x.accuracy==='aproximado'&&x.reference_number==='933'&&x.neighborhood==='Leopoldina Botelho'&&!x.house_number));
+ assert.ok(found.every(x=>x.requires_marker_confirmation&&x.requested_number==='935'));
+ const specified=findLocalAddresses('Rua Bela Vista, 935, Leopoldina Botelho',data).results;
+ assert.ok(specified.length&&specified.every(x=>x.neighborhood==='Leopoldina Botelho'&&x.accuracy!=='numero'));
+ const far=findLocalAddresses('Rua Bela Vista,99999',data).results;
+ assert.ok(far.every(x=>x.accuracy==='logradouro'&&!x.house_number));
+ const base={street:'Rua Bela Vista',city:'Itanhém',lat:-17.16,lng:-40.33,accuracy:'numero',house_number:'935'};
+ assert.equal(filterExternalAddresses([{...base,house_number:'12'},{...base,street:'Rua Teixeira de Freitas'},{...base,city:'Outra Cidade'},base],'Rua Bela Vista,935').length,1);
+ assert.equal(parseAddress('Rua Bela Vista,935').number,'935');
+});

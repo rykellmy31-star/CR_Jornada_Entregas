@@ -1,3 +1,4 @@
+import {parseAddress,filterExternalAddresses} from '../../public/js/address-search.js';
 // =============================================================================
 // CR JORNADA ENTREGAS — MAPAS E ROTAS (INTEGRAÇÃO REAL, SEM DISTÂNCIAS FICTÍCIAS)
 // -----------------------------------------------------------------------------
@@ -539,19 +540,20 @@ async function fetchOverpassStreet(db, streetName, { city = 'Itanhém', state = 
  * Busca de endereços com sugestões (cache → Nominatim livre → Nominatim estruturado
  * → Overpass para nome de logradouro). Nunca retorna coordenadas fabricadas.
  */
-export async function searchAddresses(db, queryText, city = 'Itanhém', state = 'BA') {
+export async function searchAddresses(db, queryText, city = 'Itanhém', state = 'BA', {strict=false}={}) {
   const query = String(queryText || '').trim();
   if (query.length < 3) {
     return { results: [], not_found: false, hint: 'Digite ao menos 3 caracteres para buscar o endereço.' };
   }
 
-  const cacheKey = `${query.toLowerCase()}|${city.toLowerCase()}|${state.toLowerCase()}`;
+  const cacheKey = `${strict?'strict-v2|':''}${query.toLowerCase()}|${city.toLowerCase()}|${state.toLowerCase()}`;
   const cached = await db.prepare('SELECT results_json FROM geocode_cache WHERE query_key = ?').bind(cacheKey).first();
   if (cached) {
     try {
       const parsed = JSON.parse(cached.results_json);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return { results: parsed, source: 'cache' };
+        const results=strict?filterExternalAddresses(parsed,query,city):parsed;
+        if(results.length)return { results, source: 'cache' };
       }
     } catch {
       /* cache corrompido: segue para consulta real */
@@ -581,10 +583,11 @@ export async function searchAddresses(db, queryText, city = 'Itanhém', state = 
   }
 
   const hasNumber = /\d/.test(query);
-  const streetOnly = query.replace(/\s*\d+\s*/g, ' ').trim();
+  const streetOnly = strict?parseAddress(query).street:query.replace(/\s*\d+\s*/g, ' ').trim();
 
   let results = await fetchNominatim(db, `${query}, ${city}, ${state}, Brasil`, { city, state });
 
+  if(strict)results=filterExternalAddresses(results,query,city);
   if (results.length === 0) {
     results = await fetchNominatim(db, '', {
       city,
@@ -593,14 +596,17 @@ export async function searchAddresses(db, queryText, city = 'Itanhém', state = 
     });
   }
 
+  if(strict)results=filterExternalAddresses(results,query,city);
   if (results.length === 0 && streetOnly.length >= 3) {
     results = await fetchNominatim(db, `${streetOnly}, ${city}, ${state}, Brasil`, { city, state, limit: 4 });
   }
 
+  if(strict)results=filterExternalAddresses(results,query,city);
   if (results.length === 0) {
     results = await fetchOverpassStreet(db, streetOnly || query, { city, state });
   }
 
+  if(strict)results=filterExternalAddresses(results,query,city);
   if (results.length > 0) {
     try {
       await db
