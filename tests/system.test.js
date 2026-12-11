@@ -2528,8 +2528,8 @@ test('Desempenho: módulos sob demanda, reuso de importação e polling sem sobr
 });
 
 
-test('Modo Compra: desligado por padrão, catálogo, taxas, pagamento confirmado, despacho e conferência',async()=>{
- const {shoppingTotals,shoppingCanCollect,courierShoppingUpdate}=await import('../src/backend/shopping.js');
+test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebimento integral',async()=>{
+ const {shoppingTotals,shoppingCanCollect,courierShoppingUpdate,pixPayload}=await import('../src/backend/shopping.js');
  assert.equal(shoppingTotals(10000,{fee_mode:'PERCENT',fee_value:500,minimum_cents:0,courier_cents:800},700).total_cents,11200);
  assert.equal(shoppingTotals(1000,{fee_mode:'PERCENT',fee_value:500,minimum_cents:300,courier_cents:800},400).service_cents,300);
  assert.equal(shoppingTotals(10000,{fee_mode:'FREE',fee_value:500,minimum_cents:300,courier_cents:800},400).service_cents,0);
@@ -2559,19 +2559,41 @@ test('Modo Compra: desligado por padrão, catálogo, taxas, pagamento confirmado
  const quote=await call('POST',base+'/quote',payload,ct);assert.equal(quote.status,200,JSON.stringify(quote.data));
  assert.equal(quote.data.purchase.subtotal_cents,10000);assert.equal(quote.data.purchase.service_cents,500);assert.equal(quote.data.purchase.delivery_cents,700);assert.equal(quote.data.purchase.total_cents,11200);
  assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).status,409);
- const requested=await call('POST',base+'/orders',{quote_id:quote.data.quote_id,payment_reference:'PIX TESTE'},ct);assert.equal(requested.status,201,JSON.stringify(requested.data));
- assert.equal((await call('POST',base+'/orders',{quote_id:quote.data.quote_id,payment_reference:'PIX TESTE'},ct)).data.id,requested.data.id);
- assert.equal((await local.prepare('SELECT count(*) AS n FROM deliveries').first()).n,0);
- assert.equal((await call('POST',admin+'/orders/'+requested.data.id,{decision:'release',confirmed:true,reference:'Confirmado'},ct)).status,403);
- assert.equal((await call('POST',admin+'/orders/'+requested.data.id,{decision:'release',reference:'Confirmado'},at)).status,400);
- const released=await call('POST',admin+'/orders/'+requested.data.id,{decision:'release',confirmed:true,reference:'Confirmado'},at);assert.equal(released.status,201,JSON.stringify(released.data));
- const did=released.data.delivery.id;
+ const username='motocompra';
+ assert.equal((await call('POST','/api/admin/couriers',{name:'Motoboy',username,password:'SenhaForte#2026',whatsapp:'5573999991111',pay_mode:'FIXED',pay_rate:7},at)).status,201);
+ const courier=await call('POST','/api/auth/login',{username,password:'SenhaForte#2026'}),mt=courier.data.token;
+ assert.equal((await call('PUT','/api/courier/availability',{available:true},mt)).status,200);
+ assert.equal((await call('PUT','/api/admin/couriers/settings',{mode:'FREE',whatsapp_delay_seconds:0,offer_timeout_seconds:180,sound_seconds:30,push_seconds:120,boost_after_minutes:10,suggested_bonus:0.5,custom_bonus:true},at)).status,200);
+ const requested=await call('POST',base+'/orders',{quote_id:quote.data.quote_id},ct);assert.equal(requested.status,201,JSON.stringify(requested.data));
+ const did=requested.data.delivery_id;assert.ok(did);
+ assert.equal((await call('POST',base+'/orders',{quote_id:quote.data.quote_id},ct)).data.delivery_id,did);
+ assert.equal((await local.prepare('SELECT count(*) AS n FROM deliveries').first()).n,1);
  assert.equal((await local.prepare('SELECT final_delivery_fee FROM deliveries WHERE id=?').bind(did).first()).final_delivery_fee,12);
  assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders[0].purchase.total_cents,11200);
  assert.equal((await call('GET',base+'/orders',undefined,ct)).data.orders[0].state,'released');
  assert.equal(await shoppingCanCollect(local,did),false);
- assert.equal((await courierShoppingUpdate(local,did,99999,{checklist:{[product]:'found'},actual_cents:10000,receipt_ref:'123'})).status,404);
- assert.equal((await call('POST',admin+'/orders/'+requested.data.id,{decision:'release',confirmed:true,reference:'Confirmado'},at)).status,409);
+ assert.equal((await courierShoppingUpdate(local,did,99999,{checklist:{[product]:'found'},actual_cents:10000})).status,404);
+ const pixCfg={pix_key:'teste@example.com',receiver:'Carlos Teste',city:'Itanhém'};
+ assert.equal((await call('PUT',admin+'/pix',pixCfg,ct)).status,403);
+ assert.equal((await call('PUT',admin+'/pix',pixCfg,at)).status,200);
+ const offer=await call('GET','/api/courier/deliveries',undefined,mt);
+ assert.ok(offer.data.offers.some(o=>o.id===did&&o.purchase.total_cents===11200),JSON.stringify(offer.data));
+ assert.equal((await call('POST','/api/courier/deliveries/'+did+'/accept',{expected_pay:8},mt)).status,200);
+ const route='/api/courier/deliveries/'+did;
+ assert.equal((await call('GET',route+'/shopping/payment',undefined,mt)).status,409);
+ assert.equal((await call('PATCH',route+'/status',{status:'PEDIDO_COLETADO'},mt)).status,409);
+ assert.equal((await call('PUT',route+'/shopping',{checklist:{[product]:'found'},actual_cents:10500},mt)).status,400);
+ assert.equal((await call('PUT',route+'/shopping',{checklist:{[product]:'found'},actual_cents:10500,customer_agreed:true},mt)).status,200);
+ assert.equal(await shoppingCanCollect(local,did),true);
+ assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders[0].purchase.total_cents,11725);
+ assert.equal((await call('PATCH',route+'/status',{status:'PEDIDO_COLETADO'},mt)).status,200);
+ assert.equal((await call('PATCH',route+'/status',{status:'SAIU_PARA_ENTREGA'},mt)).status,200);
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,409);
+ const charge=await call('GET',route+'/shopping/payment',undefined,mt);assert.equal(charge.status,200);assert.equal(charge.data.total_cents,11725);assert.equal(charge.data.pix,pixPayload(pixCfg,11725,did));assert.match(charge.data.pix,/5406117\.25/);
+ assert.equal((await call('POST',route+'/shopping/payment',{method:'PIX',amount_cents:11200,confirmed:true},mt)).status,400);
+ const paid=await call('POST',route+'/shopping/payment',{method:'DINHEIRO',amount_cents:11725,confirmed:true},mt);assert.equal(paid.status,200);assert.equal(paid.data.payment.method,'DINHEIRO');
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,200);
+ assert.equal((await call('GET',base+'/orders',undefined,ct)).data.orders[0].payment.amount_cents,11725);
  assert.equal((await call('PUT',admin+'/settings',{...cfg,enabled:false},at)).status,200);
  assert.equal((await call('GET',base+'/availability',undefined,ct)).data.has_orders,true);
  assert.equal((await call('POST',base+'/quote',payload,ct)).status,403);

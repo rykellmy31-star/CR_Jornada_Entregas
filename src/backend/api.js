@@ -1,4 +1,4 @@
-import {shoppingRoute,shoppingByDeliveries} from './shopping.js';
+import {shoppingRoute,shoppingByDeliveries,shoppingCanCollect,shoppingCanDeliver} from './shopping.js';
 import {publicFeedbackRoute,adminFeedbackRoute} from './feedback.js';
 import {walletRoute,walletWebhook} from './wallet.js';
 import { socialPreview } from './social-preview.js';
@@ -2481,6 +2481,8 @@ export async function handleApiRequest(request, env) {
       }
     }
 
+    if(['PEDIDO_COLETADO','SAIU_PARA_ENTREGA','ENTREGUE'].includes(newStatus)&&!await shoppingCanCollect(db,delivId))return jsonResponse({error:'Confira os produtos e o valor da compra antes de avançar.'},409);
+    if(newStatus==='ENTREGUE'&&!await shoppingCanDeliver(db,delivId))return jsonResponse({error:'Confirme o recebimento integral da compra antes de finalizar.'},409);
     const cancelReason = String(body.cancel_reason || body.notes || '').trim();
     // Seção 8: Entregas canceladas não deverão gerar cobrança automaticamente
     const updatedFee = newStatus === 'CANCELADA' ? 0 : existing.final_delivery_fee;

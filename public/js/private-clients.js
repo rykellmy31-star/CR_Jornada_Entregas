@@ -1,8 +1,8 @@
-import {purchaseSummary} from './shopping.js?v=2.4.55';
-import {guestTrackingInterval} from './performance.js?v=2.4.55';
-import {deliveryReviewButton,bindDeliveryReviews} from './feedback.js?v=2.4.55';
-import {validTrackingPoint,applyCourierFix,clearCourierMotion,courierMarkerHtml} from './tracking-motion.js?v=2.4.55';
-import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.55';
+import {purchaseSummary} from './shopping.js?v=2.4.56';
+import {guestTrackingInterval} from './performance.js?v=2.4.56';
+import {deliveryReviewButton,bindDeliveryReviews} from './feedback.js?v=2.4.56';
+import {validTrackingPoint,applyCourierFix,clearCourierMotion,courierMarkerHtml} from './tracking-motion.js?v=2.4.56';
+import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.56';
 import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
@@ -228,7 +228,7 @@ async function orders(root,trackingOnly=false){
  root.querySelector('#orders-refresh').onclick=refresh;
  bindCounters(root,data.orders,d=>'/api/private/orders/'+d.id+'/counter',{},refresh);
  root.querySelectorAll('[data-boost]').forEach(el=>el.onclick=()=>{const d=data.orders.find(x=>x.id===Number(el.dataset.boost));boostModal(d,'/api/private/orders/'+d.id+'/boost',{},refresh)});
- root.querySelectorAll('[data-cancel]').forEach(el=>el.onclick=()=>confirmDialog(data.orders.find(d=>d.id===Number(el.dataset.cancel))?.purchase?'Cancelar compra? O pagamento dos produtos deve ser devolvido pelo estabelecimento.':'Cancelar esta solicitação?',()=>act(()=>api('/api/private/orders/'+el.dataset.cancel+'/cancel',{method:'POST'}),refresh),{danger:true}));
+ root.querySelectorAll('[data-cancel]').forEach(el=>el.onclick=()=>confirmDialog(data.orders.find(d=>d.id===Number(el.dataset.cancel))?.purchase?'Cancelar esta compra? Se houve pagamento, contate o suporte.':'Cancelar esta solicitação?',()=>act(()=>api('/api/private/orders/'+el.dataset.cancel+'/cancel',{method:'POST'}),refresh),{danger:true}));
 }
 
 export async function renderGuestRequest(onBack){
