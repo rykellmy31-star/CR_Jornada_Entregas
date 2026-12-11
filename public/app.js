@@ -3,27 +3,28 @@
 // Painel Administrativo do Proprietário + Painel Operacional das Farmácias
 // =============================================================================
 
-import { renderAuth } from './js/auth.js?v=2.4.53';
-import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.53';
+import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight} from './js/performance.js?v=2.4.54';
+const renderAuth=(...args)=>import('./js/auth.js?v=2.4.54').then(m=>m.renderAuth(...args));
+import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.54';
 import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR, dateBR } from './js/core.js';
 
-import * as dashboard from './js/admin-dashboard.js';
-import * as deliveries from './js/admin-deliveries.js';
-import * as pharmacies from './js/admin-pharmacies.js';
-import * as contracts from './js/admin-contracts.js';
-import * as financial from './js/admin-financial.js';
-import * as closings from './js/admin-closings.js';
-import * as motorcycle from './js/admin-motorcycle.js';
-import * as maintenance from './js/admin-maintenance.js';
-import * as reports from './js/admin-reports.js';
-import * as whatsapp from './js/admin-whatsapp.js?v=2.4.53';
-import * as mapsConfig from './js/admin-maps.js?v=2.4.53';
-import * as settings from './js/admin-settings.js?v=2.4.53';
-import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js?v=2.4.53';
-import * as privateClients from './js/private-clients.js?v=2.4.53';
-import * as wallet from './js/wallet.js?v=2.4.53';
-import * as feedback from './js/feedback.js?v=2.4.53';
+const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.54'));
+const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.54'),ensureMaps);
+const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.54'),ensureMaps);
+const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.54'));
+const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.54'));
+const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.54'));
+const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.54'));
+const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.54'));
+const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.54'));
+const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.54'),ensureQr);
+const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.54'),ensureMaps);
+const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.54'));
+const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.54'));
+const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.54'),options=>state.user?.role==='courier'&&options?.view!=='history'&&options?.view!=='notifications'?ensureMaps():Promise.resolve());
+const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.54'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
+const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.54'));
+const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.54'));
 const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
 const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
@@ -54,7 +55,7 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.53';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.54';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
 
 const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
@@ -188,39 +189,53 @@ function setSidebarOpen(open,{restoreFocus=false}={}){
 }
 
 export function switchTab(tabId) {
+  if(!tabs().some(t=>t.id===tabId))return;
+  const old=document.getElementById('tab-content');
   state.tab = tabId;
   try {
     localStorage.setItem('crj_last_tab', tabId);
   } catch {
     /* ignora */
   }
-  renderShell();
+  if(!old){renderShell();}else{
+    // Preserve the shell and isolate outstanding async renders in the old node.
+    const next=old.cloneNode(false);old.replaceWith(next);
+    document.getElementById('page-title').textContent=currentTab().label;
+    document.querySelectorAll('[data-tab]').forEach(btn=>{const id=btn.dataset.tab;btn.classList.toggle('active',id===tabId||(btn.classList.contains('mobile-nav-btn')&&state.user.role==='private_client'&&((id==='private-orders'&&tabId==='private-tracking')||(id==='private-home'&&tabId==='private-request'))));});
+    const layout=document.querySelector('.app-layout');layout?.classList.toggle('cr-client-dark',state.user.role==='private_client'&&['private-home','private-support'].includes(tabId));layout?.classList.toggle('cr-courier-layout',state.user.role==='courier'&&tabId==='courier');
+    document.querySelector('.main-area')?.scrollTo(0,0);
+  }
   renderCurrentTab();
   setSidebarOpen(false);
 }
 
+const rendering=new WeakSet();
 async function renderCurrentTab({quiet=false}={}) {
   const tab = currentTab();
   const container = document.getElementById('tab-content');
-  if (!container) return;
+  if (!container||rendering.has(container)) return;
+  rendering.add(container);const session=state.token;
   if(!quiet)container.innerHTML = `<div style="padding:40px;text-align:center;color:var(--text-light)">Carregando ${esc(tab.label)}...</div>`;
   try {
     await tab.module.render(container, { view: tab.view });
   } catch (err) {
+    if(!container.isConnected||session!==state.token)return;
     if (err.status === 401) {
       handleUnauthorized();
       return;
     }
     container.innerHTML = `<div class="card"><div class="card-body" style="color:#b91c1c">
       <strong>Não foi possível carregar esta aba.</strong><p class="form-hint">${esc(err.message)}</p>
-      <button class="btn btn-outline btn-sm" onclick="location.reload()">Recarregar</button></div></div>`;
-  }
+      <button class="btn btn-outline btn-sm" data-retry-tab> Tentar novamente </button></div></div>`;
+    container.querySelector('[data-retry-tab]').onclick=()=>renderCurrentTab();
+  }finally{rendering.delete(container);}
 }
 
 function handleUnauthorized() {
   setToken('');
   state.user = null;
   state.tab = 'dashboard';
+  if(state.pollTimer)clearInterval(state.pollTimer);
   boot();
 }
 
@@ -242,6 +257,7 @@ async function logout() {
 // NOTIFICAÇÕES INTERNAS / PUSH / SOM
 // -----------------------------------------------------------------------------
 let lastAdminChime=0,refreshingRole=false;
+const refreshNotifications=singleFlight(refreshNotificationBadge);
 async function refreshNotificationBadge({ alertOnNew = true } = {}) {
   if(['private_client','courier'].includes(state.user?.role)){
    const courier=state.user.role==='courier',activeTabs=courier?['courier']:['private-orders','private-tracking'],module=courier?couriers:privateClients;
@@ -250,8 +266,10 @@ async function refreshNotificationBadge({ alertOnNew = true } = {}) {
    }
    return;
   }
+  const session=state.token;
   try {
     const data = await api('/api/notifications');
+    if(session!==state.token||!state.user)return;
     state.notifications = {
       list: data.notifications || [],
       unread: data.unread_count || 0,
@@ -281,12 +299,12 @@ async function refreshNotificationBadge({ alertOnNew = true } = {}) {
       if (state.notifications.push) sendPushNotification();
       const newest = state.notifications.list.find((n) => !n.is_read);
       toast(newest ? newest.title : 'Nova atualização de entregas', 'success', 6000);
-      if (['dashboard', 'deliveries'].includes(state.tab)) renderCurrentTab();
+      if (!document.querySelector('.modal-backdrop')&&['dashboard', 'deliveries'].includes(state.tab)) renderCurrentTab({quiet:true});
     }
     if(alertOnNew&&state.user?.role==='admin'&&!document.hidden&&state.notifications.pending>0&&state.notifications.sound&&Date.now()-lastAdminChime>=30000){playChime(2);lastAdminChime=Date.now();}
     state.lastPendingCount = state.notifications.pending;
   } catch (err) {
-    if (err.status === 401) handleUnauthorized();
+    if (err.status === 401&&session===state.token&&state.user) handleUnauthorized();
   }
 }
 
@@ -372,8 +390,8 @@ function openNotificationCenter() {
 }
 
 export async function openDeliveryDetail(deliveryId) {
-  const { openDetailModal } = await import('./js/admin-deliveries.js');
-  await openDetailModal(deliveryId);
+  const [{openDetailModal}]=await Promise.all([deliveries.preload(),ensureMaps()]);
+  if(state.user)await openDetailModal(deliveryId);
 }
 
 // -----------------------------------------------------------------------------
@@ -387,12 +405,12 @@ async function boot() {
     if(tracking||params.get('solicitar')==='1'||params.get('acompanhar')==='1'){
       history.replaceState(null,'','/cliente'+location.search+location.hash);
     }else{
-      const {renderStorefront}=await import('./js/storefront.js?v=2.4.53');
+      const {renderStorefront}=await import('./js/storefront.js?v=2.4.54');
       const root=document.getElementById('app');
       document.title='CR Jornada Entregas — Sua entrega em Itanhém';
       document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1');
       renderStorefront(root);
-      try{const cfg=await api('/api/auth/bootstrap-status');if(!cfg.guest_order_enabled&&root.querySelector('.cr-store'))renderStorefront(root,{guestEnabled:false});}catch{}
+      try{const cfg=await api('/api/auth/bootstrap-status');if(!cfg.guest_order_enabled&&root.querySelector('.cr-store')){const note=root.querySelector('[data-guest-note]');if(note)note.hidden=true;}}catch{}
       return;
     }
   }
@@ -402,11 +420,12 @@ async function boot() {
   if(portal.id==='cliente'&&tracking){
     const app=document.getElementById('app');
     app.innerHTML='<div class="content-container" id="guest-track-root"></div>';
-    await privateClients.renderGuestTracking(app.querySelector('#guest-track-root'),tracking,()=>boot());
+    const root=app.querySelector('#guest-track-root');root.textContent='Carregando acompanhamento…';
+    try{await Promise.all([ensureMaps(),privateClients.preload()]);if(root.isConnected)await privateClients.call('renderGuestTracking',root,tracking,()=>boot());}catch(e){if(root.isConnected){root.innerHTML='<p>'+esc(e.message)+'</p><button class="btn btn-accent">Tentar novamente</button>';root.querySelector('button').onclick=()=>boot();}}
     return;
   }
   if(portal.id==='cliente'&&new URLSearchParams(location.search).get('solicitar')==='1'){
-    await privateClients.renderGuestRequest(()=>{history.replaceState(null,'','/cliente');boot()});
+    try{await Promise.all([ensureMaps(),privateClients.preload()]);await privateClients.call('renderGuestRequest',()=>{history.replaceState(null,'','/cliente');boot()});}catch(e){const root=document.getElementById('app');root.innerHTML='<div class="content-container"><p>'+esc(e.message)+'</p><button class="btn btn-accent">Tentar novamente</button></div>';root.querySelector('button').onclick=()=>boot();}
     return;
   }
   if (!state.token) {
@@ -438,8 +457,10 @@ async function boot() {
  * antiga estava controlando a página, recarrega uma única vez para não servir
  * arquivos obsoletos após o deploy.
  */
+let serviceWorkerStarted=false;
 async function registerServiceWorker() {
-  if (!('serviceWorker' in navigator)) return;
+  if (serviceWorkerStarted||!('serviceWorker' in navigator)) return;
+  serviceWorkerStarted=true;
 
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -482,7 +503,7 @@ async function registerServiceWorker() {
     // Verifica novamente ao voltar ao app e a cada dois minutos.
     const checkUpdate=()=>registration.update().catch(()=>{});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
-    setInterval(checkUpdate,120000);
+    setInterval(()=>{if(!document.hidden)checkUpdate()},60000);
   } catch {
     /* PWA continua funcionando sem service worker */
   }
@@ -496,18 +517,11 @@ async function start() {
     state.tab = tabs().some((t) => t.id === savedTab) ? savedTab : fallback;
   }
   renderShell();
-  await renderCurrentTab();
-  await refreshNotificationBadge();
-
-  await registerServiceWorker();
-
-  // Sincroniza a inscrição de push existente (renovação automática de chaves)
-  try {
-    const pushClient = await import('./js/push-client.js');
-    await pushClient.syncPushSubscription();
-  } catch {
-    /* push é opcional */
-  }
+  // Notifications and push must not delay the first page or deep links.
+  const firstRender=renderCurrentTab();
+  void refreshNotifications();
+  void registerServiceWorker();
+  void firstRender.then(()=>{if(!state.user)return;return import('./js/push-client.js').then(m=>m.syncPushSubscription())}).catch(()=>{});
 
   // Deep link de notificação (push ou WhatsApp): /?deliveryId=125
   // O back-end valida o acesso: farmácia só abre as próprias entregas.
@@ -521,7 +535,11 @@ async function start() {
   }
 
   if (state.pollTimer) clearInterval(state.pollTimer);
-  state.pollTimer = setInterval(() => refreshNotificationBadge(), ['courier','private_client'].includes(state.user?.role)?5000:15000);
+  state.pollTimer = setInterval(()=>{if(state.user&&(!document.hidden||state.user.role==='admin'))void refreshNotifications()},pollingInterval(state.user?.role));
+  // Warm the client's most likely next screen only after the first paint.
+  void firstRender.then(()=>{if(state.user?.role==='private_client'&&!navigator.connection?.saveData){const warm=()=>{if(state.user?.role==='private_client'){void privateClients.preload().catch(()=>{});void wallet.preload().catch(()=>{});void ensureMaps().catch(()=>{});}};if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:2000});else setTimeout(warm,500);}});
 }
 
 boot();
+void registerServiceWorker();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.user)void refreshNotifications()});
