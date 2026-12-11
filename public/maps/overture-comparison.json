@@ -11,10 +11,17 @@
     "buffer_m": 22,
     "minimum_length_m": 50,
     "minimum_unmatched_fraction": 0.75,
+    "secondary_buffer_m": 12,
+    "secondary_minimum_length_m": 70,
+    "secondary_unmatched_fraction": 0.8,
     "baseline_tile_features": 5704
   },
   "counts": {
-    "overture_road_segments": 8886
+    "overture_road_segments": 8886,
+    "named_overture_segments": 1537,
+    "matching_named_segments": 1531,
+    "conflicting_named_segments": 1,
+    "supplemental_named_segments": 5
   },
   "sources": {},
   "license": "ODbL-1.0",
