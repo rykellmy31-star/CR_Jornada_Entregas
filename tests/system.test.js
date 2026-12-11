@@ -2674,3 +2674,33 @@ test('Modo Compra: disponibilidade na autenticação permite renderização inic
  assert.match(app,/t\.hiddenFromNav&&!initialShoppingLabel/);
  assert.match(start,/if\(!shoppingStatus\)void refreshShoppingNavigation\(\)/);
 });
+
+
+test('Modo Compra: upload de foto, referência leve, preservação e remoção',async()=>{
+ const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+ const call=async(method,p,body,token)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),{DB:local});return {status:r.status,data:await r.json()}};
+ const admin='/api/admin/shopping';
+ try{
+ const adm=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'admphoto',password:'SenhaForte#2026'});const at=adm.data.token;
+ const photo='data:image/jpeg;base64,'+Buffer.from([255,216,255,224,...new Array(64).fill(0),255,217]).toString('base64');
+ const shop={name:'Mercado Foto',category:'Mercado',street:'Rua A',number:'12',phone:'73999992233',lat:-17.165,lng:-40.33,enabled:true,fee_mode:null};
+ assert.equal((await call('POST',admin+'/stores',{...shop,photo},at)).status,200);
+ const created=(await call('GET',admin,undefined,at)).data.stores[0];
+ assert.match(created.photo,/^\/api\/public\/shopping-image\/[a-f0-9]{64}$/);
+ assert.ok(!JSON.stringify(created).includes('base64'));
+ const image=await handleApiRequest(new Request('http://test.local'+created.photo),{DB:local});
+ assert.equal(image.status,200);assert.equal(image.headers.get('Content-Type'),'image/jpeg');assert.match(image.headers.get('Cache-Control'),/immutable/);
+ assert.deepEqual(Buffer.from(await image.arrayBuffer()),Buffer.from(photo.split(',')[1],'base64'));
+ assert.equal((await call('PUT',admin+'/stores/'+created.id,{...shop,photo:created.photo},at)).status,200);
+ assert.equal((await call('POST',admin+'/products',{store_id:created.id,name:'Arroz',category:'Alimentos',price_cents:500,enabled:true,photo},at)).status,200);
+ const result=(await call('GET',admin,undefined,at)).data;
+ assert.equal(result.products[0].photo,created.photo);
+ assert.equal((await call('PUT',admin+'/products/'+result.products[0].id,{store_id:created.id,name:'Arroz',category:'Alimentos',price_cents:500,enabled:true,photo:''},at)).status,200);
+ assert.equal((await call('GET',admin,undefined,at)).data.products[0].photo,'');
+ assert.equal((await call('POST',admin+'/stores',{...shop,photo:'data:image/svg+xml;base64,AAAA'},at)).status,400);
+ assert.equal((await call('POST',admin+'/stores',{...shop,photo},undefined)).status,401);
+ assert.equal((await call('POST',admin+'/stores',{...shop,photo:'/api/public/shopping-image/'+'0'.repeat(64)},at)).status,400);
+ const notFound=await handleApiRequest(new Request('http://test.local/api/public/shopping-image/'+'0'.repeat(64)),{DB:local});
+ assert.equal(notFound.status,404);
+ }finally{local.close()}
+});

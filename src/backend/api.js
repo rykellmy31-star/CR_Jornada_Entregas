@@ -1,3 +1,4 @@
+import {catalogImageResponse} from './catalog-images.js';
 import {shoppingRoute,shoppingAvailability,shoppingByDeliveries,shoppingCanCollect,shoppingCanDeliver} from './shopping.js';
 import {publicFeedbackRoute,adminFeedbackRoute} from './feedback.js';
 import {walletRoute,walletWebhook} from './wallet.js';
@@ -609,6 +610,7 @@ export async function handleApiRequest(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
+  if(path.startsWith('/api/public/shopping-image/'))return catalogImageResponse(db,path,method,request.headers.get('If-None-Match'));
   if (path === '/api/social-preview.png' && ['GET','HEAD'].includes(method)) return socialPreview(method);
   if(path==='/api/webhooks/mercadopago'&&method==='POST')return walletWebhook(request,env);
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '127.0.0.1';
@@ -627,7 +629,10 @@ export async function handleApiRequest(request, env) {
       if(streetPath&&Number(request.headers.get('Content-Length')||0)>40000)return jsonResponse({error:'Rua muito grande.'},413);
       const chatPath=/^\/api\/(?:guest\/chat|(?:courier\/deliveries|private\/orders)\/\d+\/chat)$/.test(path);
       if(chatPath&&Number(request.headers.get('Content-Length')||0)>800000)return jsonResponse({error:'Áudio muito grande.'},413);
+      const catalogWrite=/^\/api\/admin\/shopping\/(?:stores|products)(?:\/\d+)?$/.test(path);
+      if(catalogWrite&&Number(request.headers.get('Content-Length')||0)>200000)return jsonResponse({error:'Imagem muito grande.'},413);
       const text = await request.text();
+      if(catalogWrite&&text.length>200000)return jsonResponse({error:'Imagem muito grande.'},413);
       if(streetPath&&text.length>40000)return jsonResponse({error:'Rua muito grande.'},413);
       if(chatPath&&text.length>800000)return jsonResponse({error:'Áudio muito grande.'},413);
       body = text ? JSON.parse(text) : {};

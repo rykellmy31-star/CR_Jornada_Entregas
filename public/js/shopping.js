@@ -1,6 +1,6 @@
-import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.59';
+import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.60';
 import {api,esc,money,state,toast,modal,closeModal} from './core.js';
-import {ensureMaps,ensureQr} from './performance.js?v=2.4.59';
+import {ensureMaps,ensureQr} from './performance.js?v=2.4.60';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
 const base='/api/private/shopping',admin='/api/admin/shopping';
 const cash=n=>money(Number(n)/100);
@@ -11,6 +11,50 @@ const select=(name,label,options,v)=>'<label class="shop-field">'+label+'<select
 const check=(name,label,v)=>'<label class="shop-check"><input type="checkbox" name="'+name+'" '+(v?'checked':'')+'> '+label+'</label>';
 const card=(title,body)=>'<section class="card"><div class="card-header"><div class="card-title">'+title+'</div></div><div class="card-body">'+body+'</div></section>';
 const image=(url,name)=>url?'<img class="shop-photo" src="'+esc(url)+'" alt="'+esc(name)+'" loading="lazy" referrerpolicy="no-referrer">':'<div class="shop-photo shop-placeholder" aria-hidden="true">🛍️</div>';
+
+function photoField(label,existing){
+ return '<div class="shop-photo-field"><label class="shop-field">'+label+'<input class="form-input" type="file" data-catalog-photo accept="image/*"></label><div class="shop-photo-preview" data-photo-preview>'+image(existing,label)+'</div><p class="form-hint" data-photo-status role="status">'+(existing?'Foto atual. Selecione outra para substituir.':'Escolha uma foto da galeria ou do computador.')+'</p><button type="button" class="btn btn-outline btn-sm" data-remove-photo '+(!existing?'hidden':'')+'>Remover foto</button></div>';
+}
+async function compressCatalogPhoto(file,maxSide){
+ if(!file||!file.size||file.size>20*1024*1024)throw Error('Selecione uma imagem de até 20 MB.');
+ let source,release=()=>{};
+ try{
+  if(typeof createImageBitmap==='function'){try{source=await createImageBitmap(file);release=()=>source.close()}catch{}}
+  if(!source){
+   const url=URL.createObjectURL(file);release=()=>URL.revokeObjectURL(url);
+   source=await new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error('Formato não suportado. Escolha JPG, PNG ou WebP.'));img.src=url;});
+  }
+  const w=source.width,h=source.height;if(!w||!h||w*h>80000000)throw Error('Imagem muito grande ou inválida.');
+  const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');if(!ctx)throw Error('Não foi possível processar a foto.');
+  let scale=Math.min(1,maxSide/Math.max(w,h));
+  for(let attempt=0;attempt<5;attempt++){
+   canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+   ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0,canvas.width,canvas.height);
+   for(const quality of [.84,.72,.60,.48]){
+    const encoded=canvas.toDataURL('image/jpeg',quality);
+    if(encoded.startsWith('data:image/jpeg;base64,')&&encoded.length<=160023)return encoded;
+   }
+   scale*=.75;
+  }
+  throw Error('Não foi possível reduzir a imagem. Escolha outra foto.');
+ }finally{release()}
+}
+function bindCatalogPhoto(form,existing,maxSide){
+ const input=form.querySelector('[data-catalog-photo]'),preview=form.querySelector('[data-photo-preview]'),status=form.querySelector('[data-photo-status]'),remove=form.querySelector('[data-remove-photo]');
+ let current=existing||'',revision=0,pending=null,error=null;
+ const draw=()=>{preview.innerHTML=image(current,'Prévia da foto');remove.hidden=!current;};
+ input.onchange=()=>{
+  const file=input.files?.[0];if(!file)return;
+  const stamp=++revision;error=null;status.textContent='Preparando foto…';remove.hidden=false;
+  const job=compressCatalogPhoto(file,maxSide).then(data=>{
+   if(stamp!==revision)return;current=data;draw();status.textContent='Foto pronta. Salve o cadastro para enviar.';
+  }).catch(e=>{if(stamp===revision){error=e;status.textContent=e.message;remove.hidden=false;}}).finally(()=>{if(pending===job)pending=null});
+  pending=job;
+ };
+ remove.onclick=()=>{revision++;pending=null;error=null;current='';input.value='';draw();status.textContent='Sem foto. Você pode selecionar outra.';};
+ return async()=>{while(pending)await pending;if(error)throw error;return current;};
+}
+
 const totals=p=>'<div class="shop-totals"><p><span>Subtotal dos produtos</span><strong>'+cash(p.subtotal_cents)+'</strong></p><p><span>Taxa de serviço</span><strong>'+cash(p.service_cents)+'</strong></p><p><span>Taxa de entrega</span><strong>'+cash(p.delivery_cents)+'</strong></p><p class="shop-total"><span>Total da compra</span><strong>'+cash(p.total_cents)+'</strong></p></div>';
 const items=p=>'<ul class="shop-items">'+p.items.map(i=>'<li>'+Number(i.qty)+' × '+esc(i.name)+(p.checklist?.[i.id]==='missing'?' (indisponível)':'')+' <span>'+cash(i.qty*i.price_cents)+'</span></li>').join('')+'</ul>';
 export function purchaseSummary(p){return p?'<div class="shop-summary"><strong>🛒 Compra · '+esc(p.store.name)+'</strong>'+items(p)+(p.quoted_subtotal_cents!==undefined&&p.quoted_subtotal_cents!==p.subtotal_cents?'<p>Preços do catálogo acima são estimados. O subtotal abaixo foi conferido na compra.</p>':'')+totals(p)+(p.payment?'<p>✓ Recebido em '+(p.payment.method==='PIX'?'Pix':'dinheiro')+' · '+cash(p.payment.amount_cents)+'</p>':'')+'</div>':''}
@@ -20,13 +64,13 @@ function feeValues(f){return {fee_mode:f.get('fee_mode')||null,fee_value:cents(f
 async function save(form,fn,after){const button=form.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;try{await fn(new FormData(form));toast('Salvo com sucesso.');await after?.()}catch(e){toast(e.message,'error')}finally{button.disabled=false}}
 async function storeEditor(s,refresh){
  await ensureMaps();
- const m=modal({title:s.id?'Editar estabelecimento':'Cadastrar estabelecimento',body:'<form id="shop-store" class="shop-form">'+field('name','Nome',s.name,'text','required maxlength="100"')+field('category','Categoria',s.category,'text','required placeholder="Mercado, padaria, farmácia..."')+field('street','Rua e bairro',s.street,'text','required')+field('number','Número',s.number,'text','required')+field('phone','WhatsApp do estabelecimento',s.phone,'tel','required')+field('photo','URL HTTPS da logomarca',s.photo,'url')+field('hours','Horário de atendimento (informativo)',s.hours)+ '<p>Confirme o ponto real de retirada no mapa.</p><div id="shop-store-map" class="map-box" style="height:250px"></div>'+check('point','Confirmo a localização marcada',!!s.id)+feeFields(s,true)+check('enabled','Estabelecimento disponível',s.enabled)+'<button class="btn btn-accent" type="submit">Salvar estabelecimento</button></form>'});
+ const m=modal({title:s.id?'Editar estabelecimento':'Cadastrar estabelecimento',body:'<form id="shop-store" class="shop-form">'+field('name','Nome',s.name,'text','required maxlength="100"')+field('category','Categoria',s.category,'text','required placeholder="Mercado, padaria, farmácia..."')+field('street','Rua e bairro',s.street,'text','required')+field('number','Número',s.number,'text','required')+field('phone','WhatsApp do estabelecimento',s.phone,'tel','required')+photoField('Foto da fachada ou logomarca',s.photo)+field('hours','Horário de atendimento (informativo)',s.hours)+ '<p>Confirme o ponto real de retirada no mapa.</p><div id="shop-store-map" class="map-box" style="height:250px"></div>'+check('point','Confirmo a localização marcada',!!s.id)+feeFields(s,true)+check('enabled','Estabelecimento disponível',s.enabled)+'<button class="btn btn-accent" type="submit">Salvar estabelecimento</button></form>'});
  const picker=createPickerMap('shop-store-map',{lat:s.lat??-17.1653,lng:s.lng??-40.3306,onPick:()=>{m.querySelector('[name=point]').checked=false}});
- const form=m.querySelector('form');form.onsubmit=e=>{e.preventDefault();save(form,async f=>{if(!picker||!f.has('point'))throw Error('Confirme o ponto no mapa.');await api(admin+'/stores'+(s.id?'/'+s.id:''),{method:s.id?'PUT':'POST',body:{...Object.fromEntries(f),...picker.getPosition(),...feeValues(f),enabled:f.has('enabled')}})},()=>{picker?.destroy();closeModal();return refresh()})};
+ const form=m.querySelector('form'),getPhoto=bindCatalogPhoto(form,s.photo,960);form.onsubmit=e=>{e.preventDefault();save(form,async f=>{if(!picker||!f.has('point'))throw Error('Confirme o ponto no mapa.');await api(admin+'/stores'+(s.id?'/'+s.id:''),{method:s.id?'PUT':'POST',body:{...Object.fromEntries(f),...picker.getPosition(),...feeValues(f),enabled:f.has('enabled'),photo:await getPhoto()}})},()=>{picker?.destroy();closeModal();return refresh()})};
 }
 function productEditor(s,stores,refresh){
- const m=modal({title:s.id?'Editar produto':'Cadastrar produto',body:'<form class="shop-form">'+select('store_id','Estabelecimento',stores.map(x=>[x.id,x.name]),s.store_id??stores[0]?.id)+field('name','Nome do produto',s.name,'text','required')+field('category','Categoria',s.category,'text','required')+field('description','Descrição',s.description)+field('photo','URL HTTPS da foto',s.photo,'url')+field('price','Preço unitário (R$)',s.id?value(s.price_cents):'','number','min="0.01" step="0.01" required')+check('enabled','Produto disponível',s.enabled)+'<button class="btn btn-accent" type="submit">Salvar produto</button></form>'});
- const f=m.querySelector('form');f.onsubmit=e=>{e.preventDefault();save(f,data=>api(admin+'/products'+(s.id?'/'+s.id:''),{method:s.id?'PUT':'POST',body:{...Object.fromEntries(data),store_id:Number(data.get('store_id')),price_cents:cents(data.get('price')),enabled:data.has('enabled')}}),()=>{closeModal();return refresh()})};
+ const m=modal({title:s.id?'Editar produto':'Cadastrar produto',body:'<form class="shop-form">'+select('store_id','Estabelecimento',stores.map(x=>[x.id,x.name]),s.store_id??stores[0]?.id)+field('name','Nome do produto',s.name,'text','required')+field('category','Categoria',s.category,'text','required')+field('description','Descrição',s.description)+photoField('Foto do produto',s.photo)+field('price','Preço unitário (R$)',s.id?value(s.price_cents):'','number','min="0.01" step="0.01" required')+check('enabled','Produto disponível',s.enabled)+'<button class="btn btn-accent" type="submit">Salvar produto</button></form>'});
+ const f=m.querySelector('form'),getPhoto=bindCatalogPhoto(f,s.photo,720);f.onsubmit=e=>{e.preventDefault();save(f,async data=>api(admin+'/products'+(s.id?'/'+s.id:''),{method:s.id?'PUT':'POST',body:{...Object.fromEntries(data),store_id:Number(data.get('store_id')),price_cents:cents(data.get('price')),enabled:data.has('enabled'),photo:await getPhoto()}}),()=>{closeModal();return refresh()})};
 }
 async function renderAdmin(root){
  const d=await api(admin);if(!root.isConnected)return;const refresh=()=>renderAdmin(root);
