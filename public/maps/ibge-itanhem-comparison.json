@@ -1,0 +1,5719 @@
+{
+  "source": "IBGE Base de Faces de Logradouros Censo 2022",
+  "publication": "2024-06-07",
+  "municipality": "Itanhém BA 2916005",
+  "baseline": "Protomaps 2026-12-10",
+  "counts": {
+    "municipal_faces": 1786,
+    "regional_faces": 1739,
+    "named_faces": 1406,
+    "already_named": 1023,
+    "conflicts": 378,
+    "label_candidates": 2,
+    "published_label_points": 2,
+    "unique_label_names": 1,
+    "unique_reference_names": 0
+  },
+  "names": [
+    "AVENIDA SETE DE SETEMBRO"
+  ],
+  "reference_names": [],
+  "conflicts": [
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Nova Olinda",
+        "Rua Presidente Costa e Silva"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328933922481696,
+          -17.164133977870254
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Nova Olinda",
+        "Rua Presidente Costa e Silva",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.329251102794004,
+          -17.16418739768035
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Nova Olinda",
+        "Rua Presidente Costa e Silva"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32887048639675,
+          -17.164121735807818
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA NOVA OLINDA BECO 1",
+      "osm_names": [
+        "Primeira Travessa Nova Olinda",
+        "Rua Edvaldo Nogueira"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32517979358644,
+          -17.164075686235414
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Beco da Matriz",
+        "Rua Aureliano Pereira de Souza",
+        "Rua Teixeira de Freitas",
+        "Rua Vila Nova"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3276699620026,
+          -17.169131504690082
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA DA MATRIZ",
+      "osm_names": [
+        "Beco da Matriz",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32810098233444,
+          -17.16898599065279
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA DA MATRIZ",
+      "osm_names": [
+        "Beco da Matriz",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3281451004285,
+          -17.168990500452246
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA DA MATRIZ",
+      "osm_names": [
+        "Beco da Matriz",
+        "Rua Joaquim Ferreira",
+        "Rua Teixeira de Freitas",
+        "Rua Três de Maio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32834629562097,
+          -17.169224330489378
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA DA MATRIZ",
+      "osm_names": [
+        "Rua Joaquim Ferreira",
+        "Rua Teixeira de Freitas",
+        "Rua Três de Maio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32861562095987,
+          -17.169199846252393
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA DA MATRIZ",
+      "osm_names": [
+        "Rua Joaquim Ferreira",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328565547227505,
+          -17.16899184897364
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua Dois de Julho",
+        "Travessa Dois de Julho"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32678260887614,
+          -17.168101810054935
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Vila Nova",
+        "Travessa Dois de Julho"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32696989604831,
+          -17.16854218602917
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Vila Nova",
+        "Travessa Dois de Julho"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.326943035992244,
+          -17.16860720394814
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Teixeira de Freitas",
+        "Travessa Dois de Julho"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32646241272841,
+          -17.168710511875602
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Teixeira de Freitas",
+        "Rua Vila Nova"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32677206789959,
+          -17.169004145217563
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Teixeira de Freitas",
+        "Rua Vila Nova"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32674128146537,
+          -17.169065538234214
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Emiliano Fernandes",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32622965190637,
+          -17.169141850110872
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Emiliano Fernandes",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32616403329656,
+          -17.169111208408452
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Rua Joaquim Ferreira",
+        "Rua Teixeira de Freitas",
+        "Rua Três de Maio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32869117609517,
+          -17.169336709464975
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 03 DE MAIO",
+      "osm_names": [
+        "Rua Emiliano Fernandes",
+        "Rua Joaquim Ferreira",
+        "Rua Teixeira de Freitas",
+        "Rua Três de Maio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32832052970533,
+          -17.169830780427603
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA DA MATRIZ",
+      "osm_names": [
+        "Beco da Matriz",
+        "Rua Aureliano Pereira de Souza",
+        "Rua Teixeira de Freitas",
+        "Rua Três de Maio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328180385772384,
+          -17.169270426052655
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 03 DE MAIO",
+      "osm_names": [
+        "Rua Emiliano Fernandes",
+        "Rua Teixeira de Freitas",
+        "Rua Três de Maio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328243949552466,
+          -17.169810463357273
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Rua Aureliano Pereira de Souza",
+        "Rua Teixeira de Freitas",
+        "Rua Vila Nova"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32750954695537,
+          -17.169174286413984
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Rua João Sales Barreto",
+        "Rua Maria Laura",
+        "Rua Pastor Eteides",
+        "Rua Teixeira de Freitas",
+        "Rua dos Estudantes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32449760026272,
+          -17.16872496644601
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PASTOR ELTEIDES",
+      "osm_names": [
+        "Rua Almiro Vital",
+        "Rua Maria Laura",
+        "Rua Pastor Eteides"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.324415494144496,
+          -17.16923686908876
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PASTOR ELTEIDES",
+      "osm_names": [
+        "Rua Almiro Vital",
+        "Rua Pastor Eteides"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32502882495216,
+          -17.16915009040017
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Juracy Magalhães",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33099207350988,
+          -17.169976181106268
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Getúlio Vargas",
+        "Rua Juracy Magalhães"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33100695747664,
+          -17.170594753653837
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE VARGAS",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Antônio Grosso",
+        "Rua Getúlio Vargas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.331241865752745,
+          -17.170885547180855
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Emiliano Fernandes",
+        "Rua Getúlio Vargas",
+        "Rua Simplicio Binas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33102988783202,
+          -17.17136904646237
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MEDEIROS NETO",
+      "osm_names": [
+        "Rua Beira Rio",
+        "Rua Doutor Medeiros Neto",
+        "Rua Getúlio Vargas",
+        "Rua Simplicio Binas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33208553790709,
+          -17.171490032927522
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE VARGAS",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Antônio Grosso",
+        "Rua Beira Rio",
+        "Rua Doutor Medeiros Neto",
+        "Rua Getúlio Vargas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33161450927739,
+          -17.171023695702633
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MEDEIROS NETO",
+      "osm_names": [
+        "Rua Beira Rio",
+        "Rua Doutor Medeiros Neto",
+        "Rua Getúlio Vargas",
+        "Rua Simplicio Binas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33212772561479,
+          -17.171604447220584
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TRANCREDO NEVES",
+      "osm_names": [
+        "Estrada para a Vila Mutum",
+        "Rua José Resende Sobrinho",
+        "Rua Nova Venécia",
+        "Rua Simplicio Binas",
+        "Rua Tancredo Neves"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33471075577132,
+          -17.170335578675974
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TRANCREDO NEVES",
+      "osm_names": [
+        "Estrada para a Vila Mutum",
+        "Rua José Resende Sobrinho",
+        "Rua Nova Venécia",
+        "Rua Tancredo Neves"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.334778168396035,
+          -17.169157448000785
+        ]
+      }
+    },
+    {
+      "ibge_name": "ESTRADA PARA FAZENDA SUICA",
+      "osm_names": [
+        "Estrada para Fazenda"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.335851305865354,
+          -17.172139975881667
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MEDEIROS NETO",
+      "osm_names": [
+        "Praça Dom Pedro I",
+        "Rua Beira Rio",
+        "Rua Doutor Medeiros Neto",
+        "Rua Getúlio Vargas",
+        "Rua Juracy Magalhães",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.332481095573165,
+          -17.17049345559505
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE VARGAS",
+      "osm_names": [
+        "Rua Antônio Grosso",
+        "Rua Beira Rio",
+        "Rua Doutor Medeiros Neto",
+        "Rua Getúlio Vargas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33189963052974,
+          -17.17101585103936
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MEDEIROS NETO",
+      "osm_names": [
+        "Rua Doutor Medeiros Neto",
+        "Rua Getúlio Vargas",
+        "Rua Juracy Magalhães"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33229172019954,
+          -17.170908820305634
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MEDEIROS NETO",
+      "osm_names": [
+        "Rua Doutor Medeiros Neto",
+        "Rua Juracy Magalhães",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33247925226314,
+          -17.170304524824914
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Novo Mundo",
+        "Rua Quinze de Novembro",
+        "Rua São José"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328751341544006,
+          -17.166270850354362
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Quinze de Novembro",
+        "Rua São José",
+        "Rua das Pedras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328645200835375,
+          -17.16671028730327
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Dom Pedro II",
+        "Rua Quinze de Novembro",
+        "Rua das Pedras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32844132333356,
+          -17.16738290583303
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dom Pedro II",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3287474829408,
+          -17.16790073109859
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dom Pedro II",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32874583929076,
+          -17.167970194040105
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua Dom Pedro II",
+        "Rua Joaquim Ferreira",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32828257041161,
+          -17.167990208101084
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Belo Horizonte",
+        "Rua Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32962555529645,
+          -17.168126293004608
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 14 DE AGOSTO",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua Quatorze de Agosto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33059423485741,
+          -17.169249541409847
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Quatorze de Agosto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.330705105788525,
+          -17.16958301923659
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Afonso Pena",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.330876649957084,
+          -17.169289713456774
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Belo Horizonte",
+        "Rua Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33044726276431,
+          -17.168252651616545
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Afonso Pena",
+        "Rua Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.330870341502965,
+          -17.168612721807207
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Belo Horizonte",
+        "Rua Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.330451628866626,
+          -17.1682015945552
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Praça Otávio Mangabeira",
+        "Rua Dom Pedro II",
+        "Rua São José"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33077386002126,
+          -17.167501143014338
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Belo Horizonte",
+        "Rua Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32963276358675,
+          -17.168066349702528
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Joaquim Reis",
+        "Rua Rubens David",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33217352733895,
+          -17.161381086946616
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA RUA BELO HORIZONTE",
+      "osm_names": [
+        "Avenida Alves de Macedo",
+        "Rua Belo Horizonte",
+        "Rua Vicente Lemos"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3308104419296,
+          -17.163010786061207
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA RUA BELO HORIZONTE",
+      "osm_names": [
+        "Avenida Alves de Macedo",
+        "Rua Belo Horizonte",
+        "Rua Padre Roma",
+        "Rua Presidente Costa e Silva"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33068994031409,
+          -17.163810508705
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TIRADENTES",
+      "osm_names": [
+        "Avenida Alves Macedo",
+        "Rua João Reis",
+        "Rua Padre Roma"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33296286418067,
+          -17.164105307515495
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA POLIVALENTE",
+      "osm_names": [
+        "Avenida Alves Macedo",
+        "Rua João Reis",
+        "Rua Padre Roma",
+        "Rua Tiradentes",
+        "Travessa Nova Venécia"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33319990791618,
+          -17.163809195425152
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Joaquim Reis",
+        "Rua Rubens David",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.332177696107976,
+          -17.161439984088762
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ALCELIO ABREU DINIZ",
+      "osm_names": [
+        "Rua Buriti",
+        "Rua Nova Venécia",
+        "Rua do Coqueiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3352720153063,
+          -17.16192561360869
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Nova Olinda",
+        "Rua Presidente Costa e Silva",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32931918797139,
+          -17.164201915675804
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Nova",
+        "Rua Nova Olinda",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32910531080233,
+          -17.164953653605224
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Nova",
+        "Rua Nova Esperança",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328984637440534,
+          -17.165407853254102
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Nova Esperança",
+        "Rua Novo Mundo",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32886703544387,
+          -17.165840042654683
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Alcobaça",
+        "Rua Rubens David",
+        "Rua do Prado"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3310758615872,
+          -17.165857514899344
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Floriano Peixoto",
+        "Rua Itamarajú",
+        "Rua do Prado"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33155675883655,
+          -17.165897129953414
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Itamarajú",
+        "Rua Joaquim Reis"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33202427403506,
+          -17.16594092860501
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Joaquim Reis",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33251190088339,
+          -17.165983123307043
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua São Bernado",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33302264883234,
+          -17.16604103683597
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SAO BERNARDO",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Padre Roma",
+        "Rua São Bernado"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33334352199414,
+          -17.165393992221453
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SAO BERNARDO",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Padre Roma",
+        "Rua São Bernado"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33342231514989,
+          -17.165407260250245
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Arlindo Quaresma",
+        "Rua São Bernado"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33363891586162,
+          -17.166100623106846
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Arlindo Quaresma",
+        "Rua Elvito Quaresma"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33422836533569,
+          -17.16616900400619
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA EUVITO QUARESMA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Elvito Quaresma",
+        "Rua Padre Roma"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33450792370636,
+          -17.165649540462667
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Belo Horizonte",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33065093762476,
+          -17.161216036491453
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Belo Horizonte",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33066593565182,
+          -17.161148451180804
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Moisés Bernadino"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3300202449931,
+          -17.16002216315341
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MOISES BERNARDINO",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dois de Julho",
+        "Rua Moisés Bernadino"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33017978642106,
+          -17.16029712630331
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MOISES BERNARDINO",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dois de Julho",
+        "Rua Moisés Bernadino"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33017175372208,
+          -17.16035355645104
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Honório Silva",
+        "Rua Moisés Bernadino"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32994909071415,
+          -17.160469884451114
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Honório Silva",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.329880370471734,
+          -17.16085685775171
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dois de Julho",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33005623967405,
+          -17.161062958106854
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dois de Julho",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.330035707126505,
+          -17.16112243159827
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Itaúna",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32979318755465,
+          -17.161386870604304
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Avenida Alves de Macedo",
+        "Rua Dois de Julho",
+        "Rua Itaúna"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32962779488899,
+          -17.16242623406937
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Avenida Alves de Macedo",
+        "Rua Dois de Julho",
+        "Rua Presidente Costa e Silva"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32933451623002,
+          -17.163437536914827
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA 2 DE JULHO",
+      "osm_names": [
+        "Avenida Presidente Kennedy",
+        "Rua Dois de Julho",
+        "Travessa Dois de Julho"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32625675937824,
+          -17.168318105057363
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua Dois de Julho",
+        "Travessa Dois de Julho"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32670653262221,
+          -17.1680866187044
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA 2 DE JULHO",
+      "osm_names": [
+        "Avenida Presidente Kennedy",
+        "Rua Dois de Julho",
+        "Travessa Dois de Julho"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32621262842784,
+          -17.168372845216126
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEIXEIA DE FREITAS",
+      "osm_names": [
+        "Avenida Presidente Kennedy",
+        "Rua Dois de Julho",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32594381938093,
+          -17.168864573018357
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Teixeira de Freitas",
+        "Travessa Dois de Julho"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32638515533352,
+          -17.16868795517607
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA EDVALDO NOGUEIRA",
+      "osm_names": [
+        "Rua Luiz Roberto Santana"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32257847420263,
+          -17.164525479367278
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LUIS ROBERTO SANTANA",
+      "osm_names": [
+        "Rua Luiz Roberto Santana"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32232404794144,
+          -17.164499712525252
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LUIS ROBERTO SANTANA",
+      "osm_names": [
+        "Rua Luiz Roberto Santana"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.322299193645534,
+          -17.164455360179144
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JULLITA PARAISO",
+      "osm_names": [
+        "Rua Julieta Paraíso",
+        "Rua Julita Paraiso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.323146042890684,
+          -17.163211256827395
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JULLITA PARAISO",
+      "osm_names": [
+        "Rua Julieta Paraíso",
+        "Rua Julita Paraiso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32315589389608,
+          -17.163273437580155
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JULLITA PARAISO",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julieta Paraíso",
+        "Rua Julita Paraiso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32306595952516,
+          -17.163495502854087
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LUIS ROBERTO SANTANA",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julita Paraiso",
+        "Rua Luiz Roberto Santana"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32323446627266,
+          -17.16392998016691
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LUIS ROBERTO SANTANA",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julita Paraiso",
+        "Rua Luiz Roberto Santana",
+        "Rua Quadra G"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32327670752392,
+          -17.163983810966773
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JOVENTINO FRANCISCO ROSA",
+      "osm_names": [
+        "Rua Luiz Roberto Santana",
+        "Rua Quadra G"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.323285704985295,
+          -17.164158399677383
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA EDVALDO NOGUEIRA",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Luiz Roberto Santana"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32246109130559,
+          -17.164217070565037
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LUIS ROBERTO SANTANA",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julita Paraiso",
+        "Rua Luiz Roberto Santana"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.322807807535554,
+          -17.164182781477997
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JULLITA PARAISO",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julieta Paraíso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32248409887036,
+          -17.16364818136483
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA EDVALDO NOGUEIRA",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julieta Paraíso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32229063489799,
+          -17.163919528168098
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JULLITA PARAISO",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julieta Paraíso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.322457788269006,
+          -17.163606904167914
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JULLITA PARAISO",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julieta Paraíso",
+        "Rua Julita Paraiso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.323004733350615,
+          -17.16357489991882
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JULLITA PARAISO",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julieta Paraíso",
+        "Rua Julita Paraiso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.322887664423796,
+          -17.16342280166801
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JULLITA PARAISO",
+      "osm_names": [
+        "Rua Francisco Abreu",
+        "Rua Julieta Paraíso",
+        "Rua Julita Paraiso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.322952572730934,
+          -17.16319634230333
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JULLITA PARAISO",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julieta Paraíso",
+        "Rua Julita Paraiso"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.322875241131,
+          -17.163373873723753
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEIXEIA DE FREITAS",
+      "osm_names": [
+        "Rua João Sales Barreto",
+        "Rua Pastor Eteides",
+        "Rua Teixeira de Freitas",
+        "Rua dos Estudantes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32481291499936,
+          -17.16872376164879
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEIXEIA DE FREITAS",
+      "osm_names": [
+        "Rua Maria Laura",
+        "Rua Teixeira de Freitas",
+        "Rua dos Estudantes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32419054164738,
+          -17.16863179260711
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LAURA MARIA",
+      "osm_names": [
+        "Rua Esplanada",
+        "Rua Maria Laura",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32388217175331,
+          -17.16836765113755
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JOVENTINO FRANCISCO ROSA",
+      "osm_names": [
+        "Rua Edvaldo Nogueira",
+        "Rua Luiz Roberto Santana",
+        "Rua Quadra G",
+        "Rua da Palha"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32338907280017,
+          -17.164427444608002
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LUIS ROBERTO SANTANA",
+      "osm_names": [
+        "Rua Joventino Francisco Rosa",
+        "Rua Julita Paraiso",
+        "Rua Luiz Roberto Santana"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32284155548813,
+          -17.16422791863632
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Rua Belo Horizonte",
+        "Rua Quatorze de Agosto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33015189240432,
+          -17.16950498503573
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 14 DE AGOSTO",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua Quatorze de Agosto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33053870801963,
+          -17.169224723211613
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Rua Belo Horizonte",
+        "Rua Joaquim Ferreira",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32930364919515,
+          -17.169381427109684
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Rua Belo Horizonte",
+        "Rua Joaquim Ferreira",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32931258616556,
+          -17.169437557350424
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 7 DE SETEMBRO",
+      "osm_names": [
+        "Rua Belo Horizonte",
+        "Rua Joaquim Ferreira",
+        "Rua Sete de Setembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.329415349395134,
+          -17.16991998149906
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA FELINTO MULLER",
+      "osm_names": [
+        "Rua Augusto Reis",
+        "Rua Emiliano Fernandes",
+        "Rua Joaquim Ferreira",
+        "Travessa Aragão"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3295616674619,
+          -17.17090175855504
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE CASTELO BRANCO",
+      "osm_names": [
+        "Rua Castelo Branco",
+        "Rua Emiliano Fernandes",
+        "Rua Nossa Senhora de Lourdes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328697252995575,
+          -17.171380714185375
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE CASTELO BRANCO",
+      "osm_names": [
+        "Rua Alvorada",
+        "Rua Castelo Branco",
+        "Rua Nossa Senhora de Lourdes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328227106265174,
+          -17.172034287176952
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE CASTELO BRANCO",
+      "osm_names": [
+        "Rua Alvorada",
+        "Rua Castelo Branco",
+        "Rua Nossa Senhora de Lourdes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32826972415716,
+          -17.172060365825764
+        ]
+      }
+    },
+    {
+      "ibge_name": "RODOVIA PARA MEDEIROS NETO",
+      "osm_names": [
+        "Rua Alvorada",
+        "Rua Simplicio Binas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33074399986103,
+          -17.172812549333333
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA CASTRO ALVES",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Emiliano Fernandes",
+        "Rua Simplicio Binas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.330941086394255,
+          -17.171749339150875
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE GETULIO VARGAS",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Praça da Liberdade",
+        "Rua Augusto Reis",
+        "Rua Getúlio Vargas",
+        "Travessa Aragão"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33030864335279,
+          -17.17076600690588
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA FELINTO MULLER",
+      "osm_names": [
+        "Rua Augusto Reis",
+        "Rua Emiliano Fernandes",
+        "Rua Joaquim Ferreira",
+        "Travessa Aragão"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32962317962232,
+          -17.170925486856042
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Emiliano Fernandes",
+        "Rua Getúlio Vargas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33094267131792,
+          -17.171213233105895
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JURACI MAGALHAES",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Praça da Liberdade",
+        "Rua Juracy Magalhães",
+        "Rua Quatorze de Agosto"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33063993670317,
+          -17.170247271285714
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE GETULIO VARGAS",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Praça da Liberdade",
+        "Rua Getúlio Vargas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3305982909063,
+          -17.17076243048166
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Getúlio Vargas",
+        "Rua Juracy Magalhães"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33091922002197,
+          -17.170574625104425
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Rua Belo Horizonte",
+        "Rua Quatorze de Agosto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.330135701492416,
+          -17.16956132554051
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 14 DE AGOSTO",
+      "osm_names": [
+        "Praça da Liberdade",
+        "Rua Juracy Magalhães",
+        "Rua Quatorze de Agosto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33039435250362,
+          -17.169853246454448
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Quatorze de Agosto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33070902032463,
+          -17.169641791006228
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 14 DE AGOSTO",
+      "osm_names": [
+        "Praça da Liberdade",
+        "Rua Juracy Magalhães",
+        "Rua Quatorze de Agosto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33045394515514,
+          -17.16986073515459
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JURACI MAGALHAES",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Praça da Liberdade",
+        "Rua Juracy Magalhães",
+        "Rua Quatorze de Agosto"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33065784206572,
+          -17.170179658166955
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Juracy Magalhães",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.330912917384545,
+          -17.16996071375392
+        ]
+      }
+    },
+    {
+      "ibge_name": "ESTRADA PARA FAZENDA SUICA",
+      "osm_names": [
+        "Estrada para Fazenda"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33580564597205,
+          -17.17221917167094
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Praça Otávio Mangabeira",
+        "Rua Alcobaça",
+        "Rua Rubens David"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33091707217812,
+          -17.16593177625939
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Praça Otávio Mangabeira",
+        "Rua Dom Pedro II",
+        "Rua São José"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.330837381685065,
+          -17.16751117481209
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Praça da Sudene",
+        "Rua Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33108827147967,
+          -17.168290505928532
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Afonso Pena",
+        "Rua Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33092745970332,
+          -17.168624005107205
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Praça da Sudene",
+        "Rua Alvorada",
+        "Rua Dom Pedro II",
+        "Rua Floriano Peixoto"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33161536033197,
+          -17.16842080530753
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA MARIA MOREIRA",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Afonso Pena",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33096483730211,
+          -17.169312308457286
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Avenida Maria Moreira Lisboa",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.331483883481795,
+          -17.1696955624871
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEXEIRA DE FREITAS",
+      "osm_names": [
+        "Praça Dom Pedro I",
+        "Rua Antônio Grosso",
+        "Rua Doutor Medeiros Neto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.332315274735876,
+          -17.16982553907529
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MEDEIROS NETO",
+      "osm_names": [
+        "Praça Dom Pedro I",
+        "Rua Afonso Pena",
+        "Rua Doutor Medeiros Neto",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33265942823457,
+          -17.16971853115381
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Rua Alvorada",
+        "Rua Arlindo Quaresma",
+        "Rua Dom Pedro II",
+        "Travessa Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33306641253269,
+          -17.168642861350936
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DOM PEDRO",
+      "osm_names": [
+        "Praça da Sudene",
+        "Rua Dom Pedro II",
+        "Rua Floriano Peixoto"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33151191123427,
+          -17.168342204385088
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Alcobaça",
+        "Rua Floriano Peixoto",
+        "Rua do Prado"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.331394575585605,
+          -17.165969173660024
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA IGREJA",
+      "osm_names": [
+        "Rua Principal",
+        "Rua Pôr do Sol",
+        "Rua da Matriz"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.43709299813551,
+          -17.03170588200741
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL 1",
+      "osm_names": [
+        "Estrada Para Vila Resende",
+        "Rua Principal"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.43761449737597,
+          -17.03260021202242
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA IGREJA",
+      "osm_names": [
+        "Rua Pôr do Sol",
+        "Rua Sapucaia",
+        "Rua da Matriz"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.43694276831309,
+          -17.031527240623664
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL 1",
+      "osm_names": [
+        "Rua Principal",
+        "Rua Sapucaia"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.436778853785995,
+          -17.03187229101839
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL 1",
+      "osm_names": [
+        "Rua Principal",
+        "Rua Sady Teixeira",
+        "Rua Sapucaia"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.436244297134415,
+          -17.031364871998584
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL 1",
+      "osm_names": [
+        "Rua Principal",
+        "Rua Sady Teixeira",
+        "Rua Sapucaia"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.43618681410089,
+          -17.031404378091246
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL 1",
+      "osm_names": [
+        "Estrada Para Vila Resende",
+        "Rua Principal",
+        "Rua Sapucaia"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.437706521204404,
+          -17.03275867658732
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL 2",
+      "osm_names": [
+        "Estrada Para Vila Resende",
+        "Rua Principal"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.43865702067861,
+          -17.03336936787436
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA NOVA OLINDA BECO 1",
+      "osm_names": [
+        "Avenida Nova Olinda Beco 2",
+        "Primeira Travessa Nova Olinda",
+        "Rua Edvaldo Nogueira",
+        "Rua Nova Olinda"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.325163046244654,
+          -17.16412148023228
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Darcy Pedra",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32759285897775,
+          -17.16081730258813
+        ]
+      }
+    },
+    {
+      "ibge_name": "CAMINHO PARA EFAI",
+      "osm_names": [
+        "Rua Presidente Costa e Silva",
+        "Rua do Lagedo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32734457509795,
+          -17.162959337179764
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Itaúna",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32972071445825,
+          -17.16137798200458
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Terto Pinheiro",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32938799088063,
+          -17.161014479169115
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Darcy Pedra",
+        "Rua Terto Pinheiro",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328644681568484,
+          -17.160874040783728
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Honório Silva",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32980762737148,
+          -17.16083747570171
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Terto Pinheiro",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32939850330408,
+          -17.160945466964648
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Honório Silva",
+        "Rua Moisés Bernadino"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.329878670564334,
+          -17.160455981251125
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MOISES BERNARDINO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Moisés Bernadino",
+        "Rua Terto Pinheiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32950858108711,
+          -17.160248054694797
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MOISES BERNARDINO",
+      "osm_names": [
+        "Rua Moisés Bernadino",
+        "Rua Terto Pinheiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328809728104204,
+          -17.160125965457386
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MOISES BERNARDINO",
+      "osm_names": [
+        "Rua Moisés Bernadino",
+        "Rua Terto Pinheiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328811899110036,
+          -17.160066886057038
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MOISES BERNARDINO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Moisés Bernadino",
+        "Rua Terto Pinheiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.329520834690946,
+          -17.160179105202683
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Moisés Bernadino"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32995863138907,
+          -17.160007048953076
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 21 DE ABRIL",
+      "osm_names": [
+        "Rua Vinte e Um de Abril",
+        "Rua do Lagedo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32706503758743,
+          -17.16161785694315
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Arlindo Quaresma",
+        "Rua Joaquim Reis",
+        "Rua São Bernado",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33311081271027,
+          -17.166122579570928
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Floriano Peixoto",
+        "Rua Itamarajú",
+        "Rua Joaquim Reis"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33193199327954,
+          -17.166018986336738
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ELIOTERIO RODRIGUES",
+      "osm_names": [
+        "Rua Eleotério Rodrigues",
+        "Rua Floriano Peixoto",
+        "Rua Pedro Pinto",
+        "Travessa Eleotério Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.332186155091236,
+          -17.167026267040388
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ELIOTERIO RODRIGUES",
+      "osm_names": [
+        "Rua Eleotério Rodrigues",
+        "Rua Floriano Peixoto",
+        "Travessa Eleotério Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33202337227476,
+          -17.16708208813154
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA ELIOTERIO RODRIGUES",
+      "osm_names": [
+        "Rua Bahia",
+        "Rua Eleotério Rodrigues",
+        "Travessa Eleotério Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3323544941561,
+          -17.16750412886429
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA DOM PEDRO",
+      "osm_names": [
+        "Rua Bahia",
+        "Rua Dom Pedro II",
+        "Travessa Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33314050403441,
+          -17.16826462351409
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ELIOTERIO RODRIGUES",
+      "osm_names": [
+        "Rua Arlindo Quaresma",
+        "Rua Eleotério Rodrigues",
+        "Rua Pedro Pinto"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3332957800858,
+          -17.167040910852183
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ELIOTERIO RODRIGUES",
+      "osm_names": [
+        "Rua Arlindo Quaresma",
+        "Rua Eleotério Rodrigues",
+        "Rua Pedro Pinto"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33330093815724,
+          -17.166983407557012
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ELIOTERIO RODRIGUES",
+      "osm_names": [
+        "Rua Eleotério Rodrigues",
+        "Rua Pedro Pinto",
+        "Travessa Eleotério Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33253086115384,
+          -17.16707318465106
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA ELIOTERIO RODRIGUES",
+      "osm_names": [
+        "Rua Bahia",
+        "Rua Eleotério Rodrigues",
+        "Travessa Eleotério Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33241640419551,
+          -17.16750389561569
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA DOM PEDRO",
+      "osm_names": [
+        "Rua Bahia",
+        "Rua Dom Pedro II",
+        "Travessa Dom Pedro II"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33320668698223,
+          -17.168267341713314
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Nova",
+        "Rua Nova Olinda"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32854084466214,
+          -17.164876346821668
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Nova",
+        "Rua Nova Olinda",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.329038535954204,
+          -17.164945412255438
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Nova",
+        "Rua Nova Olinda"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32845615472633,
+          -17.164887949423964
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Nova",
+        "Rua Nova Esperança"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328203279633875,
+          -17.165303946569793
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Nova Esperança",
+        "Rua Novo Mundo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.327985761878764,
+          -17.165715289464675
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DO ESTUDANTE",
+      "osm_names": [
+        "Rua Novo Mundo",
+        "Rua São José",
+        "Rua dos Estudantes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3268074929565,
+          -17.166013120311927
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Novo Mundo",
+        "Rua São José"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3277729976835,
+          -17.16614843881637
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DO ESTUDANTE",
+      "osm_names": [
+        "Rua Monte Santo",
+        "Rua Novo Mundo",
+        "Rua São José",
+        "Rua dos Estudantes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.326766704584216,
+          -17.165985402625257
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Novo Mundo",
+        "Rua Quinze de Novembro",
+        "Rua São José"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32868916939312,
+          -17.166262249454135
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA JOSE RESENDE SOBRINHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Novo Mundo",
+        "Rua São José"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32785799962619,
+          -17.16614822206505
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Nova Esperança",
+        "Rua Novo Mundo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32807657663347,
+          -17.165739978215896
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Nova Esperança",
+        "Rua Novo Mundo",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.328797304537,
+          -17.165820705053292
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Dois de Julho",
+        "Rua Nova",
+        "Rua Nova Esperança"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3283049844294,
+          -17.16531514791662
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Nova",
+        "Rua Nova Esperança",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32890832499145,
+          -17.165394909754426
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DO ESTUDANTE",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua São José",
+        "Rua dos Estudantes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32601901433401,
+          -17.166738125023546
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DO ESTUDANTE",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua São José",
+        "Rua dos Estudantes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.326088592768855,
+          -17.166754083655402
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua Dois de Julho",
+        "Rua São José"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.327279914643064,
+          -17.16704645654745
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 2 DE JULHO",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua Dois de Julho",
+        "Rua São José"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.327348940248136,
+          -17.16705480634254
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Afonso Pena",
+        "Rua Dom Pedro II",
+        "Rua Joaquim Ferreira",
+        "Rua Quinze de Novembro",
+        "Rua São José",
+        "Rua das Pedras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.32840816547577,
+          -17.167295174817347
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Elvito Quaresma",
+        "Rua Nova Venécia"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.334683545832746,
+          -17.16621861465336
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TRANCREDO NEVES",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Padre Roma",
+        "Rua Tancredo Neves"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33633871557546,
+          -17.165529775480486
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Maria Doralice Bessa",
+        "Rua Tancredo Neves"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.336425720937164,
+          -17.166389774901983
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Demostines Dias",
+        "Rua Maria Doralice Bessa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.336889961189236,
+          -17.16643069280277
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Novo Horizonte",
+        "Rua Tancredo Neves"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3359568191293,
+          -17.166347395607758
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TRANCREDO NEVES",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Padre Roma",
+        "Rua Tancredo Neves"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33621905944222,
+          -17.16593689905775
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Nova Venécia",
+        "Rua Novo Horizonte"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33532093739503,
+          -17.166254079963842
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ELIOTERIO RODRIGUES",
+      "osm_names": [
+        "Rua Arlindo Quaresma",
+        "Rua Eleotério Rodrigues",
+        "Rua Nova Venécia"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33435446160229,
+          -17.16694074822878
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Arlindo Quaresma",
+        "Rua Elvito Quaresma",
+        "Rua Nova Venécia"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.334437689926915,
+          -17.166255026260846
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ELIOTERIO RODRIGUES",
+      "osm_names": [
+        "Rua Arlindo Quaresma",
+        "Rua Eleotério Rodrigues",
+        "Rua Nova Venécia"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33434585140975,
+          -17.166998728625412
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Nova Venécia",
+        "Rua Novo Horizonte",
+        "Rua Tancredo Neves"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.335552423514464,
+          -17.16637093654943
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DEMOSTENES DIAS",
+      "osm_names": [
+        "Rua Demostines Dias",
+        "Rua José Resende Sobrinho",
+        "Rua Olavo de Ataíde"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33699476066108,
+          -17.167491640401398
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DEMOSTENES DIAS",
+      "osm_names": [
+        "Rua Demostines Dias",
+        "Rua José Resende Sobrinho",
+        "Rua Olavo de Ataíde"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33705763020029,
+          -17.167454605900875
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Benedito Guedes",
+        "Rua José Resende Sobrinho"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3382124567468,
+          -17.166820696088653
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Benedito Guedes",
+        "Rua Joaquim Pereira Prado"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33779009102681,
+          -17.166624163042204
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DEMOSTENES DIAS",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Demostines Dias",
+        "Rua Olavo de Ataíde"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33710159820275,
+          -17.166898437585203
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Demostines Dias",
+        "Rua Joaquim Pereira Prado"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3373336947311,
+          -17.1665691259529
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DEMOSTENES DIAS",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Demostines Dias",
+        "Rua Olavo de Ataíde"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33704529564664,
+          -17.16688590410454
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Demostines Dias",
+        "Rua Maria Doralice Bessa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.336878227934534,
+          -17.166511679055642
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SADY TEIXEIRA",
+      "osm_names": [
+        "Avenida Sady Teixeira Lisboa",
+        "Rua Maria Doralice Bessa",
+        "Rua Tancredo Neves"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.33642449463942,
+          -17.166467603846737
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA RUY BARBOSA",
+      "osm_names": [
+        "Praça Sady Teixeira",
+        "Rua Bahia e Minas",
+        "Rua Itanhém",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50082285215151,
+          -16.936324816631867
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA RUY BARBOSA",
+      "osm_names": [
+        "Praça Sady Teixeira",
+        "Rua Carijós",
+        "Rua Itanhém",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50056336081293,
+          -16.935821783408418
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA RUY BARBOSA",
+      "osm_names": [
+        "Praça Sady Teixeira",
+        "Rua Carijós",
+        "Rua Quinze de Novembro",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50030009683598,
+          -16.93532782903696
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA RUY BARBOSA",
+      "osm_names": [
+        "Praça Sady Teixeira",
+        "Rua Carijós",
+        "Rua Quinze de Novembro",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.5002408007958,
+          -16.935355917333116
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA GETULIO VARGAS",
+      "osm_names": [
+        "Praça Sady Teixeira",
+        "Rua Carijós",
+        "Rua Presidente Getúlio",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49981363141079,
+          -16.935563758973725
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA RUY BARBOSA",
+      "osm_names": [
+        "Praça Sady Teixeira",
+        "Rua Bahia e Minas",
+        "Rua Itanhém",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50075517405151,
+          -16.93635440902963
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA GETULIO VARGAS",
+      "osm_names": [
+        "Praça Sady Teixeira",
+        "Rua Bahia e Minas",
+        "Rua Itanhém",
+        "Rua Presidente Getúlio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50020604714948,
+          -16.9365800839745
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA GETULIO VARGAS",
+      "osm_names": [
+        "Praça Sady Teixeira",
+        "Rua Bahia e Minas",
+        "Rua Itanhém",
+        "Rua Presidente Getúlio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50014686528579,
+          -16.936603184626275
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA GETULIO VARGAS",
+      "osm_names": [
+        "Praça Sady Teixeira",
+        "Rua Carijós",
+        "Rua Presidente Getúlio",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49974649886401,
+          -16.935587856772603
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TOME DE SOUSA",
+      "osm_names": [
+        "Rua Prudente de Moraes",
+        "Rua São José",
+        "Rua Tomé de Souza"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49825983192897,
+          -16.934213352796935
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TOME DE SOUSA",
+      "osm_names": [
+        "Rua Prudente de Moraes",
+        "Rua São José",
+        "Rua Tomé de Souza"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.498298791961275,
+          -16.934291292480566
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LAURO BIRINDIBA",
+      "osm_names": [
+        "Rua Bahia e Minas",
+        "Rua Itanhém",
+        "Rua Nova"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49807238987574,
+          -16.937344375652117
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LAURO BIRINDIBA",
+      "osm_names": [
+        "Rua José da Silva Veiga",
+        "Rua Nova",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49745222493251,
+          -16.935426894745788
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TOME DE SOUSA",
+      "osm_names": [
+        "Rua São José",
+        "Rua Tomé de Souza"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49759005404441,
+          -16.93455564699305
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TOME DE SOUSA",
+      "osm_names": [
+        "Rua São José",
+        "Rua Tomé de Souza"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49756035023043,
+          -16.934486399988273
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA LAURO BIRINDIBA",
+      "osm_names": [
+        "Rua José da Silva Veiga",
+        "Rua Nova",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49741051462084,
+          -16.935490851884207
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA NOVA ALEGRIA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua José da Silva Veiga",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.497031168565854,
+          -16.93558719604626
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA NOVA ALEGRIA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua José da Silva Veiga",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.4969326420777,
+          -16.935478949668205
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz",
+        "Rua Camilo Nunes",
+        "Rua Tamandaré"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.501601794303966,
+          -16.93300503542766
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz",
+        "Rua Camilo Nunes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50209287469999,
+          -16.932766886578037
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.502477801824476,
+          -16.933133408745174
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz",
+        "Rua Camilo Nunes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.502542450840295,
+          -16.933648619640973
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz",
+        "Rua Camilo Nunes",
+        "Rua Tamandaré"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50166339016839,
+          -16.933027707751542
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz",
+        "Rua Camilo Nunes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50214927982318,
+          -16.933720049470505
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz",
+        "Rua Camilo Nunes",
+        "Rua Tamandaré"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50211870023683,
+          -16.933834293880178
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PALMEIRAS",
+      "osm_names": [
+        "Rua Floresta",
+        "Rua Tamandaré",
+        "Rua das Palmeiras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.502266848535484,
+          -16.935466887067765
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz",
+        "Rua Camilo Nunes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50218996451418,
+          -16.933257902110135
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz",
+        "Rua Camilo Nunes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50251364867459,
+          -16.933587434422424
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.502434272585994,
+          -16.93313796586655
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA MATRIZ",
+      "osm_names": [
+        "Praça da Matriz",
+        "Rua Camilo Nunes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50210131477005,
+          -16.93281384100323
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Quinze de Novembro",
+        "Rua Tiradentes",
+        "Travessa Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50056232212075,
+          -16.934680556073534
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 7 DE SETEMBRO",
+      "osm_names": [
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50085291067283,
+          -16.93455489842353
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE GETULIO VARGAS",
+      "osm_names": [
+        "Rua Campo Novo",
+        "Rua Presidente Getúlio",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.499183462883344,
+          -16.93399703396464
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA",
+      "osm_names": [
+        "Rua Presidente Getúlio",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.499545990984444,
+          -16.93433015812905
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRUDENTE DE MORAIS",
+      "osm_names": [
+        "Rua Campo Novo",
+        "Rua José da Silva Veiga",
+        "Rua Prudente de Moraes",
+        "Rua Rui Barbosa",
+        "Rua Tomé de Souza"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49876230772698,
+          -16.934125040224732
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA",
+      "osm_names": [
+        "Rua José da Silva Veiga",
+        "Rua Presidente Getúlio",
+        "Rua Prudente de Moraes",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.499125101626284,
+          -16.934503540925167
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE GETULIO VARGAS",
+      "osm_names": [
+        "Rua Campo Novo",
+        "Rua Presidente Getúlio",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49913016709396,
+          -16.934026660563653
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA",
+      "osm_names": [
+        "Rua José da Silva Veiga",
+        "Rua Presidente Getúlio",
+        "Rua Prudente de Moraes",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49914613292201,
+          -16.934566913425115
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRUDENTE DE MORAIS",
+      "osm_names": [
+        "Rua José da Silva Veiga",
+        "Rua Prudente de Moraes",
+        "Rua Rui Barbosa",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49904312671039,
+          -16.93483500092325
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE GETULIO VARGAS",
+      "osm_names": [
+        "Rua Presidente Getúlio",
+        "Rua Rui Barbosa",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49940131736577,
+          -16.934693185171405
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRUDENTE DE MORAIS",
+      "osm_names": [
+        "Rua Prudente de Moraes",
+        "Rua Quinze de Novembro",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.499216059908,
+          -16.93529674522299
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE GETULIO VARGAS",
+      "osm_names": [
+        "Rua Presidente Getúlio",
+        "Rua Quinze de Novembro",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49956708986875,
+          -16.935136066020558
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE GETULIO VARGAS",
+      "osm_names": [
+        "Rua Presidente Getúlio",
+        "Rua Quinze de Novembro",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.499624981063846,
+          -16.93511835767348
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA",
+      "osm_names": [
+        "Rua Presidente Getúlio",
+        "Rua Rui Barbosa"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49955256566205,
+          -16.93439937841022
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRESIDENTE GETULIO VARGAS",
+      "osm_names": [
+        "Rua Presidente Getúlio",
+        "Rua Rui Barbosa",
+        "Rua Tiradentes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.49946202256808,
+          -16.934661998870364
+        ]
+      }
+    },
+    {
+      "ibge_name": "TRAVESSA 15 DE NOVEMBRO",
+      "osm_names": [
+        "Rua Quinze de Novembro",
+        "Rua Tiradentes",
+        "Travessa Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.50051396272256,
+          -16.934712500322934
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.47742138647464,
+          -16.989543614895428
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.47754664794313,
+          -16.989529269531868
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.47765875741393,
+          -16.9890152066653
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.47689504420731,
+          -16.989055799314396
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.477668389890745,
+          -16.98896154026349
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.47772205647621,
+          -16.988473038198926
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.47709732519027,
+          -16.988543216562384
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.4768327308374,
+          -16.989052400410806
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.47654397067832,
+          -16.98866014325814
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.47711698939109,
+          -16.98834604191029
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.477192273270056,
+          -16.98805815500446
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA SETE DE SETEMBRO",
+      "osm_names": [
+        "A"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.477734441046664,
+          -16.988415243557508
+        ]
+      }
+    },
+    {
+      "ibge_name": "AVENIDA OSCAR CARDOSO",
+      "osm_names": [
+        "Avenida Sete de Setembro",
+        "Praça Jerônimo Campos Maluf",
+        "Rua da Ponte",
+        "Travessa São Geraldo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.16913923760519,
+          -17.186448424425716
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA JOTA PIRES",
+      "osm_names": [
+        "Rua Horácio Amaral",
+        "Rua do Cimeterio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.16597384662844,
+          -17.1870201190236
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA JOTA PIRES",
+      "osm_names": [
+        "Avenida Oscar Cardoso",
+        "Praça Jerônimo Campos Maluf",
+        "Rua Horácio Amaral"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.16643082626099,
+          -17.186842583350796
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA JOTA PIRES",
+      "osm_names": [
+        "Avenida Oscar Cardoso",
+        "Praça Jerônimo Campos Maluf",
+        "Rua Horácio Amaral"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.1664448037499,
+          -17.18689536917967
+        ]
+      }
+    },
+    {
+      "ibge_name": "PRACA JOTA PIRES",
+      "osm_names": [
+        "Rua Horácio Amaral",
+        "Rua do Cimeterio"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.16609169219331,
+          -17.18709219960156
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA 2",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Maquina",
+        "Rua da Maquina"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.1773030828494,
+          -17.086479824758722
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA 2",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Maquina",
+        "Rua da Maquina"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.1772424961814,
+          -17.086444683262773
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA MAQUINA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Principal",
+        "Rua das Pedras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.17652198266482,
+          -17.086702018050413
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DAS PEDREIRA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua João Lopes de Ângelo",
+        "Rua Maquina",
+        "Rua da Maquina",
+        "Rua das Pedras",
+        "Rua das Pedreiras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.17720849909512,
+          -17.08597935870845
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SANTA TEREZINHA",
+      "osm_names": [
+        "Rua Bem Vindo",
+        "Rua Santa Teresinha",
+        "Rua das Pedreiras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.17728155383617,
+          -17.084902120691726
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DAS PEDREIRA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua João Lopes de Ângelo",
+        "Rua Santa Teresinha",
+        "Rua das Pedras",
+        "Rua das Pedreiras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.17713033548604,
+          -17.085281917266986
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DAS PEDREIRA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua João Lopes de Ângelo",
+        "Rua Santa Teresinha",
+        "Rua das Pedras",
+        "Rua das Pedreiras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.177065874492875,
+          -17.085239391673706
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SANTA TEREZINHA",
+      "osm_names": [
+        "Rua Principal",
+        "Rua Santa Teresinha",
+        "Rua das Pedras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.176457798794715,
+          -17.084903821315873
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DAS PEDREIRA",
+      "osm_names": [
+        "Rua Principal",
+        "Rua Santa Teresinha"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.176996687432045,
+          -17.084566267052775
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SANTA TEREZINHA",
+      "osm_names": [
+        "Rua Santa Teresinha",
+        "Rua das Pedras",
+        "Rua das Pedreiras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.176832466100784,
+          -17.084751276376394
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SANTA TEREZINHA",
+      "osm_names": [
+        "Rua Bem Vindo",
+        "Rua Santa Teresinha",
+        "Rua das Pedreiras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.17728387369211,
+          -17.084854591290377
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DAS PEDREIRA",
+      "osm_names": [
+        "Rua Principal",
+        "Rua Santa Teresinha",
+        "Rua das Pedreiras"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.177072609911356,
+          -17.084591566305775
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DO CAMPO 1",
+      "osm_names": [
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.28711322201392,
+          -17.077123863692435
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA FRENTE DO CAMPO",
+      "osm_names": [
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.2867496356512,
+          -17.07755532372757
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues",
+        "Rua Vinte e Um de Abril",
+        "Rua da Igreja",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.286508894187044,
+          -17.07853509921398
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA IGREJA CATOLICA",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.285980220434965,
+          -17.07869395954636
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues",
+        "Rua da Igreja",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.28617613136606,
+          -17.07709670300421
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA FRENTE DO CAMPO",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.28666986714721,
+          -17.077089097050912
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA IGREJA CATOLICA",
+      "osm_names": [
+        "Rua Ana Rodrigues",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.28590490720283,
+          -17.078506068750674
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA IGREJA CATOLICA",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.28617887809603,
+          -17.078657409048528
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA IGREJA CATOLICA",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.28616552773181,
+          -17.078388881758315
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA IGREJA CRISTA DO BRASIL",
+      "osm_names": [
+        "Rua Ana Rodrigues",
+        "Rua da Igreja"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.285939480318845,
+          -17.078109217451644
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA IGREJA CATOLICA",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.286157972610944,
+          -17.078349339789728
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues",
+        "Rua da Igreja",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.286366107096626,
+          -17.078139897809105
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA CRISTA DO BRASIL 2",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues",
+        "Rua da Igreja",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.286145323647396,
+          -17.07791971678127
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA IGREJA CRISTA DO BRASIL",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues",
+        "Rua da Igreja"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.286041958298085,
+          -17.07750237957452
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA CRISTA DO BRASIL 2",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues",
+        "Rua da Igreja",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.28614494634833,
+          -17.077866171533326
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues",
+        "Rua da Igreja",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.286237115645285,
+          -17.077534512078003
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA IGREJA CRISTA DO BRASIL",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua Ana Rodrigues",
+        "Rua da Igreja"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.285962549418294,
+          -17.077700695099782
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRACA DA IGREJA CATOLICA",
+      "osm_names": [
+        "Rua Ana Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.2857326252961,
+          -17.078283245846283
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DA IGREJA CATOLICA",
+      "osm_names": [
+        "Rua Ana Rodrigues",
+        "Rua Vinte e Um de Abril"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.285340011562305,
+          -17.078701936700302
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua da Farinheira",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.287024901801395,
+          -17.07616141276174
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA FRENTE DO CAMPO",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.286703563102314,
+          -17.07652252351905
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA PRINCIPAL",
+      "osm_names": [
+        "Avenida Dezenove de Março",
+        "Rua da Farinheira"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.287713254842764,
+          -17.07573879803665
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA FUNDO DO CAMPO",
+      "osm_names": [
+        "Rua da Farinheira",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.28784137794193,
+          -17.076259906606687
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA",
+      "osm_names": [
+        "Rua Carijós",
+        "Rua Nova",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.388579367860736,
+          -17.00592986758801
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEOFILO OTONI",
+      "osm_names": [
+        "Rua Carijós",
+        "Rua Dolirio Rodrigues",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.388602189482164,
+          -17.005477287095744
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Dolirio Rodrigues",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38899623901325,
+          -17.00522094874709
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SETE DE SETEMBRO",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Dolirio Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.388984255655664,
+          -17.004842268827307
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEOFILO OTONI",
+      "osm_names": [
+        "Rua Carijós",
+        "Rua Dolirio Rodrigues",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38864615547403,
+          -17.00541097724855
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ALTA VISTA",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Presidente de Morais"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38994425714035,
+          -17.005464353265218
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SETE DE SETEMBRO",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Dolirio Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38962900446596,
+          -17.00507152292591
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Dolirio Rodrigues",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38906551700366,
+          -17.005258021645318
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEOFILO OTONI",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38937286396785,
+          -17.00567553265228
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA NOVA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Sete de Setembro",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38822662113139,
+          -17.00329056284322
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOZA",
+      "osm_names": [
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38910783404432,
+          -17.00305282523784
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOZA",
+      "osm_names": [
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.389149973762684,
+          -17.003117307380705
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DO CAMPO",
+      "osm_names": [
+        "Rodovia Bahia Minas",
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38907811213561,
+          -17.00334593045784
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOZA",
+      "osm_names": [
+        "Rodovia Bahia Minas",
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.388780024171744,
+          -17.003597851104548
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA DO CAMPO",
+      "osm_names": [
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38869879202835,
+          -17.003200507965015
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA NOVA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Sete de Setembro",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38829966864057,
+          -17.003311892294523
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEOFILO OTONI",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.389356986246156,
+          -17.005724699941734
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 25 DE MARCO",
+      "osm_names": [
+        "Estrada Santa Rita a Itanhém",
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Nova",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38899647409149,
+          -17.006058866233044
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA 25 DE MARCO",
+      "osm_names": [
+        "Estrada Santa Rita a Itanhém",
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Nova",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.388926713590905,
+          -17.00603081818325
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA",
+      "osm_names": [
+        "Rua Carijós",
+        "Rua Nova",
+        "Rua Presidente de Morais",
+        "Rua São José",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38863698784262,
+          -17.005958326295584
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SETE DE SETEMBRO",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Dolirio Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38900488991997,
+          -17.004786986316553
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BELA VISTA",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Carijós",
+        "Rua Dolirio Rodrigues",
+        "Rua Teixeira de Freitas",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38924231185138,
+          -17.00461930716112
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOZA",
+      "osm_names": [
+        "Rodovia Bahia Minas",
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38883317275769,
+          -17.003639133352138
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JOAQUIM ALVES",
+      "osm_names": [
+        "Rua Antônio Mesquita",
+        "Rua Bahia Minas",
+        "Rua Joaquim Brito",
+        "Rua dos Imigrantes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3910069152599,
+          -17.00425672877009
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JOAQUIM ALVES",
+      "osm_names": [
+        "Rua Antônio Mesquita",
+        "Rua Bahia Minas",
+        "Rua Joaquim Brito"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3907533039042,
+          -17.004270141477964
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JOAQUIM ALVES",
+      "osm_names": [
+        "Rua Bahia Minas",
+        "Rua Joaquim Brito",
+        "Rua dos Imigrantes"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.391182154623905,
+          -17.00405322405238
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA JOAQUIM ALVES",
+      "osm_names": [
+        "Rua Antônio Mesquita",
+        "Rua Bahia Minas",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.39046706298704,
+          -17.004529304727427
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ALTA VISTA",
+      "osm_names": [
+        "Estrada Santa Rita a Itanhém",
+        "Rua Bahia Minas",
+        "Rua Nova",
+        "Rua Presidente de Morais",
+        "Rua do Campo"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.389135473556706,
+          -17.006549346454076
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA NOVA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dolirio Rodrigues",
+        "Rua Sete de Setembro",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38798470969383,
+          -17.00382178133422
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOSA",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Quinze de Novembro",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.388447661534364,
+          -17.004123047332218
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ILHEUS",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dolirio Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.387505302029105,
+          -17.003544321282718
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA NOVA",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dolirio Rodrigues",
+        "Rua Sete de Setembro",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38792030574239,
+          -17.003785391384152
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEOFILO OTONI",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Sete de Setembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.3870363785429,
+          -17.004772839989613
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA NOVA",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Sete de Setembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38751043889373,
+          -17.004468070565345
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ILHEUS",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dolirio Rodrigues",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38707763085893,
+          -17.00423828269433
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA NOVA",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Sete de Setembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38756649134728,
+          -17.004500272967586
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEOFILO OTONI",
+      "osm_names": [
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38758699781054,
+          -17.005005312185435
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOSA",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Quinze de Novembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38806876689135,
+          -17.00475492444047
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEOFILO OTONI",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Quinze de Novembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38815666750231,
+          -17.005218611079027
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SETE DE SETEMBRO",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38855701030237,
+          -17.004570066873466
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOSA",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Quinze de Novembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.388139452809675,
+          -17.00478199193097
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEOFILO OTONI",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Quinze de Novembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38810217975366,
+          -17.005293579778783
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOSA",
+      "osm_names": [
+        "Rua Nova",
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38769241249902,
+          -17.005518306268648
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SAO JOSE",
+      "osm_names": [
+        "Rua Nova",
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.387202861721754,
+          -17.00564851035791
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOSA",
+      "osm_names": [
+        "Rua Nova",
+        "Rua Quinze de Novembro",
+        "Rua Sete de Setembro",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38762452718103,
+          -17.00548473911263
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BOM SOSSEGO",
+      "osm_names": [
+        "Rua Maravilhosa",
+        "Rua Sete de Setembro",
+        "Rua Teofilo Otoni"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.386419794372074,
+          -17.005750831725756
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ILHEUS",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Nova",
+        "Rua São José",
+        "Rua Teofilo Otoni",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38654314214033,
+          -17.004953291449567
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA TEOFILO OTONI",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38653745628521,
+          -17.004639353221194
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ILHEUS",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dolirio Rodrigues",
+        "Rua do Boiadeiro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38701097208087,
+          -17.004210259550735
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ILHEUS",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Dolirio Rodrigues"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38744928765412,
+          -17.003523872724752
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA MARAVILHOSA",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Quinze de Novembro",
+        "Rua Teixeira de Freitas"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38850091884161,
+          -17.004161461082944
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA SETE DE SETEMBRO",
+      "osm_names": [
+        "Rua Dolirio Rodrigues",
+        "Rua Quinze de Novembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38857809980933,
+          -17.004507783367096
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA NOVA",
+      "osm_names": [
+        "Rua Maravilhosa",
+        "Rua Sete de Setembro"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38649920095697,
+          -17.006130406773643
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA BOM SOSSEGO",
+      "osm_names": [
+        "Rua Maravilhosa",
+        "Rua Sete de Setembro",
+        "Rua Teofilo Otoni"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38636869767478,
+          -17.005782030717228
+        ]
+      }
+    },
+    {
+      "ibge_name": "RUA ILHEUS",
+      "osm_names": [
+        "Rua Bela Vista",
+        "Rua Maravilhosa",
+        "Rua Nova",
+        "Rua São José",
+        "Rua Teofilo Otoni"
+      ],
+      "position": {
+        "type": "Point",
+        "coordinates": [
+          -40.38624061087777,
+          -17.005435620578442
+        ]
+      }
+    }
+  ],
+  "warning": "Faces de quadra são referências de endereçamento, não eixos de vias. Dados de 2022; não substituem nomes existentes nem são usados para roteamento."
+}
