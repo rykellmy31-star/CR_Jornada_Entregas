@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.52';
+const SW_VERSION = '2.4.53';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,21 +19,23 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.52',
-  '/app.js?v=2.4.52',
-  '/js/client-home.js?v=2.4.52',
-  '/js/portals.js?v=2.4.52',
-  '/js/storefront.js?v=2.4.52',
-  '/js/tracking-motion.js?v=2.4.52',
+  '/styles.css?v=2.4.53',
+  '/app.js?v=2.4.53',
+  '/js/client-home.js?v=2.4.53',
+  '/js/portals.js?v=2.4.53',
+  '/js/storefront.js?v=2.4.53',
+  '/js/tracking-motion.js?v=2.4.53',
   '/icons/courier-motorcycle-3d.svg',
-  '/js/wallet.js?v=2.4.52',
+  '/js/wallet.js?v=2.4.53',
+  '/js/feedback.js?v=2.4.53',
+  '/js/feedback-form.js?v=2.4.53',
   '/icons/storefront-hero.svg',
   '/manifest-admin.webmanifest',
   '/manifest-entregador.webmanifest',
   '/manifest-empresa.webmanifest',
-  '/js/private-clients.js?v=2.4.52',
-  '/js/couriers.js?v=2.4.52',
-  '/js/courier-map.js?v=2.4.52',
+  '/js/private-clients.js?v=2.4.53',
+  '/js/couriers.js?v=2.4.53',
+  '/js/courier-map.js?v=2.4.53',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -41,16 +43,16 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
-  '/vendor/regional-map/renderer.js?v=2.4.52',
-  '/js/regional-basemap.js?v=2.4.52',
-  '/js/street-names.js?v=2.4.52',
-  '/js/street-overlay.js?v=2.4.52',
-  '/js/local-address.js?v=2.4.52',
-  '/js/address-search.js?v=2.4.52',
+  '/vendor/regional-map/renderer.js?v=2.4.53',
+  '/js/regional-basemap.js?v=2.4.53',
+  '/js/street-names.js?v=2.4.53',
+  '/js/street-overlay.js?v=2.4.53',
+  '/js/local-address.js?v=2.4.53',
+  '/js/address-search.js?v=2.4.53',
   '/maps/cnefe-itanhem.json?v=20240520',
-  '/js/maps-ui.js?v=2.4.52',
-  '/js/admin-streets.js?v=2.4.52',
-  '/js/admin-learned-addresses.js?v=2.4.52',
+  '/js/maps-ui.js?v=2.4.53',
+  '/js/admin-streets.js?v=2.4.53',
+  '/js/admin-learned-addresses.js?v=2.4.53',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];

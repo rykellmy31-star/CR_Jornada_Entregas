@@ -1,3 +1,4 @@
+import {publicFeedbackRoute,adminFeedbackRoute} from './feedback.js';
 import {walletRoute,walletWebhook} from './wallet.js';
 import { socialPreview } from './social-preview.js';
 import {adminObservations,reviewObservation} from './address-learning.js';
@@ -655,6 +656,7 @@ export async function handleApiRequest(request, env) {
 
   if(path==='/api/maps/street-names'&&method==='GET')return jsonResponse(await streetNames(db));
   if(path==='/api/maps/street-edits'&&method==='GET')return jsonResponse(await streetFeatures(db));
+  if(path==='/api/public/feedback')return publicFeedbackRoute(db,{method,body,ip:clientIp});
   if(path.startsWith('/api/guest/'))return guestRoute(db,{path,method,body,origin:url.origin,ip:clientIp,onOfferChange});
   if(path==='/api/auth/register-client' && method==='POST')return registerPrivate(db,body,clientIp);
   // Webhook da Evolution API (público, autenticado por token secreto da instância)
@@ -912,6 +914,7 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ user: currentUser });
   }
 
+  if(/^\/api\/admin\/feedback(?:\/|$)/.test(path))return adminFeedbackRoute(db,{path,method,body,user:currentUser,params:url.searchParams});
   if(/^\/api\/(?:admin|private)\/wallet(?:\/|$)/.test(path)){
     try{return await walletRoute(db,{path,method,body,user:currentUser,env,origin:url.origin})}catch(e){if(e.message==='Valor inválido.')return jsonResponse({error:e.message},400);console.error('wallet route failure');return jsonResponse({error:'Não foi possível concluir a operação da carteira.'},503)}
   }
