@@ -53,14 +53,14 @@ async function renderClient(root){
  const draw=()=>{const term=root.querySelector('#shop-search').value.toLowerCase(),target=root.querySelector('#shop-stores');target.innerHTML=stores.filter(s=>(s.name+' '+s.category).toLowerCase().includes(term)).map(s=>'<button class="shop-store" data-open-store="'+s.id+'">'+image(s.photo,s.name)+'<strong>'+esc(s.name)+'</strong><small>'+esc(s.category)+'</small><small>'+esc(s.hours||'Consulte horário')+'</small></button>').join('')||'<p>Nenhum estabelecimento disponível.</p>';target.querySelectorAll('[data-open-store]').forEach(b=>b.onclick=()=>catalog(root,Number(b.dataset.openStore)).catch(e=>toast(e.message,'error')))};
  root.querySelector('#shop-search').oninput=draw;draw();
 }
-async function catalog(root,id){
+async function catalog(root,id,previousCart=null){
  const {store,products}=await api(base+'/stores/'+id);if(!root.isConnected)return;
- const cart=new Map();
+ const cart=previousCart||new Map();
  root.innerHTML=card(esc(store.name),'<button id="shop-back" class="btn btn-outline">← Estabelecimentos</button><p>'+esc(store.street)+', '+esc(store.number)+' · '+esc(store.hours)+'</p><input id="shop-product-search" class="form-input" placeholder="Buscar produtos ou categoria"><div id="shop-catalog"></div><div class="shop-cart"><strong id="shop-subtotal"></strong><button id="shop-checkout" class="btn btn-accent">Ver carrinho</button></div>');
  root.querySelector('#shop-back').onclick=()=>renderClient(root);
  const subtotal=()=>products.reduce((sum,p)=>sum+p.price_cents*(cart.get(p.id)||0),0);
  const draw=()=>{const t=root.querySelector('#shop-product-search').value.toLowerCase(),box=root.querySelector('#shop-catalog');box.innerHTML=products.filter(p=>(p.name+' '+p.category+' '+p.description).toLowerCase().includes(t)).map(p=>'<article class="shop-line">'+image(p.photo,p.name)+'<div><strong>'+esc(p.name)+'</strong><small>'+esc(p.category)+'</small><p>'+esc(p.description)+'</p><strong>'+cash(p.price_cents)+'</strong></div><div class="shop-qty"><button class="btn btn-outline btn-sm" data-minus="'+p.id+'" aria-label="Remover unidade">−</button><span>'+Number(cart.get(p.id)||0)+'</span><button class="btn btn-accent btn-sm" data-plus="'+p.id+'" aria-label="Adicionar unidade">+</button></div></article>').join('')||'<p>Nenhum produto disponível.</p>';box.querySelectorAll('[data-minus],[data-plus]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.minus??b.dataset.plus);cart.set(i,Math.max(0,Math.min(99,(cart.get(i)||0)+(b.dataset.plus?1:-1))));draw()});root.querySelector('#shop-subtotal').textContent='Produtos: '+cash(subtotal());root.querySelector('#shop-checkout').disabled=!subtotal();};
- root.querySelector('#shop-product-search').oninput=draw;root.querySelector('#shop-checkout').onclick=()=>checkout(root,store,products,cart,()=>catalog(root,id)).catch(e=>toast(e.message,'error'));draw();
+ root.querySelector('#shop-product-search').oninput=draw;root.querySelector('#shop-checkout').onclick=()=>checkout(root,store,products,cart,()=>catalog(root,id,cart)).catch(e=>toast(e.message,'error'));draw();
 }
 async function checkout(root,store,products,cart,back){
  await ensureMaps();if(!root.isConnected)return;
