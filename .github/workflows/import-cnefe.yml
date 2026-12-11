@@ -1,0 +1,23 @@
+name: Importar endereços numerados oficiais
+on:
+  push:
+    branches: [mapa-cnefe-enderecos]
+    paths: ['scripts/import-cnefe.py','.github/workflows/import-cnefe.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          curl -fL --retry 2 --max-time 60 'https://ftp.ibge.gov.br/Cadastro_Nacional_de_Enderecos_para_Fins_Estatisticos/Censo_Demografico_2022/Arquivos_CNEFE/CSV/Municipio/29_BA/2916005_ITANHEM.zip' -o /tmp/cnefe.zip
+          python scripts/import-cnefe.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/maps/cnefe-itanhem.json
+          git commit -m "Endereços numerados IBGE Itanhém, sem atributos pessoais"
+          git push origin HEAD:mapa-cnefe-enderecos
