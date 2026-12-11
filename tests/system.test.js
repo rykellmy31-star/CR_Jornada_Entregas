@@ -2526,3 +2526,55 @@ test('Desempenho: módulos sob demanda, reuso de importação e polling sem sobr
  assert.ok(sw.indexOf("url.pathname.startsWith('/api/')")<sw.indexOf('const versionedAsset'));
  assert.match(sw,/url\.searchParams\.get\('v'\)===SW_VERSION/);assert.match(sw,/if\(hit\)return hit/);
 });
+
+
+test('Modo Compra: desligado por padrão, catálogo, taxas, pagamento confirmado, despacho e conferência',async()=>{
+ const {shoppingTotals,shoppingCanCollect,courierShoppingUpdate}=await import('../src/backend/shopping.js');
+ assert.equal(shoppingTotals(10000,{fee_mode:'PERCENT',fee_value:500,minimum_cents:0,courier_cents:800},700).total_cents,11200);
+ assert.equal(shoppingTotals(1000,{fee_mode:'PERCENT',fee_value:500,minimum_cents:300,courier_cents:800},400).service_cents,300);
+ assert.equal(shoppingTotals(10000,{fee_mode:'FREE',fee_value:500,minimum_cents:300,courier_cents:800},400).service_cents,0);
+ const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+ const call=async(method,p,body,token)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),{DB:local});return {status:r.status,data:await r.json()}};
+ const admin='/api/admin/shopping',base='/api/private/shopping';
+ try{
+ const adm=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'admshop',password:'SenhaForte#2026'});const at=adm.data.token;
+ assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:7,max_km:4}},at)).status,200);
+ const client=await call('POST','/api/auth/register-client',{name:'Cliente',phone:'73999991119',password:'SenhaForte#2026'});assert.equal(client.status,201);
+ const login=await call('POST','/api/auth/login/cliente',{username:'73999991119',password:'SenhaForte#2026'});const ct=login.data.token;
+ assert.equal((await call('GET',base+'/availability',undefined,ct)).data.enabled,false);
+ assert.equal((await call('GET',base,undefined,ct)).status,403);
+ assert.equal((await call('GET',admin,undefined,ct)).status,403);
+ assert.equal((await call('GET',admin,undefined,at)).data.settings.enabled,0);
+ const shop={name:'Mercado Teste',category:'Mercado',street:'Rua A',number:'12',phone:'73999992233',lat:-17.165,lng:-40.33,enabled:true,fee_mode:null};
+ assert.equal((await call('POST',admin+'/stores',shop,at)).status,200);
+ const id=(await call('GET',admin,undefined,at)).data.stores[0].id;
+ assert.equal((await call('POST',admin+'/products',{store_id:id,name:'Arroz',category:'Alimentos',price_cents:5000,enabled:true},at)).status,200);
+ const product=(await call('GET',admin,undefined,at)).data.products[0].id;
+ assert.equal((await call('GET',base+'/stores/'+id,undefined,ct)).status,403);
+ const cfg={enabled:true,fee_mode:'PERCENT',fee_value:500,minimum_cents:0,courier_cents:800};
+ assert.equal((await call('PUT',admin+'/settings',cfg,at)).status,200);
+ assert.equal((await call('GET',base+'/stores/'+id,undefined,ct)).data.products.length,1);
+ await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url=? WHERE id=1").bind(mockOsrm.url).run();clearMemoryRouteCache();
+ const payload={store_id:id,items:[{id:product,qty:2,price_cents:1}],customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',destLat:-17.17,destLng:-40.33,payment_method:'PIX'};
+ const quote=await call('POST',base+'/quote',payload,ct);assert.equal(quote.status,200,JSON.stringify(quote.data));
+ assert.equal(quote.data.purchase.subtotal_cents,10000);assert.equal(quote.data.purchase.service_cents,500);assert.equal(quote.data.purchase.delivery_cents,700);assert.equal(quote.data.purchase.total_cents,11200);
+ assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).status,409);
+ const requested=await call('POST',base+'/orders',{quote_id:quote.data.quote_id,payment_reference:'PIX TESTE'},ct);assert.equal(requested.status,201,JSON.stringify(requested.data));
+ assert.equal((await call('POST',base+'/orders',{quote_id:quote.data.quote_id,payment_reference:'PIX TESTE'},ct)).data.id,requested.data.id);
+ assert.equal((await local.prepare('SELECT count(*) AS n FROM deliveries').first()).n,0);
+ assert.equal((await call('POST',admin+'/orders/'+requested.data.id,{decision:'release',confirmed:true,reference:'Confirmado'},ct)).status,403);
+ assert.equal((await call('POST',admin+'/orders/'+requested.data.id,{decision:'release',reference:'Confirmado'},at)).status,400);
+ const released=await call('POST',admin+'/orders/'+requested.data.id,{decision:'release',confirmed:true,reference:'Confirmado'},at);assert.equal(released.status,201,JSON.stringify(released.data));
+ const did=released.data.delivery.id;
+ assert.equal((await local.prepare('SELECT final_delivery_fee FROM deliveries WHERE id=?').bind(did).first()).final_delivery_fee,12);
+ assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders[0].purchase.total_cents,11200);
+ assert.equal((await call('GET',base+'/orders',undefined,ct)).data.orders[0].state,'released');
+ assert.equal(await shoppingCanCollect(local,did),false);
+ assert.equal((await courierShoppingUpdate(local,did,99999,{checklist:{[product]:'found'},actual_cents:10000,receipt_ref:'123'})).status,404);
+ assert.equal((await call('POST',admin+'/orders/'+requested.data.id,{decision:'release',confirmed:true,reference:'Confirmado'},at)).status,409);
+ assert.equal((await call('PUT',admin+'/settings',{...cfg,enabled:false},at)).status,200);
+ assert.equal((await call('GET',base+'/availability',undefined,ct)).data.has_orders,true);
+ assert.equal((await call('POST',base+'/quote',payload,ct)).status,403);
+ assert.equal((await call('GET',base+'/orders',undefined,ct)).data.orders.length,1);
+ }finally{local.close()}
+});

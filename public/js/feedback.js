@@ -1,4 +1,4 @@
-import {formMarkup} from './feedback-form.js?v=2.4.54';
+import {formMarkup} from './feedback-form.js?v=2.4.55';
 import {api,esc,toast,modal,closeModal,dateTimeBR} from './core.js';
 const labels=['Muito ruim','Ruim','Regular','Bom','Excelente'];
 const stars=n=>'★'.repeat(Number(n)||0)+'☆'.repeat(5-(Number(n)||0));

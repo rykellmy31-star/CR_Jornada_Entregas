@@ -1,3 +1,4 @@
+import {shoppingEnabled,shoppingTotals,shoppingByDeliveries,shoppingReady} from './shopping.js';
 import {submitDeliveryFeedback,reviewedDeliveryIds} from './feedback.js';
 import {walletInfo} from './wallet.js';
 import {learnedSearch} from './address-learning.js';
@@ -181,6 +182,7 @@ async function boostInfo(db,d,policy){
  return {boost_available:d.status==='AGUARDANDO_ATENDIMENTO'&&elapsed>=p.boost_after_minutes*60000,suggested_bonus:p.suggested_bonus,custom_bonus:!!p.custom_bonus,boost_after_minutes:p.boost_after_minutes};
 }
 async function boostPrivateOrder(db,id,userId,body,origin,onOfferChange){
+ if((await shoppingByDeliveries(db,[id])).has(id))return err('Compras possuem valor fechado. Contate o suporte.',409);
  const policy=await dispatchPolicy(db),extra=n(body.extra),expected=n(body.expected_total);
  if(!Number.isFinite(extra)||extra<0.01||extra>100||Math.abs(extra*100-Math.round(extra*100))>1e-7||!Number.isFinite(expected)||expected<0)return err('Informe um valor adicional válido.');
  if(!policy.custom_bonus&&Math.abs(extra-policy.suggested_bonus)>0.0001)return err('Use o valor adicional sugerido.');
@@ -214,7 +216,7 @@ async function cancelPrivateOrder(db,id,userId,name,knownStatus){
  }
  return json({ok:true,status:'CANCELADA'});
 }
-export async function privateRoute(db,{path,method,body,user,origin,guest=false,onOfferChange}){
+export async function privateRoute(db,{path,method,body,user,origin,guest=false,onOfferChange,shoppingQuote=null,shoppingRelease=null}){
  if(path.startsWith('/api/admin/private')){
   if(user.role!=='admin')return err('Acesso negado.',403);
   if(path==='/api/admin/private/initialize'&&method==='POST'){await db.batch(schema.map(s=>db.prepare(s)));return json({ok:true})}
@@ -252,18 +254,19 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
  if(user.role!=='private_client')return err('Acesso negado.',403);
  const c=await cfg(db);if(!c)return err('Módulo indisponível.',503);
  const profile=guest?{approved:true}:await privateProfile(db,user.id);
- if(path==='/api/private/me'&&method==='GET')return json({approved:!!profile.approved,enabled:!!c.enabled,pricing:JSON.parse(c.pricing_json),wallet:await walletInfo(db,user.id)});
+ if(path==='/api/private/me'&&method==='GET')return json({approved:!!profile.approved,enabled:!!c.enabled,pricing:JSON.parse(c.pricing_json),wallet:await walletInfo(db,user.id),shopping_enabled:await shoppingEnabled(db)});
  if(path==='/api/private/orders'&&method==='GET'){
   const list=await all(db,'SELECT d.id,d.order_code,d.status,d.street,d.address_number,d.neighborhood,d.customer_name,d.final_delivery_fee,d.billed_distance_km,d.created_at,d.updated_at,o.pickup_address,o.package_count,o.package_size FROM private_orders o JOIN deliveries d ON d.id=o.delivery_id WHERE o.user_id=? ORDER BY d.id DESC LIMIT 100',user.id);
   const reviewed=await reviewedDeliveryIds(db,list.filter(d=>d.status==='ENTREGUE').map(d=>d.id));
-  const policy=await dispatchPolicy(db);const enriched=await Promise.all(list.map(async d=>({...d,reviewed:reviewed.has(d.id),...await boostInfo(db,d,policy),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d),chat:await chatSummary(db,d,'client')})));return json({orders:enriched});
+  const purchases=await shoppingByDeliveries(db,list.map(d=>d.id));
+  const policy=await dispatchPolicy(db);const enriched=await Promise.all(list.map(async d=>({...d,reviewed:reviewed.has(d.id),purchase:purchases.get(d.id)||null,...await boostInfo(db,d,policy),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d),chat:await chatSummary(db,d,'client')})));return json({orders:enriched});
  }
  const feedback=path.match(/^\/api\/private\/orders\/(\d+)\/feedback$/);
  if(feedback&&method==='POST'){if(!profile?.approved)return err('Acesso negado.',403);return submitDeliveryFeedback(db,Number(feedback[1]),user.id,body)}
  const chat=path.match(/^\/api\/private\/orders\/(\d+)\/chat$/);
  if(chat&&method==='POST'){if(!profile?.approved)return err('Acesso negado.',403);return deliveryChat(db,{id:Number(chat[1]),side:'client',userId:user.id,body});}
  const counter=path.match(/^\/api\/private\/orders\/(\d+)\/counter$/);
- if(counter&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return decideCounter(db,Number(counter[1]),user.id,Number(body.proposal_id),body.decision,body.expected_total)}
+ if(counter&&method==='POST'){if((await shoppingByDeliveries(db,[Number(counter[1])])).has(Number(counter[1])))return err('Compras possuem valor fechado.',409);if(!profile.approved)return err('Acesso negado.',403);return decideCounter(db,Number(counter[1]),user.id,Number(body.proposal_id),body.decision,body.expected_total)}
  const boost=path.match(/^\/api\/private\/orders\/(\d+)\/boost$/);
  if(boost&&method==='POST'){if(!profile.approved)return err('Acesso negado.',403);return boostPrivateOrder(db,Number(boost[1]),user.id,body,origin,onOfferChange)}
  if(!profile.approved||(!c.enabled&&!path.endsWith('/cancel')))return err('Novas solicitações indisponíveis. Contate o administrador.',403);
@@ -296,25 +299,28 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
    const route=await calculateFullStreetRoute(db,{originLat:d.originLat,originLng:d.originLng,destLat:d.destLat,destLng:d.destLng});
    if(!route.ok)return err('Não foi possível calcular a rota real. Tente novamente.',503);
    const price=pricePrivate(p,Number(route.outbound_distance_meters),count,size),id=generateSessionToken();
-   await run(db,"INSERT INTO private_quotes(id,user_id,details_json,expires_at) VALUES(?,?,?,datetime('now','+10 minutes'))",id,user.id,JSON.stringify({d,route,price,pricing:p}));
-   return json({quote_id:id,price,payment_method:d.payment_method,distance_km:price.km,geometry:route.outbound_geometry,expires_minutes:10});
+   let purchase=null;if(shoppingQuote){if(guest||!await shoppingEnabled(db))return err('Modo Compra desativado.',403);purchase={...shoppingQuote,...shoppingTotals(shoppingQuote.subtotal_cents,shoppingQuote,Math.round(price.total*100))};d.package_description='Compra em '+purchase.store.name;price.extras=currency(price.extras+purchase.service_cents/100);price.total=currency((purchase.delivery_cents+purchase.service_cents)/100);}
+   await run(db,"INSERT INTO private_quotes(id,user_id,details_json,expires_at) VALUES(?,?,?,datetime('now','+10 minutes'))",id,user.id,JSON.stringify({d,route,price,pricing:p,...(purchase?{purchase}:{})}));
+   return json({quote_id:id,price,payment_method:d.payment_method,distance_km:price.km,geometry:route.outbound_geometry,expires_minutes:10,...(purchase?{purchase}:{})});
   }catch(e){return err(e.message)}
  }
  if(path==='/api/private/orders'&&method==='POST'){
   const key=str(body.quote_id,100),idem='PRIVATE_'+key;
   const previous=await one(db,'SELECT d.id,d.order_code FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?',idem,user.id);
   if(previous)return json({ok:true,delivery:previous,deduplicated:true,...(guest?{tracking_token:key}:{})});
-  const quote=await one(db,"SELECT * FROM private_quotes WHERE id=? AND user_id=? AND expires_at>datetime('now')",key,user.id);
-  if(!quote)return err('Cotação expirada. Calcule novamente.',409);
-  const {d,route,price,pricing}=JSON.parse(quote.details_json);
+  const quote=shoppingRelease?await one(db,"SELECT details_json FROM shopping_orders WHERE id=? AND quote_id=? AND user_id=? AND state='pending' AND created_at>=datetime('now','-24 hours')",shoppingRelease.id,key,user.id):await one(db,"SELECT * FROM private_quotes WHERE id=? AND user_id=? AND expires_at>datetime('now')",key,user.id);
+  if(!quote)return err('Cotação expirada ou compra já analisada.',409);
+  const {d,route,price,pricing,purchase}=JSON.parse(quote.details_json);
+  if(!!purchase!==!!shoppingRelease||purchase&&!await shoppingEnabled(db))return err('Compra exige confirmação administrativa de pagamento.',409);
   if(!c.group_id)return err('Tarifas não configuradas.',503);
   if(d.payment_method==='CARTEIRA'){const w=await walletInfo(db,user.id);if(guest||!w.enabled||price.total<=0||w.balance_cents<Math.round(price.total*100))return err('Saldo insuficiente ou carteira indisponível.',409);}
-  const code='#P'+generateSalt(8).toUpperCase();
-  const fields=['order_code','pharmacy_id','requested_by_user_id','requested_by_name','customer_name','customer_phone','street','address_number','neighborhood','origin_lat','origin_lng','dest_lat','dest_lng','route_geometry_json','estimated_duration_minutes','routing_provider','payment_method','billing_mode','outbound_distance_meters','calculated_distance_meters','calculated_distance_km','billed_distance_meters','billed_distance_km','applied_rate','additional_fee','minimum_fee','final_delivery_fee','idempotency_key'];
-  const values=[code,c.group_id,user.id,guest?d.pickup_contact:user.name,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.originLat,d.originLng,d.destLat,d.destLng,JSON.stringify(route.outbound_geometry||[]),route.estimated_duration_minutes,route.provider,d.payment_method==='CARTEIRA'?'JA_PAGO':d.payment_method,'FIXED_PER_DELIVERY',route.outbound_distance_meters,route.outbound_distance_meters,price.km,route.outbound_distance_meters,price.km,price.base,price.extras,pricing.minimum,price.total,idem];
-  await db.batch([q(db,'INSERT INTO deliveries('+fields.join(',')+') VALUES('+fields.map(()=>'?').join(',')+') ON CONFLICT(idempotency_key) DO NOTHING',...values),q(db,'INSERT OR IGNORE INTO private_orders(delivery_id,user_id,pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description,price_json) SELECT id,?,?,?,?,?,?,?,?,? FROM deliveries WHERE idempotency_key=?',user.id,d.pickup_address,d.pickup_contact,d.pickup_phone,d.count,d.size,d.weight,d.package_description,JSON.stringify({price,pricing}),idem),q(db,"INSERT INTO delivery_status_history(delivery_id,new_status,changed_by_user_id,changed_by_name,notes) SELECT id,'AGUARDANDO_ATENDIMENTO',?,?,'Pedido particular' FROM deliveries WHERE order_code=?",user.id,user.name,code),q(db,"INSERT INTO internal_notifications(target_role,type,title,message,delivery_id) SELECT 'admin','NOVA_ENTREGA','Nova encomenda particular',?,id FROM deliveries WHERE order_code=?","Coleta e entrega cadastradas. Abra o pedido.",code)]);
+  const code=(purchase?'#C':'#P')+generateSalt(8).toUpperCase();
+  const fields=['order_code','pharmacy_id','requested_by_user_id','requested_by_name','customer_name','customer_phone','street','address_number','neighborhood','origin_lat','origin_lng','dest_lat','dest_lng','route_geometry_json','estimated_duration_minutes','routing_provider','payment_method','billing_mode','outbound_distance_meters','calculated_distance_meters','calculated_distance_km','billed_distance_meters','billed_distance_km','applied_rate','additional_fee','minimum_fee','final_delivery_fee','idempotency_key','merchandise_value'];
+  const values=[code,c.group_id,user.id,guest?d.pickup_contact:user.name,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.originLat,d.originLng,d.destLat,d.destLng,JSON.stringify(route.outbound_geometry||[]),route.estimated_duration_minutes,route.provider,d.payment_method==='CARTEIRA'?'JA_PAGO':d.payment_method,'FIXED_PER_DELIVERY',route.outbound_distance_meters,route.outbound_distance_meters,price.km,route.outbound_distance_meters,price.km,price.base,price.extras,pricing.minimum,price.total,idem,0];
+  const insert=purchase?q(db,'INSERT INTO deliveries('+fields.join(',')+') SELECT '+fields.map(()=>'?').join(',')+" WHERE EXISTS(SELECT 1 FROM shopping_orders WHERE id=? AND quote_id=? AND user_id=? AND state='pending') AND EXISTS(SELECT 1 FROM shopping_settings WHERE enabled=1) ON CONFLICT(idempotency_key) DO NOTHING",...values,shoppingRelease.id,key,user.id):q(db,'INSERT INTO deliveries('+fields.join(',')+') VALUES('+fields.map(()=>'?').join(',')+') ON CONFLICT(idempotency_key) DO NOTHING',...values);
+  await db.batch([insert,q(db,'INSERT OR IGNORE INTO private_orders(delivery_id,user_id,pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description,price_json) SELECT id,?,?,?,?,?,?,?,?,? FROM deliveries WHERE idempotency_key=?',user.id,d.pickup_address,d.pickup_contact,d.pickup_phone,d.count,d.size,d.weight,d.package_description,JSON.stringify({price,pricing,...(purchase?{purchase}: {})}),idem),q(db,"INSERT INTO delivery_status_history(delivery_id,new_status,changed_by_user_id,changed_by_name,notes) SELECT id,'AGUARDANDO_ATENDIMENTO',?,?,'Pedido particular' FROM deliveries WHERE order_code=?",user.id,user.name,code),q(db,"INSERT INTO internal_notifications(target_role,type,title,message,delivery_id) SELECT 'admin','NOVA_ENTREGA','Nova encomenda particular',?,id FROM deliveries WHERE order_code=?","Coleta e entrega cadastradas. Abra o pedido.",code),...(purchase?[q(db,"UPDATE shopping_orders SET state='released',delivery_id=(SELECT id FROM deliveries WHERE idempotency_key=?),reviewed_by=?,reviewed_at=datetime('now'),payment_reference=? WHERE id=? AND state='pending' AND EXISTS(SELECT 1 FROM deliveries WHERE idempotency_key=?)",idem,shoppingRelease.adminId,shoppingRelease.reference,shoppingRelease.id,idem)]:[])]);
   const created=await one(db,'SELECT d.id,d.order_code FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?',idem,user.id);
-  if(!created)return err('Não foi possível registrar a entrega.',500);
+  if(!created)return err('Não foi possível registrar a entrega ou a compra mudou de situação.',409);
   if(created.order_code===code){
    const url='/admin?deliveryId='+created.id;
    try{const api=await one(db,'SELECT admin_whatsapp_number FROM api_configurations WHERE id=1');if(api?.admin_whatsapp_number)await enqueueWhatsAppNotification(db,{idempotencyKey:'NEW_DELIVERY_'+created.id,deliveryId:created.id,notificationType:'NOVA_ENTREGA',recipientNumber:api.admin_whatsapp_number,messageBody:'📦 Nova encomenda particular '+code+' · R$ '+price.total.toFixed(2)+'\n'+origin+url});await sendPushToAudience(db,{audience:{role:'admin'},notificationType:'NOVA_ENTREGA',deliveryId:created.id,payload:{title:'Nova encomenda '+code,body:'Toque para acompanhar.',url,deliveryId:created.id}})}catch(e){console.error('private notify',e.message)}

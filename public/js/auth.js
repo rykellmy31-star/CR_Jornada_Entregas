@@ -3,9 +3,9 @@
 // =============================================================================
 
 import { api, esc, setToken, state, toast } from './core.js';
-import {currentPortal,acceptsRole} from './portals.js?v=2.4.54';
-import {ensureMaps} from './performance.js?v=2.4.54';
-const guestModule=()=>Promise.all([import('./private-clients.js?v=2.4.54'),ensureMaps()]).then(([m])=>m);
+import {currentPortal,acceptsRole} from './portals.js?v=2.4.55';
+import {ensureMaps} from './performance.js?v=2.4.55';
+const guestModule=()=>Promise.all([import('./private-clients.js?v=2.4.55'),ensureMaps()]).then(([m])=>m);
 const renderGuestRequest=(...args)=>guestModule().then(m=>m.renderGuestRequest(...args)).catch(e=>toast(e.message,'error'));
 const renderGuestTracking=(...args)=>guestModule().then(m=>m.renderGuestTracking(...args)).catch(e=>toast(e.message,'error'));
 

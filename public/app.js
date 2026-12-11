@@ -3,29 +3,30 @@
 // Painel Administrativo do Proprietário + Painel Operacional das Farmácias
 // =============================================================================
 
-import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight} from './js/performance.js?v=2.4.54';
-const renderAuth=(...args)=>import('./js/auth.js?v=2.4.54').then(m=>m.renderAuth(...args));
-import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.54';
+import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight} from './js/performance.js?v=2.4.55';
+const renderAuth=(...args)=>import('./js/auth.js?v=2.4.55').then(m=>m.renderAuth(...args));
+import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.55';
 import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR, dateBR } from './js/core.js';
 
-const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.54'));
-const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.54'),ensureMaps);
-const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.54'),ensureMaps);
-const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.54'));
-const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.54'));
-const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.54'));
-const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.54'));
-const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.54'));
-const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.54'));
-const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.54'),ensureQr);
-const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.54'),ensureMaps);
-const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.54'));
-const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.54'));
-const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.54'),options=>state.user?.role==='courier'&&options?.view!=='history'&&options?.view!=='notifications'?ensureMaps():Promise.resolve());
-const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.54'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
-const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.54'));
-const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.54'));
-const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
+const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.55'));
+const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.55'),ensureMaps);
+const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.55'),ensureMaps);
+const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.55'));
+const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.55'));
+const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.55'));
+const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.55'));
+const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.55'));
+const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.55'));
+const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.55'),ensureQr);
+const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.55'),ensureMaps);
+const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.55'));
+const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.55'));
+const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.55'),options=>state.user?.role==='courier'&&options?.view!=='history'&&options?.view!=='notifications'?ensureMaps():Promise.resolve());
+const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.55'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
+const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.55'));
+const shopping=lazyFeature(()=>import('./js/shopping.js?v=2.4.55'));
+const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.55'));
+const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-shopping',label:'Modo Compra',icon:'🛒',module:shopping,hiddenFromNav:true},{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
 const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
 const ADMIN_TABS = [
@@ -37,6 +38,7 @@ const ADMIN_TABS = [
   { id: 'contracts', label: 'Contratos', icon: '📄', module: contracts },
   { id: 'financial', label: 'Financeiro', icon: '💰', module: financial },
   { id: 'wallet-admin', label: 'Carteiras', icon: '💳', module: wallet },
+  { id: 'shopping-admin', label: 'Modo Compra', icon: '🛒', module: shopping },
   { id: 'feedback-admin', label: 'Avaliações e Sugestões', icon: '⭐', module: feedback },
   { id: 'closings', label: 'Fechamento financeiro', icon: '🧾', module: closings },
   { id: 'motorcycle', label: 'Minha motocicleta', icon: '🏍️', module: motorcycle },
@@ -55,7 +57,7 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.54';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.55';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
 
 const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
@@ -94,7 +96,7 @@ function currentTab() {
 // -----------------------------------------------------------------------------
 function renderShell() {
   const isAdmin = state.user.role === 'admin';
-  const navItems = tabs()
+  const navItems = tabs().filter(t=>!t.hiddenFromNav)
     .map(
       (t) => `<button class="nav-item ${t.id === state.tab ? 'active' : ''}" data-tab="${t.id}">
         <span class="nav-item-left"><span class="nav-icon">${t.icon}</span>${esc(t.label)}</span>
@@ -405,7 +407,7 @@ async function boot() {
     if(tracking||params.get('solicitar')==='1'||params.get('acompanhar')==='1'){
       history.replaceState(null,'','/cliente'+location.search+location.hash);
     }else{
-      const {renderStorefront}=await import('./js/storefront.js?v=2.4.54');
+      const {renderStorefront}=await import('./js/storefront.js?v=2.4.55');
       const root=document.getElementById('app');
       document.title='CR Jornada Entregas — Sua entrega em Itanhém';
       document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1');
