@@ -1078,3 +1078,6 @@ html, body {
 
 /* Saved client addresses */
 .saved-address-picker{display:grid;gap:8px;padding:12px;margin:10px 0;border:1px solid var(--border,#cbdad2);border-radius:12px}.saved-address-picker [data-address-add]{justify-self:start}.saved-address-picker p{margin:0}.saved-address-list{margin-top:12px}.saved-address-picker select{max-width:100%;min-width:0}
+
+/* Upload de fotos do catálogo */
+.shop-photo-field{display:grid;gap:8px;padding:12px;border:1px solid var(--border,#d4dfd8);border-radius:12px}.shop-photo-field [data-remove-photo]{justify-self:start}.shop-photo-field [data-remove-photo][hidden]{display:none}.shop-photo-preview .shop-photo{width:min(100%,320px);height:180px;object-fit:contain;background:#f2f5f3;border-radius:10px}.shop-photo-preview .shop-placeholder{height:100px}.shop-photo-field input[type=file]{max-width:100%;box-sizing:border-box}.shop-photo-field p{margin:0}
