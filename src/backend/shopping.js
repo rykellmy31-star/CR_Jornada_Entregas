@@ -1,3 +1,4 @@
+import {prepareCatalogPhoto} from './catalog-images.js';
 // Modo Compra: pagamento integral ao entregador na entrega. Pedidos legados preservados.
 const q=(db,s,...p)=>db.prepare(s).bind(...p);
 const one=(db,s,...p)=>q(db,s,...p).first();
@@ -46,7 +47,6 @@ const str=(v,max=160)=>String(v??'').trim().slice(0,max);
 const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
 const coord=(v,max)=>typeof v==='number'&&Number.isFinite(v)&&Math.abs(v)<=max;
 const phone=v=>{const n=str(v,30).replace(/\D/g,'');return /^(?:55)?\d{10,11}$/.test(n)?(n.length<=11?'55'+n:n):''};
-function photo(v){if(!v)return '';try{const u=new URL(v);return u.protocol==='https:'&&u.href.length<=1000?u.href:null}catch{return null}}
 function feeConfig(b,nullable=false){
  if(nullable&&b.fee_mode===null)return {fee_mode:null,fee_value:null,minimum_cents:null,courier_cents:null};
  if(!['PERCENT','FIXED','FREE'].includes(b.fee_mode)||!integer(b.fee_value,0,b.fee_mode==='PERCENT'?10000:100000)||!integer(b.minimum_cents,0,100000)||!integer(b.courier_cents,0,100000))throw Error('Taxas inválidas.');
@@ -92,21 +92,25 @@ export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChan
   }
   const store=path.match(/^\/api\/admin\/shopping\/stores(?:\/(\d+))?$/);
   if(store&&['POST','PUT'].includes(method)){
-   const id=Number(store[1]),name=str(body.name,100),category=str(body.category,60),street=str(body.street),number=str(body.number,30),tel=phone(body.phone),img=photo(body.photo);
+   const id=Number(store[1]),name=str(body.name,100),category=str(body.category,60),street=str(body.street),number=str(body.number,30),tel=phone(body.phone),media=await prepareCatalogPhoto(db,body.photo),img=media?.ref??null;
    let f;try{f=feeConfig(body,true)}catch(e){return err(e.message)}
-   if(!name||!category||!street||!/^\d+[A-Za-z0-9 ]*$/.test(number)||!tel||!coord(body.lat,90)||!coord(body.lng,180)||img===null||typeof body.enabled!=='boolean')return err('Informe nome, categoria, endereço, número, WhatsApp e ponto no mapa.');
+   if(!name||!category||!street||!/^\d+[A-Za-z0-9 ]*$/.test(number)||!tel||!coord(body.lat,90)||!coord(body.lng,180)||typeof body.enabled!=='boolean')return err('Informe nome, categoria, endereço, número, WhatsApp e ponto no mapa.');
+   if(!media)return err('Imagem inválida. Selecione uma foto JPEG, PNG ou WebP e tente novamente.');
    const values=[name,category,street,number,tel,body.lat,body.lng,img,str(body.hours,120),body.enabled?1:0,f.fee_mode,f.fee_value,f.minimum_cents,f.courier_cents];
-   if(method==='PUT'){if(!id)return err('Estabelecimento inválido.');if(!(await run(db,'UPDATE shopping_stores SET name=?,category=?,street=?,number=?,phone=?,lat=?,lng=?,photo=?,hours=?,enabled=?,fee_mode=?,fee_value=?,minimum_cents=?,courier_cents=? WHERE id=?',...values,id)).meta?.changes)return err('Estabelecimento não encontrado.',404);}
-   else await run(db,'INSERT INTO shopping_stores(name,category,street,number,phone,lat,lng,photo,hours,enabled,fee_mode,fee_value,minimum_cents,courier_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',...values);
+   if(method==='PUT'&&(!id||!await one(db,'SELECT id FROM shopping_stores WHERE id=?',id)))return err('Estabelecimento não encontrado.',404);
+   const write=method==='PUT'?q(db,'UPDATE shopping_stores SET name=?,category=?,street=?,number=?,phone=?,lat=?,lng=?,photo=?,hours=?,enabled=?,fee_mode=?,fee_value=?,minimum_cents=?,courier_cents=? WHERE id=?',...values,id):q(db,'INSERT INTO shopping_stores(name,category,street,number,phone,lat,lng,photo,hours,enabled,fee_mode,fee_value,minimum_cents,courier_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',...values);
+   await db.batch(media.statement?[media.statement,write]:[write]);
    return json({ok:true});
   }
   const product=path.match(/^\/api\/admin\/shopping\/products(?:\/(\d+))?$/);
   if(product&&['POST','PUT'].includes(method)){
-   const id=Number(product[1]),name=str(body.name,120),category=str(body.category,60),img=photo(body.photo);
-   if(!name||!category||img===null||!integer(body.price_cents,1,1000000)||typeof body.enabled!=='boolean'||!integer(body.store_id,1,1e9)||!await one(db,'SELECT id FROM shopping_stores WHERE id=?',body.store_id))return err('Produto inválido.');
+   const id=Number(product[1]),name=str(body.name,120),category=str(body.category,60),media=await prepareCatalogPhoto(db,body.photo),img=media?.ref??null;
+   if(!name||!category||!integer(body.price_cents,1,1000000)||typeof body.enabled!=='boolean'||!integer(body.store_id,1,1e9)||!await one(db,'SELECT id FROM shopping_stores WHERE id=?',body.store_id))return err('Produto inválido.');
+   if(!media)return err('Imagem inválida. Selecione uma foto JPEG, PNG ou WebP e tente novamente.');
    const values=[body.store_id,name,category,str(body.description,300),img,body.price_cents,body.enabled?1:0];
-   if(method==='PUT'){if(!id||!(await run(db,'UPDATE shopping_products SET store_id=?,name=?,category=?,description=?,photo=?,price_cents=?,enabled=? WHERE id=?',...values,id)).meta?.changes)return err('Produto não encontrado.',404);}
-   else await run(db,'INSERT INTO shopping_products(store_id,name,category,description,photo,price_cents,enabled) VALUES(?,?,?,?,?,?,?)',...values);
+   if(method==='PUT'&&(!id||!await one(db,'SELECT id FROM shopping_products WHERE id=?',id)))return err('Produto não encontrado.',404);
+   const write=method==='PUT'?q(db,'UPDATE shopping_products SET store_id=?,name=?,category=?,description=?,photo=?,price_cents=?,enabled=? WHERE id=?',...values,id):q(db,'INSERT INTO shopping_products(store_id,name,category,description,photo,price_cents,enabled) VALUES(?,?,?,?,?,?,?)',...values);
+   await db.batch(media.statement?[media.statement,write]:[write]);
    return json({ok:true});
   }
   const decision=path.match(/^\/api\/admin\/shopping\/orders\/(\d+)$/);
