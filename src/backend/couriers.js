@@ -1,3 +1,4 @@
+import {shoppingByDeliveries,courierShoppingUpdate,shoppingCanCollect} from './shopping.js';
 import {recordObservation} from './address-learning.js';
 import {deliveryChat,chatSummary} from './delivery-chat.js';
 import {courierApproachRoute,calculateFullStreetRoute} from './maps.js';
@@ -31,7 +32,7 @@ const originalFee="max(0,round(d.final_delivery_fee-("+bonusSql+"),2))";
 async function payFor(db){
  await ensurePayout(db);
  if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'"))return basePay;
- return "CASE WHEN "+privateExists+" THEN round((CASE "+privateMode+" WHEN 'FULL' THEN "+originalFee+" WHEN 'PERCENT' THEN max(0,"+originalFee+"-round("+originalFee+"*"+privateFee+"/100,2)) WHEN 'FIXED_FEE' THEN max(0,"+originalFee+"-"+privateFee+") WHEN 'INCLUDED' THEN 0 ELSE ("+basePay+") END)+("+bonusSql+"),2) ELSE ("+basePay+") END";
+ return "CASE WHEN "+privateExists+" THEN round((CASE WHEN (SELECT json_extract(po.price_json,'$.purchase.courier_cents') FROM private_orders po WHERE po.delivery_id=d.id) IS NOT NULL THEN (SELECT json_extract(po.price_json,'$.purchase.courier_cents')/100.0 FROM private_orders po WHERE po.delivery_id=d.id) ELSE (CASE "+privateMode+" WHEN 'FULL' THEN "+originalFee+" WHEN 'PERCENT' THEN max(0,"+originalFee+"-round("+originalFee+"*"+privateFee+"/100,2)) WHEN 'FIXED_FEE' THEN max(0,"+originalFee+"-"+privateFee+") WHEN 'INCLUDED' THEN 0 ELSE ("+basePay+") END) END)+("+bonusSql+"),2) ELSE ("+basePay+") END";
 }
 async function offerMeta(db){
  return await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")?privateExists+" AS is_private,"+privateMode+" AS private_pay_mode":"0 AS is_private,'CONTRACT' AS private_pay_mode";
@@ -294,16 +295,21 @@ export async function route(db,{path,method,body,user,origin}){
   const hasPrivate=!!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'");
   const preview=hasPrivate?"coalesce(nullif(trim((SELECT po.pickup_address FROM private_orders po WHERE po.delivery_id=d.id)),''),nullif(trim(coalesce(p.street,'')||' '||coalesce(p.address_number,'')||' '||coalesce(p.neighborhood,'')),''),p.trade_name) AS pickup_preview,(SELECT po.package_count FROM private_orders po WHERE po.delivery_id=d.id) AS package_count":"trim(coalesce(p.street,'')||' '||coalesce(p.address_number,'')||' '||coalesce(p.neighborhood,'')) AS pickup_preview,NULL AS package_count";
   const offers=await all(db,"SELECT d.id,d.order_code,d.neighborhood,d.payment_method,d.billed_distance_km,d.outbound_distance_meters,d.routing_provider,p.trade_name AS pharmacy_name,"+preview+",trim(coalesce(d.street,'')||' '||coalesce(d.address_number,'')||CASE WHEN coalesce(d.neighborhood,'')<>'' THEN ' - '||d.neighborhood ELSE '' END) AS dropoff_preview,"+pay+" AS courier_pay,"+meta+","+(hasPrivate?"CASE WHEN "+privateExists+" THEN d.final_delivery_fee ELSE NULL END":"NULL")+" AS customer_total,(SELECT CASE WHEN k.state='PENDING' AND (k.expires_at<=datetime('now') OR k.base_total<>round(d.final_delivery_fee,2) OR k.base_pay<>round(("+pay+"),2)) THEN 'EXPIRED' ELSE k.state END FROM courier_counteroffers k WHERE k.delivery_id=d.id AND k.courier_user_id=c.user_id) AS counter_state,o.expires_at FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id JOIN couriers c ON c.user_id=o.courier_user_id WHERE o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status=? AND d.courier_user_id IS NULL AND c.available=1",uid,P);
+  const offerPurchases=await shoppingByDeliveries(db,offers.map(d=>d.id));for(const d of offers){const p=offerPurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}}
   if(path==='/api/courier/native-offers')return ok({offers:offers.filter(o=>o.counter_state!=='PENDING')});
   const deliveries=await all(db,"SELECT d.id,d.order_code,d.final_delivery_fee,d.status,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.complement,d.reference_point,d.payment_method,d.merchandise_value,d.change_needed,d.origin_lat,d.origin_lng,d.dest_lat,d.dest_lng,d.courier_pay,p.trade_name AS pharmacy_name,p.street AS pharmacy_street,p.address_number AS pharmacy_number,"+preview+",trim(coalesce(d.street,'')||' '||coalesce(d.address_number,'')||CASE WHEN coalesce(d.neighborhood,'')<>'' THEN ' - '||d.neighborhood ELSE '' END) AS dropoff_preview FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.courier_user_id=? ORDER BY CASE WHEN d.status IN "+active+" THEN 0 ELSE 1 END,d.id DESC LIMIT 100",uid);
   if(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")){
    for(const d of deliveries){const p=await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',d.id);if(p){d.private_pickup=p;d.pharmacy_street=p.pickup_address;d.pharmacy_number='';d.private_delivery_fee=d.final_delivery_fee;}}
   }
-  for(const d of deliveries){if(d.private_pickup)d.chat=await chatSummary(db,d,'courier');delete d.final_delivery_fee;}
+  const activePurchases=await shoppingByDeliveries(db,deliveries.map(d=>d.id),{courier:true});
+  for(const d of deliveries){if(d.private_pickup)d.chat=await chatSummary(db,d,'courier');const p=activePurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}delete d.final_delivery_fee;}
   return ok({offers,deliveries,sound_seconds:policy.sound_seconds});
  }
+ const shopping=path.match(/^\/api\/courier\/deliveries\/(\d+)\/shopping$/);
+ if(shopping&&method==='PUT')return courierShoppingUpdate(db,Number(shopping[1]),uid,body);
  const counter=path.match(/^\/api\/courier\/deliveries\/(\d+)\/counter$/);
  if(counter&&method==='POST'){
+  if((await shoppingByDeliveries(db,[Number(counter[1])])).has(Number(counter[1])))return err('Compras possuem valor fechado.',409);
   const id=Number(counter[1]),desired=Number(String(body.desired_pay??'').replace(',','.')),expected=Number(body.expected_pay),total=Number(body.expected_total);
   if(!Number.isFinite(desired)||desired<=0||Math.abs(desired*100-Math.round(desired*100))>1e-7||!Number.isFinite(expected)||expected<0||!Number.isFinite(total)||total<0||desired<=expected||desired-expected>100)return err('Informe um ganho maior que o atual, com adicional de até R$ 100.');
   if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'"))return err('Disponível apenas para entregas particulares.',409);
@@ -349,6 +355,7 @@ export async function route(db,{path,method,body,user,origin}){
   if(!d)return err('Entrega não encontrada.',404);
   const n={ENTREGA_ACEITA:['PEDIDO_COLETADO','collected_at'],PEDIDO_COLETADO:['SAIU_PARA_ENTREGA','out_for_delivery_at'],SAIU_PARA_ENTREGA:['ENTREGUE','delivered_at']}[d.status];
   if(!n||body.status!==n[0])return err('Transição inválida.',409);
+  if(n[0]==='PEDIDO_COLETADO'&&!await shoppingCanCollect(db,id))return err('Confira todos os produtos e o comprovante. Divergências devem ser resolvidas com o administrador antes da coleta.',409);
   if(!changed(await run(db,"UPDATE deliveries SET status=?,"+n[1]+"=datetime('now'),updated_at=datetime('now') WHERE id=? AND courier_user_id=? AND status=?",n[0],id,uid,d.status)))return err('Entrega alterada.',409);
   let address_learning=null;
   if(body.address_observation&&['PEDIDO_COLETADO','ENTREGUE'].includes(n[0]))try{address_learning=await recordObservation(db,d,uid,n[0]==='PEDIDO_COLETADO'?'pickup':'dropoff',body.address_observation)}catch(e){console.error('address learning:',e.message);address_learning={saved:false};}
