@@ -951,3 +951,5 @@ html, body {
 .cr-partner-marker .cr-partner-house svg{display:block;width:21px;height:21px}.cr-partner-count{position:absolute;top:-5px;right:-7px;background:#0b1929;color:#fff;border:1px solid #fff;border-radius:12px;min-width:17px;text-align:center;font:700 11px/16px system-ui;padding:0 3px}#cr-places svg{display:block;margin:auto}
 
 .cr-courier-map-shell.dark .cr-regional-tiles .leaflet-tile,.cr-courier-map-shell.dark .leaflet-tile.cr-regional-tiles{filter:none!important}
+
+.cr-overture-road-name{pointer-events:none!important;white-space:nowrap}.cr-overture-road-name span{display:inline-block;transform:translate(-50%,-50%);font:600 11px/1.2 system-ui,sans-serif;color:#444;text-shadow:1px 1px 2px white,-1px -1px 2px white,1px -1px 2px white,-1px 1px 2px white}.cr-courier-map-shell.dark .cr-overture-road-name span{color:#d2d6dc;text-shadow:1px 1px 2px #151a20,-1px -1px 2px #151a20,1px -1px 2px #151a20,-1px 1px 2px #151a20}
