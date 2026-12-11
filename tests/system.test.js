@@ -2250,9 +2250,12 @@ test('Portais: administrador, entregador e empresa só entram na área correspon
 test('Vitrine pública: navegação exclusiva do cliente e acompanhamento privado',async()=>{
  const {storefrontMarkup,trackingToken,renderStorefront}=await import('../public/js/storefront.js');
  const html=storefrontMarkup(),token='crj_'+'a'.repeat(64),origin='https://entregas.crjornada.com';
- for(const path of ['/cliente','/cliente?solicitar=1','/cliente?acompanhar=1','#vantagens','#como-funciona','#acompanhar-entrega'])assert.ok(html.includes('href="'+path+'"'),path);
+ for(const path of ['/cliente','/cliente?acompanhar=1','#vantagens','#como-funciona','#acompanhar-entrega'])assert.ok(html.includes('href="'+path+'"'),path);
  for(const path of ['/admin','/entregador','/empresa'])assert.ok(!html.includes('href="'+path+'"'),path);
  assert.ok(!html.includes('id="login-form"'));
+ assert.equal((html.match(/data-store-request href="\/cliente"/g)||[]).length,2);
+ assert.ok(!html.includes('href="/cliente?solicitar=1"'));
+ assert.match(html,/Na próxima tela, você também pode solicitar sem cadastro/);
  assert.match(html,/Precisou de uma entrega/);
  assert.equal(trackingToken(token,origin),token);
  for(const url of [origin+'/#acompanhar='+token,origin+'/cliente#acompanhar='+token,'https://cr-jornada-entregas.netssh3-0.workers.dev/#acompanhar='+token])assert.equal(trackingToken(url,origin),token);
