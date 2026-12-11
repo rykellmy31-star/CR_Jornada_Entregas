@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.43';
+const SW_VERSION = '2.4.44';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,12 +19,16 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.43',
-  '/app.js?v=2.4.43',
-  '/js/client-home.js?v=2.4.43',
-  '/js/private-clients.js?v=2.4.43',
-  '/js/couriers.js?v=2.4.43',
-  '/js/courier-map.js?v=2.4.43',
+  '/styles.css?v=2.4.44',
+  '/app.js?v=2.4.44',
+  '/js/client-home.js?v=2.4.44',
+  '/js/portals.js?v=2.4.44',
+  '/manifest-admin.webmanifest',
+  '/manifest-entregador.webmanifest',
+  '/manifest-empresa.webmanifest',
+  '/js/private-clients.js?v=2.4.44',
+  '/js/couriers.js?v=2.4.44',
+  '/js/courier-map.js?v=2.4.44',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -32,16 +36,16 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
-  '/vendor/regional-map/renderer.js?v=2.4.43',
-  '/js/regional-basemap.js?v=2.4.43',
-  '/js/street-names.js?v=2.4.43',
-  '/js/street-overlay.js?v=2.4.43',
-  '/js/local-address.js?v=2.4.43',
-  '/js/address-search.js?v=2.4.43',
+  '/vendor/regional-map/renderer.js?v=2.4.44',
+  '/js/regional-basemap.js?v=2.4.44',
+  '/js/street-names.js?v=2.4.44',
+  '/js/street-overlay.js?v=2.4.44',
+  '/js/local-address.js?v=2.4.44',
+  '/js/address-search.js?v=2.4.44',
   '/maps/cnefe-itanhem.json?v=20240520',
-  '/js/maps-ui.js?v=2.4.43',
-  '/js/admin-streets.js?v=2.4.43',
-  '/js/admin-learned-addresses.js?v=2.4.43',
+  '/js/maps-ui.js?v=2.4.44',
+  '/js/admin-streets.js?v=2.4.44',
+  '/js/admin-learned-addresses.js?v=2.4.44',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];
@@ -181,7 +185,8 @@ self.addEventListener('notificationclick', (event) => {
     (async () => {
       const clientList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const client of clientList) {
-        if ('focus' in client) {
+        const portal=p=>p==='/'||p==='/cliente'?'cliente':p.replace(/^\/+|\/+$/g,'');
+        if ('focus' in client && portal(new URL(client.url).pathname)===portal(new URL(targetUrl,self.location.origin).pathname)) {
           try {
             await client.navigate(targetUrl);
           } catch {

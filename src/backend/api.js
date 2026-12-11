@@ -715,7 +715,9 @@ export async function handleApiRequest(request, env) {
     });
   }
 
-  if (path === '/api/auth/login' && method === 'POST') {
+  const portalLogin = path.match(/^\/api\/auth\/login\/(cliente|entregador|admin|empresa)$/);
+  const portalRoles = {cliente:'private_client',entregador:'courier',admin:'admin',empresa:'pharmacy'};
+  if ((path === '/api/auth/login' || portalLogin) && method === 'POST') {
     let username = String(body.username || '').trim().toLowerCase();
     const password = String(body.password || '');
 
@@ -782,6 +784,11 @@ export async function handleApiRequest(request, env) {
     }
 
     if(user.role==='pharmacy' && !user.pharmacy_id){if(await isCourier(db,user.id))user.role='courier';else if(await privateProfile(db,user.id))user.role='private_client';}
+    // Validate the portal after credentials and effective role, before issuing any session.
+    if (portalLogin && user.role !== portalRoles[portalLogin[1]]) {
+      await logAudit(db, user, 'LOGIN_PORTAL_DENIED', 'auth', user.id, {portal:portalLogin[1]}, clientIp);
+      return jsonResponse({error:'Usuário ou senha inválidos para esta área.'},403);
+    }
     // Se usuário for de farmácia, verifica se a farmácia está ativa
     let pharmacy = null;
     if (user.role === 'pharmacy') {
@@ -898,6 +905,8 @@ export async function handleApiRequest(request, env) {
   }
 
   if (path === '/api/auth/me' && method === 'GET') {
+    const portal=url.searchParams.get('portal');
+    if(portal && (!Object.hasOwn(portalRoles,portal)||currentUser.role!==portalRoles[portal]))return jsonResponse({error:'Acesso negado para esta área.'},403);
     return jsonResponse({ user: currentUser });
   }
 
@@ -2177,7 +2186,7 @@ export async function handleApiRequest(request, env) {
     const cfg = await db.prepare('SELECT * FROM api_configurations WHERE id = 1').first();
     const nowParts = getBahiaDateTimeParts();
     const baseUrl = `${url.protocol}//${url.host}`;
-    const deliveryLink = `${baseUrl}/?deliveryId=${deliveryId}`;
+    const deliveryLink = `${baseUrl}/admin?deliveryId=${deliveryId}`;
     const fullAddress = `${street}, ${addressNumber}${neighborhood ? ' - ' + neighborhood : ''}`;
 
     const whatsappMessage = formatDeliveryWhatsAppMessage({
@@ -2245,7 +2254,7 @@ export async function handleApiRequest(request, env) {
         }`,
         deliveryId,
         orderCode,
-        url: `/?deliveryId=${deliveryId}`,
+        url: `/admin?deliveryId=${deliveryId}`,
         tag: `delivery-${deliveryId}`,
         requireAuth: true,
         urgency: 'high'
@@ -2543,7 +2552,7 @@ export async function handleApiRequest(request, env) {
         deliveryId: delivId,
         orderCode: existing.order_code,
         status: newStatus,
-        url: `/?deliveryId=${delivId}`,
+        url: `/empresa?deliveryId=${delivId}`,
         tag: `delivery-${delivId}`,
         urgency: 'normal'
       }
@@ -4198,7 +4207,7 @@ export async function handleApiRequest(request, env) {
       payload: {
         title: '🔔 Teste de notificação CR Jornada',
         body: 'Se você recebeu esta mensagem, o Web Push está funcionando neste dispositivo.',
-        url: '/',
+        url: ({admin:'/admin',courier:'/entregador',pharmacy:'/empresa',private_client:'/cliente'})[currentUser.role]||'/',
         tag: 'push-test',
         urgency: 'high'
       }

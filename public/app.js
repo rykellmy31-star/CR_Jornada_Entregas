@@ -3,7 +3,8 @@
 // Painel Administrativo do Proprietário + Painel Operacional das Farmácias
 // =============================================================================
 
-import { renderAuth } from './js/auth.js?v=2.4.43';
+import { renderAuth } from './js/auth.js?v=2.4.44';
+import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.44';
 import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR, dateBR } from './js/core.js';
 
 import * as dashboard from './js/admin-dashboard.js';
@@ -15,12 +16,12 @@ import * as closings from './js/admin-closings.js';
 import * as motorcycle from './js/admin-motorcycle.js';
 import * as maintenance from './js/admin-maintenance.js';
 import * as reports from './js/admin-reports.js';
-import * as whatsapp from './js/admin-whatsapp.js?v=2.4.43';
-import * as mapsConfig from './js/admin-maps.js?v=2.4.43';
-import * as settings from './js/admin-settings.js?v=2.4.43';
+import * as whatsapp from './js/admin-whatsapp.js?v=2.4.44';
+import * as mapsConfig from './js/admin-maps.js?v=2.4.44';
+import * as settings from './js/admin-settings.js?v=2.4.44';
 import * as pharmacyPanel from './js/pharmacy-panel.js';
-import * as couriers from './js/couriers.js?v=2.4.43';
-import * as privateClients from './js/private-clients.js?v=2.4.43';
+import * as couriers from './js/couriers.js?v=2.4.44';
+import * as privateClients from './js/private-clients.js?v=2.4.44';
 const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
 const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
@@ -49,7 +50,7 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.43';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.44';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
 
 const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
@@ -375,14 +376,17 @@ export async function openDeliveryDetail(deliveryId) {
 // INICIALIZAÇÃO
 // -----------------------------------------------------------------------------
 async function boot() {
+  const portal=currentPortal();
+  const manifest=document.querySelector('link[rel="manifest"]');
+  if(manifest)manifest.setAttribute('href',portal.manifest);
   const tracking=new URLSearchParams(location.hash.slice(1)).get('acompanhar');
-  if(tracking){
+  if(portal.id==='cliente'&&tracking){
     const app=document.getElementById('app');
     app.innerHTML='<div class="content-container" id="guest-track-root"></div>';
     await privateClients.renderGuestTracking(app.querySelector('#guest-track-root'),tracking,()=>boot());
     return;
   }
-  if(new URLSearchParams(location.search).get('solicitar')==='1'){
+  if(portal.id==='cliente'&&new URLSearchParams(location.search).get('solicitar')==='1'){
     await privateClients.renderGuestRequest(()=>{history.replaceState(null,'','/');boot()});
     return;
   }
@@ -396,7 +400,9 @@ async function boot() {
   }
 
   try {
-    const data = await api('/api/auth/me');
+    const data = await api('/api/auth/me?portal='+portal.id);
+    if(!acceptsRole(portal,data.user?.role))throw Error('Acesso negado para esta área.');
+    setToken(state.token);
     state.user = data.user;
     if(state.user.role==='private_client')state.tab='private-home';
   } catch {
@@ -491,7 +497,7 @@ async function start() {
     if(state.user.role==='courier') { const id=Number(params.get('deliveryId')); switchTab('courier'); setTimeout(()=>document.getElementById('courier-delivery-'+id)?.scrollIntoView({block:'center'}),700); }
     else if(state.user.role==='private_client')switchTab('private-orders');
     else setTimeout(() => openDeliveryDetail(Number(params.get('deliveryId'))), 700);
-    history.replaceState({}, '', '/');
+    history.replaceState({}, '', location.pathname);
   }
 
   if (state.pollTimer) clearInterval(state.pollTimer);

@@ -1774,6 +1774,14 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  const login=await call('POST','/api/auth/login',{username:'73999992233',password:'SenhaForte#2026'});assert.equal(login.status,200);assert.equal(login.data.user.role,'private_client');
  for(const username of ['(73) 99999-2233','+55 73 99999-2233','5573999992233']){const alias=await call('POST','/api/auth/login',{username,password:'SenhaForte#2026'});assert.equal(alias.status,200);assert.equal(alias.data.user.id,login.data.user.id);}
 
+ const scopedClient=await call('POST','/api/auth/login/cliente',{username:'73999992233',password:'SenhaForte#2026'});
+ assert.equal(scopedClient.status,200);assert.equal(scopedClient.data.user.role,'private_client');
+ for(const portal of ['admin','entregador','empresa']){
+  const denied=await call('POST','/api/auth/login/'+portal,{username:'73999992233',password:'SenhaForte#2026'});
+  assert.equal(denied.status,403);assert.equal(denied.data.token,undefined);
+  assert.equal((await call('GET','/api/auth/me?portal='+portal,undefined,scopedClient.data.token)).status,403);
+ }
+ assert.equal((await call('GET','/api/auth/me?portal=cliente',undefined,scopedClient.data.token)).status,200);
  const ct=login.data.token;assert.equal((await call('GET','/api/deliveries',undefined,ct)).status,403);
  assert.equal(signup.data.pending_approval,false);
  for(const phone of ['(73) 99999-2233','+55 73 99999-2233']){const dup=await call('POST','/api/auth/register-client',{name:'Outro nome',phone,password:'SenhaForte#2026'});assert.equal(dup.status,409);assert.match(dup.data.error,/já está cadastrado/);}
@@ -2201,4 +2209,39 @@ test('Painel particular: início, ações navegáveis e saudação segura',async
  for(const [id] of CLIENT_ACTIONS)assert.ok(app.includes("id:'"+id+"'"));
  assert.match(app,/private_client'\?'private-home'/);
  assert.match(app,/\['private-orders','private-tracking'\]/);
+});
+
+test('Portais: administrador, entregador e empresa só entram na área correspondente',async()=>{
+ const profiles=[
+  ['admin','admin','crjornada','SenhaForte#2025'],
+  ['entregador','courier','courierwatest','SenhaForte#2026'],
+  ['empresa','pharmacy','central','Farmacia#2025']
+ ];
+ for(const [portal,role,username,password] of profiles){
+  const before=(await db.prepare('SELECT count(*) AS total FROM sessions').first()).total;
+  for(const other of ['cliente','admin','entregador','empresa'].filter(x=>x!==portal)){
+   const denied=await req('POST','/api/auth/login/'+other,{body:{username,password}});
+   assert.equal(denied.status,403,portal+' -> '+other+': '+JSON.stringify(denied.data));
+   assert.equal(denied.data.token,undefined);
+   assert.equal(denied.headers.get('Set-Cookie'),null);
+  }
+  assert.equal((await db.prepare('SELECT count(*) AS total FROM sessions').first()).total,before);
+  const allowed=await req('POST','/api/auth/login/'+portal,{body:{username,password}});
+  assert.equal(allowed.status,200,JSON.stringify(allowed.data));
+  assert.equal(allowed.data.user.role,role);
+  assert.equal((await req('GET','/api/auth/me?portal='+portal,{token:allowed.data.token})).status,200);
+  for(const other of ['cliente','admin','entregador','empresa'].filter(x=>x!==portal))assert.equal((await req('GET','/api/auth/me?portal='+other,{token:allowed.data.token})).status,403);
+ }
+ const {portalForPath,acceptsRole}=await import('../public/js/portals.js');
+ assert.equal(portalForPath('/').role,'private_client');
+ assert.equal(portalForPath('/cliente').role,'private_client');
+ assert.equal(portalForPath('/entregador/').role,'courier');
+ assert.equal(portalForPath('/admin').role,'admin');
+ assert.equal(portalForPath('/empresa').role,'pharmacy');
+ assert.equal(acceptsRole(portalForPath('/'),'courier'),false);
+ assert.equal(acceptsRole(portalForPath('/admin'),'private_client'),false);
+ for(const portal of ['admin','entregador','empresa']){
+  const manifest=JSON.parse(fs.readFileSync(path.join(ROOT,'public/manifest-'+portal+'.webmanifest'),'utf8'));
+  assert.equal(manifest.start_url,'/'+portal);
+ }
 });
