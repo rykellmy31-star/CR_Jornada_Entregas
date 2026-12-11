@@ -1,0 +1,24 @@
+name: Indexar ruas do mapa local
+on:
+  push:
+    branches: [mapa-indice-ruas]
+    paths: ['scripts/index-map-streets.py','.github/workflows/index-map-streets.yml']
+permissions:
+  contents: write
+jobs:
+  index:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pmtiles mapbox-vector-tile shapely pyproj
+      - run: python scripts/index-map-streets.py
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/maps/base-streets.geojson
+          git commit -m "Índice selecionável das ruas do PMTiles"
+          git push origin HEAD:mapa-indice-ruas
