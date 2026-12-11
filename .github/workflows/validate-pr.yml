@@ -1,0 +1,25 @@
+name: Validar antes de integrar
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['fix/painel-cliente-2.4.43']
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Conferir sintaxe dos módulos alterados
+        run: |
+          node --check public/app.js
+          node --check public/js/client-home.js
+          node --check public/js/private-clients.js
+          node --check public/js/auth.js
+          node --check public/sw.js
+      - run: npm test

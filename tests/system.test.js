@@ -2180,3 +2180,25 @@ test('Horário de Brasília: UTC, SQLite, offsets, virada de dia e datas civis',
 test('Modelo de WhatsApp preserva quebras e retirada', async()=>{const {formatDeliveryWhatsAppMessage}=await import('../src/backend/whatsapp.js');const msg=formatDeliveryWhatsAppMessage({pharmacyName:'Farmácia Exemplo',orderCode:'00125',customerName:'Cliente de Teste',addressText:'Rua das Flores, 123 - Centro',distanceKm:2.4,billingMode:'FIXED_PER_DELIVERY',deliveryFee:7.2,merchandiseValue:89.9,paymentMethod:'PIX',createdAtTime:'00:55',deliveryLink:'https://example.com/'});assert.match(msg,/SOLICITADA!\n\n🏠 Retirada: Farmácia Exemplo\n\n🔢 Pedido: #00125/);assert.match(msg,/💳 Pagamento: Pix\n\n🕐 Horário: 00:55\n\n📲 Acessar entrega: https:\/\/example.com\//);});
 
 test('Prévia pública: PNG de 512px sem autenticação', async()=>{const {socialPreview}=await import('../src/backend/social-preview.js');const res=socialPreview('GET');assert.equal(res.headers.get('content-type'),'image/png');const b=new Uint8Array(await res.arrayBuffer());const view=new DataView(b.buffer);assert.equal(view.getUint32(16),512);assert.equal(view.getUint32(20),512);assert.equal(b[0],137);assert.equal(socialPreview('HEAD').body,null);});
+
+
+test('Painel particular: início, ações navegáveis e saudação segura',async()=>{
+ const {clientHomeMarkup,renderClientHome,renderClientSupport,CLIENT_ACTIONS}=await import('../public/js/client-home.js');
+ const html=clientHomeMarkup('<img>');
+ assert.match(html,/Olá, &lt;img&gt;!/);
+ assert.ok(!html.includes('Olá, <img>'));
+ const buttons=CLIENT_ACTIONS.map(([id])=>({dataset:{clientTab:id}}));
+ const selected=[];
+ const root={innerHTML:'',querySelectorAll:()=>buttons};
+ renderClientHome(root,'Cliente Teste',id=>selected.push(id));
+ assert.match(root.innerHTML,/Olá, Cliente!/);
+ for(const btn of buttons){assert.ok(root.innerHTML.includes('data-client-tab="'+btn.dataset.clientTab+'"'));btn.onclick();}
+ assert.deepEqual(selected,['private-request','private-tracking','private-orders','private-support']);
+ renderClientSupport(root,()=>{});
+ assert.match(root.innerHTML,/chat da própria entrega/);
+ assert.match(root.innerHTML,/data-client-tab="private-tracking"/);
+ const app=fs.readFileSync(path.join(ROOT,'public/app.js'),'utf8');
+ for(const [id] of CLIENT_ACTIONS)assert.ok(app.includes("id:'"+id+"'"));
+ assert.match(app,/private_client'\?'private-home'/);
+ assert.match(app,/\['private-orders','private-tracking'\]/);
+});
