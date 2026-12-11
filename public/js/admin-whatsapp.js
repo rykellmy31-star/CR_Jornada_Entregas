@@ -69,7 +69,7 @@ export async function render(root) {
   const isConnected = status === 'CONECTADO';
   const pairingCode=String(cfg.whatsapp_pairing_code||'');
   if(pairingCode)connectionMethod='number';
-  const waitingQr = status === 'AGUARDANDO_LEITURA_QR' && !pairingCode;
+  const waitingQr = status === 'AGUARDANDO_LEITURA_QR' && !pairingCode && connectionMethod==='qr';
   const waitingPairing = !isConnected && /^[A-Z0-9]{8}$/.test(pairingCode);
 
   let pushData = { enabled: false, has_keys: false, my_devices: [] };
@@ -153,7 +153,7 @@ export async function render(root) {
           waitingPairing
             ? `<div style="border:1px solid var(--green-500);border-radius:12px;padding:16px"><h4>Código de pareamento</h4><p style="font-size:1.8rem;font-weight:700;letter-spacing:3px;overflow-wrap:anywhere">${esc(pairingCode.slice(0,4)+'-'+pairingCode.slice(4))}</p><button type="button" class="btn btn-outline btn-sm" id="wa-copy-pair">Copiar código</button><ol style="padding-left:20px;line-height:1.8"><li>Abra o WhatsApp do número informado.</li><li>Entre em Aparelhos conectados → Conectar um aparelho.</li><li>Escolha conectar com número de telefone.</li><li>Digite o código acima.</li></ol><p class="form-hint">Não compartilhe este código. Se expirar, solicite outro. A conexão será verificada automaticamente.</p></div>`
             : waitingQr
-            ? `<div style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
+            ? `<div data-wa-qr style="display:flex;gap:20px;flex-wrap:wrap;align-items:center">
                 <div style="border:2px solid var(--green-500);border-radius:14px;padding:12px;background:#fff">
                   ${renderQrImage(cfg)}
                 </div>
@@ -337,7 +337,7 @@ export async function render(root) {
   };
 
   const methodInput=document.getElementById('wa-connect-method'),numberInput=document.getElementById('wa-pair-number');
-  methodInput.onchange=()=>{connectionMethod=methodInput.value;document.getElementById('wa-pair-number-wrap').hidden=connectionMethod!=='number';document.getElementById('wa-connect').textContent=connectionMethod==='number'?'Gerar código de conexão':'Conectar por QR Code';document.getElementById('wa-reconnect').textContent=connectionMethod==='number'?'Gerar novo código':'Renovar QR / Reconectar';};
+  methodInput.onchange=()=>{connectionMethod=methodInput.value;const qr=root.querySelector('[data-wa-qr]');if(qr)qr.hidden=connectionMethod==='number';document.getElementById('wa-pair-number-wrap').hidden=connectionMethod!=='number';document.getElementById('wa-connect').textContent=connectionMethod==='number'?'Gerar código de conexão':'Conectar por QR Code';document.getElementById('wa-reconnect').textContent=connectionMethod==='number'?'Gerar novo código':'Renovar QR / Reconectar';};
   numberInput.oninput=()=>{pairingNumber=numberInput.value};
   const connect=(path,btn)=>{const method=methodInput.value,number=numberInput.value.replace(/[\s()+-]/g,'');if(method==='number'&&!/^[1-9]\d{9,14}$/.test(number)){toast('Informe o número completo com DDI e DDD.','error');numberInput.focus();return;}clearTimers();return callAction(path,'Conexão solicitada.',btn,{method,number:method==='number'?number:''});};
   document.getElementById('wa-connect').onclick=e=>connect('/api/whatsapp/connect',e.target);
