@@ -2357,3 +2357,43 @@ test('Solicitação particular explica os contatos de retirada e entrega',()=>{
  assert.ok(source.includes('Quem entrega o pacote? (Com quem o motoboy retira)'));
  assert.ok(source.includes('Quem recebe o pacote? (Quem o motoboy entrega)'));
 });
+
+
+test('Mercado Pago: credenciais do painel cifradas, acesso restrito, teste e conta vinculada',async()=>{
+ const {resolveCredentials}=await import('../src/backend/wallet-credentials.js');
+ const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+ const env={DB:local,WALLET_CREDENTIALS_KEY:'a1'.repeat(32)};
+ const call=async(method,p,body,token,e=env)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),e);return {status:r.status,data:await r.json()}};
+ const originalFetch=globalThis.fetch;
+ try{
+ const admin=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'admmp',password:'SenhaForte#2026'});
+ const at=admin.data.token;
+ assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:4,max_km:4}},at)).status,200);
+ assert.equal((await call('POST','/api/admin/wallet/initialize',{},at)).status,200);
+ const access='APP_USR-'+ 'a'.repeat(50),secret='b'.repeat(64),payload={access_token:access,webhook_secret:secret};
+ let calls=0,account=123456;
+ globalThis.fetch=async(input,options)=>{if(String(input)==='https://api.mercadopago.com/users/me'){calls++;assert.equal(options.headers.Authorization,'Bearer '+access);return new Response(JSON.stringify({id:account,site_id:'MLB'}))}return originalFetch(input,options)};
+ assert.equal((await call('PUT','/api/admin/wallet/credentials',payload,at,{DB:local})).status,409);
+ assert.equal(calls,0);
+ assert.equal((await call('POST','/api/auth/register-client',{name:'Cliente',phone:'73999991119',password:'SenhaForte#2026'})).status,201);
+ const login=await call('POST','/api/auth/login/cliente',{username:'73999991119',password:'SenhaForte#2026'});
+ assert.equal((await call('PUT','/api/admin/wallet/credentials',payload,login.data.token)).status,403);
+ const saved=await call('PUT','/api/admin/wallet/credentials',payload,at);assert.equal(saved.status,200,JSON.stringify(saved.data));
+ assert.equal(saved.data.configured,true);assert.equal(saved.data.account_id,'123456');
+ const row=await local.prepare('SELECT * FROM wallet_mp_credentials WHERE id=1').first();
+ assert.ok(row.ciphertext);assert.ok(!JSON.stringify(row).includes(access));assert.ok(!JSON.stringify(row).includes(secret));
+ const resolved=await resolveCredentials(local,env);assert.equal(resolved.MERCADO_PAGO_ACCESS_TOKEN,access);assert.equal(resolved.MERCADO_PAGO_WEBHOOK_SECRET,secret);
+ await assert.rejects(resolveCredentials(local,{...env,WALLET_CREDENTIALS_KEY:'b2'.repeat(32)}));
+ const state=await call('GET','/api/admin/wallet',undefined,at);
+ assert.equal(state.data.configured,true);assert.ok(!JSON.stringify(state.data).includes(access));assert.ok(!JSON.stringify(state.data).includes(secret));
+ assert.equal((await call('PUT','/api/admin/wallet/settings',{enabled:true,min:10,max:200},at)).status,200);
+ const check=await call('POST','/api/admin/wallet/credentials/test',{},at);assert.equal(check.status,200);assert.equal(check.data.webhook_verified,false);
+ account=999999;assert.equal((await call('PUT','/api/admin/wallet/credentials',payload,at)).status,409);
+ account=123456;
+ // Saved token is actually used to generate a top-up; env lacks MP credentials.
+ const key=crypto.randomUUID();
+ globalThis.fetch=async(input,options)=>{if(String(input)==='https://api.mercadopago.com/v1/payments'){assert.equal(options.headers.Authorization,'Bearer '+access);return new Response(JSON.stringify({id:9988,live_mode:true,currency_id:'BRL',payment_method_id:'pix',external_reference:'CRJW_'+key,transaction_amount:10,status:'pending'}))}return originalFetch(input,options)};
+ const pix=await call('POST','/api/private/wallet/topups',{amount:10,email:'teste@example.com',document:'12345678901',key},login.data.token);
+ assert.equal(pix.status,200,JSON.stringify(pix.data));assert.equal(pix.data.topup.status,'pending');
+ }finally{globalThis.fetch=originalFetch;local.close()}
+});
