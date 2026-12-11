@@ -1,12 +1,7 @@
+import {formMarkup} from './feedback-form.js?v=2.4.53';
 import {api,esc,toast,modal,closeModal,dateTimeBR} from './core.js';
 const labels=['Muito ruim','Ruim','Regular','Bom','Excelente'];
 const stars=n=>'★'.repeat(Number(n)||0)+'☆'.repeat(5-(Number(n)||0));
-function starField(name,title,required){
- return '<fieldset class="cr-feedback-stars"><legend>'+title+(required?' *':'')+'</legend><div class="cr-stars-options">'+[1,2,3,4,5].map(n=>'<label title="'+labels[n-1]+'"><input type="radio" name="'+name+'" value="'+n+'" '+(required?'required':'')+' aria-label="'+n+' estrela(s) — '+labels[n-1]+'"><span aria-hidden="true">★</span></label>').join('')+'</div><small data-star-label="'+name+'" aria-live="polite">'+(required?'Selecione uma nota':'Avaliação opcional')+'</small></fieldset>';
-}
-function formMarkup(delivery){
- return '<form class="cr-feedback-form">'+(delivery?starField('courier_rating','Como foi sua experiência com o entregador?',true):'')+starField('platform_rating','Como você avalia nossa plataforma?',delivery)+'<label>Comentário sobre sua experiência (opcional)<textarea name="comment" rows="3" maxlength="600" placeholder="Conte como foi sua experiência. Não inclua dados pessoais."></textarea></label><label>O que podemos melhorar?<textarea name="suggestion" rows="3" maxlength="1200" placeholder="Tem alguma sugestão de melhoria ou nova função para o aplicativo? Conte para nós!"></textarea><small>As sugestões serão lidas somente pela administração.</small></label><label class="cr-feedback-consent"><input type="checkbox" name="consent"> Autorizo a publicação da minha nota da plataforma e do comentário, sem meu nome, se a administração selecionar esta avaliação.</label><div class="cr-feedback-trap" aria-hidden="true"><label>Site<input name="website" tabindex="-1" autocomplete="off"></label></div><p class="cr-feedback-result" role="status" aria-live="polite"></p><button type="submit" class="btn btn-accent">Enviar avaliação ou sugestão</button></form>';
-}
 function bindForm(form,endpoint,extra,onSuccess){
  for(const field of form.querySelectorAll('.cr-feedback-stars')){
   field.addEventListener('change',e=>{const n=Number(e.target.value);if(n>=1&&n<=5){field.dataset.rating=String(n);field.querySelector('small').textContent=labels[n-1];}});
@@ -23,9 +18,6 @@ function bindForm(form,endpoint,extra,onSuccess){
   try{await api(endpoint,{method:'POST',body:payload});form.reset();result.textContent='Obrigado pela sua opinião!';onSuccess?.();}
   catch(e){result.textContent=e.message;}finally{btn.disabled=false;}
  };
-}
-export function publicFeedbackMarkup(){
- return '<section class="store-wrap store-section" id="avaliacoes"><div class="store-heading"><span class="store-kicker">SUA OPINIÃO IMPORTA</span><h2>Ajude-nos a melhorar.</h2><p>Queremos tornar suas entregas cada vez melhores. Avalie nossa plataforma ou sugira uma nova função.</p></div><div id="cr-public-reviews" hidden></div><div class="cr-store-feedback">'+formMarkup(false)+'</div></section>';
 }
 export function mountPublicFeedback(root){
  const section=root.querySelector('#avaliacoes');if(!section)return;
@@ -52,7 +44,7 @@ export function bindDeliveryReviews(root,orders,endpoint,extra,refresh,{auto=tru
  };
  root.querySelectorAll('[data-feedback-order]').forEach(b=>b.onclick=()=>open(orders.find(d=>d.id===Number(b.dataset.feedbackOrder))));
  if(!auto||document.hidden||document.querySelector('.modal-backdrop'))return;
- const recent=orders.find(d=>{const t=Date.parse(String(d.updated_at||'').replace(' ','T')+'Z');return d.status==='ENTREGUE'&&!d.reviewed&&!prompted.has(d.id)&&Number.isFinite(t)&&Date.now()-t<86400000&&Date.now()>=t;});
+ const recent=orders.find(d=>{const t=Date.parse(String(d.updated_at||'').replace(' ','T').replace(/Z?$/,'Z'));return d.status==='ENTREGUE'&&!d.reviewed&&!prompted.has(d.id)&&Number.isFinite(t)&&Date.now()-t<86400000&&Date.now()>=t;});
  if(recent)open(recent);
 }
 const card=(title,body)=>'<section class="card"><div class="card-header"><div class="card-title">'+title+'</div></div><div class="card-body">'+body+'</div></section>';
