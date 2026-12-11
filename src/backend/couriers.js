@@ -1,4 +1,4 @@
-import {shoppingByDeliveries,courierShoppingUpdate,shoppingCanCollect} from './shopping.js';
+import {shoppingByDeliveries,courierShoppingUpdate,shoppingCanCollect,shoppingCanDeliver,courierShoppingPayment} from './shopping.js';
 import {recordObservation} from './address-learning.js';
 import {deliveryChat,chatSummary} from './delivery-chat.js';
 import {courierApproachRoute,calculateFullStreetRoute} from './maps.js';
@@ -307,6 +307,8 @@ export async function route(db,{path,method,body,user,origin}){
  }
  const shopping=path.match(/^\/api\/courier\/deliveries\/(\d+)\/shopping$/);
  if(shopping&&method==='PUT')return courierShoppingUpdate(db,Number(shopping[1]),uid,body);
+ const shoppingPayment=path.match(/^\/api\/courier\/deliveries\/(\d+)\/shopping\/payment$/);
+ if(shoppingPayment&&['GET','POST'].includes(method))return courierShoppingPayment(db,Number(shoppingPayment[1]),uid,method,body);
  const counter=path.match(/^\/api\/courier\/deliveries\/(\d+)\/counter$/);
  if(counter&&method==='POST'){
   if((await shoppingByDeliveries(db,[Number(counter[1])])).has(Number(counter[1])))return err('Compras possuem valor fechado.',409);
@@ -355,7 +357,8 @@ export async function route(db,{path,method,body,user,origin}){
   if(!d)return err('Entrega não encontrada.',404);
   const n={ENTREGA_ACEITA:['PEDIDO_COLETADO','collected_at'],PEDIDO_COLETADO:['SAIU_PARA_ENTREGA','out_for_delivery_at'],SAIU_PARA_ENTREGA:['ENTREGUE','delivered_at']}[d.status];
   if(!n||body.status!==n[0])return err('Transição inválida.',409);
-  if(n[0]==='PEDIDO_COLETADO'&&!await shoppingCanCollect(db,id))return err('Confira todos os produtos e o comprovante. Divergências devem ser resolvidas com o administrador antes da coleta.',409);
+  if(n[0]==='PEDIDO_COLETADO'&&!await shoppingCanCollect(db,id))return err('Confira os itens e informe o valor real antes da coleta.',409);
+  if(n[0]==='ENTREGUE'&&!await shoppingCanDeliver(db,id))return err('Confirme o recebimento integral da compra antes de finalizar.',409);
   if(!changed(await run(db,"UPDATE deliveries SET status=?,"+n[1]+"=datetime('now'),updated_at=datetime('now') WHERE id=? AND courier_user_id=? AND status=?",n[0],id,uid,d.status)))return err('Entrega alterada.',409);
   let address_learning=null;
   if(body.address_observation&&['PEDIDO_COLETADO','ENTREGUE'].includes(n[0]))try{address_learning=await recordObservation(db,d,uid,n[0]==='PEDIDO_COLETADO'?'pickup':'dropoff',body.address_observation)}catch(e){console.error('address learning:',e.message);address_learning={saved:false};}
