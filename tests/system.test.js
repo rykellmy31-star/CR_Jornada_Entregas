@@ -2704,3 +2704,17 @@ test('Modo Compra: upload de foto, referência leve, preservação e remoção',
  assert.equal(notFound.status,404);
  }finally{local.close()}
 });
+
+
+test('Modo Compra: fachadas inteiras, cartões com largura limitada e grade responsiva',()=>{
+ const css=fs.readFileSync(path.join(ROOT,'public/styles.css'),'utf8'),shop=fs.readFileSync(path.join(ROOT,'public/js/shopping.js'),'utf8');
+ assert.match(shop,/class="shop-store-media"/);
+ assert.match(shop,/class="shop-store-info"/);
+ assert.match(shop,/Ver produtos/);
+ assert.match(css,/\.shop-grid \.shop-store\{[^}]*max-width:360px/);
+ assert.match(css,/\.shop-store-media\{[^}]*aspect-ratio:4\/3/);
+ assert.match(css,/\.shop-store-media>\.shop-photo\{[^}]*object-fit:contain;object-position:center/);
+ assert.doesNotMatch(css,/\.shop-store \.shop-photo\{[^}]*height:110px/);
+ assert.match(css,/@media\(max-width:600px\)\{\.shop-grid\{grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(css,/#shop-catalog \.shop-photo\{object-fit:contain/);
+});
