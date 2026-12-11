@@ -1,0 +1,47 @@
+name: Baixar mapa regional PMTiles
+on:
+  push:
+    branches: [mapa-regional-download]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extrair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Instalar PMTiles CLI
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 90 -o /tmp/pmtiles.tar.gz https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz
+          tar -xzf /tmp/pmtiles.tar.gz -C /tmp pmtiles
+          chmod +x /tmp/pmtiles
+      - name: Extrair Itanhém e região
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p mapa
+          source=""
+          for day in 20261210 20261209 20261208 20261207 20261206; do
+            url="https://build.protomaps.com/$day.pmtiles"
+            status=$(curl -sSL --range 0-126 --max-filesize 4096 --max-time 20 -o /tmp/header -w '%{http_code}' "$url" || true)
+            if [ "$status" = 206 ] && [ "$(head -c 7 /tmp/header)" = PMTiles ]; then
+              source="$url"
+              break
+            fi
+          done
+          test -n "$source"
+          /tmp/pmtiles extract "$source" mapa/itanhem-regiao.pmtiles --bbox=-40.65,-17.50,-40.05,-16.80
+          /tmp/pmtiles verify mapa/itanhem-regiao.pmtiles
+          /tmp/pmtiles show mapa/itanhem-regiao.pmtiles | tee mapa/metadata.txt
+          printf '\nFonte: %s\nRecorte: -40.65,-17.50,-40.05,-16.80\nDados: OpenStreetMap contributors (ODbL); Protomaps Basemap.\n' "$source" | tee -a mapa/metadata.txt
+          sha256sum mapa/itanhem-regiao.pmtiles | tee mapa/sha256.txt
+          du -h mapa/itanhem-regiao.pmtiles
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mapa-itanhem-regiao
+          path: mapa/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
