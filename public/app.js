@@ -266,8 +266,8 @@ async function refreshNotificationBadge({ alertOnNew = true } = {}) {
    }
    return;
   }
+  const session=state.token;
   try {
-    const session=state.token;
     const data = await api('/api/notifications');
     if(session!==state.token||!state.user)return;
     state.notifications = {
@@ -304,7 +304,7 @@ async function refreshNotificationBadge({ alertOnNew = true } = {}) {
     if(alertOnNew&&state.user?.role==='admin'&&!document.hidden&&state.notifications.pending>0&&state.notifications.sound&&Date.now()-lastAdminChime>=30000){playChime(2);lastAdminChime=Date.now();}
     state.lastPendingCount = state.notifications.pending;
   } catch (err) {
-    if (err.status === 401) handleUnauthorized();
+    if (err.status === 401&&session===state.token&&state.user) handleUnauthorized();
   }
 }
 
@@ -391,7 +391,7 @@ function openNotificationCenter() {
 
 export async function openDeliveryDetail(deliveryId) {
   const [{openDetailModal}]=await Promise.all([deliveries.preload(),ensureMaps()]);
-  await openDetailModal(deliveryId);
+  if(state.user)await openDetailModal(deliveryId);
 }
 
 // -----------------------------------------------------------------------------
@@ -410,7 +410,7 @@ async function boot() {
       document.title='CR Jornada Entregas — Sua entrega em Itanhém';
       document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1');
       renderStorefront(root);
-      try{const cfg=await api('/api/auth/bootstrap-status');if(!cfg.guest_order_enabled&&root.querySelector('.cr-store'))renderStorefront(root,{guestEnabled:false});}catch{}
+      try{const cfg=await api('/api/auth/bootstrap-status');if(!cfg.guest_order_enabled&&root.querySelector('.cr-store')){const note=root.querySelector('[data-guest-note]');if(note)note.hidden=true;}}catch{}
       return;
     }
   }
@@ -420,13 +420,12 @@ async function boot() {
   if(portal.id==='cliente'&&tracking){
     const app=document.getElementById('app');
     app.innerHTML='<div class="content-container" id="guest-track-root"></div>';
-    await Promise.all([ensureMaps(),privateClients.preload()]);
-    await privateClients.call('renderGuestTracking',app.querySelector('#guest-track-root'),tracking,()=>boot());
+    const root=app.querySelector('#guest-track-root');root.textContent='Carregando acompanhamento…';
+    try{await Promise.all([ensureMaps(),privateClients.preload()]);if(root.isConnected)await privateClients.call('renderGuestTracking',root,tracking,()=>boot());}catch(e){if(root.isConnected){root.innerHTML='<p>'+esc(e.message)+'</p><button class="btn btn-accent">Tentar novamente</button>';root.querySelector('button').onclick=()=>boot();}}
     return;
   }
   if(portal.id==='cliente'&&new URLSearchParams(location.search).get('solicitar')==='1'){
-    await Promise.all([ensureMaps(),privateClients.preload()]);
-    await privateClients.call('renderGuestRequest',()=>{history.replaceState(null,'','/cliente');boot()});
+    try{await Promise.all([ensureMaps(),privateClients.preload()]);await privateClients.call('renderGuestRequest',()=>{history.replaceState(null,'','/cliente');boot()});}catch(e){const root=document.getElementById('app');root.innerHTML='<div class="content-container"><p>'+esc(e.message)+'</p><button class="btn btn-accent">Tentar novamente</button></div>';root.querySelector('button').onclick=()=>boot();}
     return;
   }
   if (!state.token) {
@@ -538,7 +537,7 @@ async function start() {
   if (state.pollTimer) clearInterval(state.pollTimer);
   state.pollTimer = setInterval(()=>{if(state.user&&(!document.hidden||state.user.role==='admin'))void refreshNotifications()},pollingInterval(state.user?.role));
   // Warm the client's most likely next screen only after the first paint.
-  void firstRender.then(()=>{if(state.user?.role==='private_client'&&!navigator.connection?.saveData){const warm=()=>{if(state.user?.role==='private_client'){void privateClients.preload().catch(()=>{});void wallet.preload().catch(()=>{});}};if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:2000});else setTimeout(warm,500);}});
+  void firstRender.then(()=>{if(state.user?.role==='private_client'&&!navigator.connection?.saveData){const warm=()=>{if(state.user?.role==='private_client'){void privateClients.preload().catch(()=>{});void wallet.preload().catch(()=>{});void ensureMaps().catch(()=>{});}};if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:2000});else setTimeout(warm,500);}});
 }
 
 boot();
