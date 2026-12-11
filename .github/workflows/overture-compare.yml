@@ -1,0 +1,33 @@
+name: Baixar e comparar ruas Overture
+on:
+  push:
+    branches: [mapa-overture-comparacao]
+    paths: ['.github/workflows/overture-compare.yml','scripts/compare-overture.py']
+permissions:
+  contents: write
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Baixar rede viária oficial
+        run: |
+          set -euo pipefail
+          pip install overturemaps==2.0.0 pmtiles mapbox-vector-tile shapely pyproj
+          curl -fsSL https://stac.overturemaps.org/catalog.json | jq -er '.latest' > /tmp/overture-release.txt
+          cat /tmp/overture-release.txt
+          overturemaps download --bbox=-40.65,-17.50,-40.05,-16.80 -f geojson --type=segment -o /tmp/overture-roads.geojson
+          du -h /tmp/overture-roads.geojson
+      - name: Comparar com as ruas do mapa publicado
+        run: python scripts/compare-overture.py
+      - name: Salvar dados e relatório
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/maps/overture-roads.geojson public/maps/overture-comparison.json
+          git commit -m "Rede complementar Overture comparada com PMTiles"
+          git push origin HEAD:mapa-overture-comparacao
