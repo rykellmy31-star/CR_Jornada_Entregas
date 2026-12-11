@@ -30,12 +30,13 @@ const PAYMENT_LABELS = {
   PIX: 'Pix',
   CARTAO_CREDITO: 'Cartão de crédito',
   CARTAO_DEBITO: 'Cartão de débito',
-  JA_PAGO: 'Já pago'
+  JA_PAGO: 'Já pago',
+  A_COMBINAR: 'A combinar'
 };
 
 export const DEFAULT_WHATSAPP_TEMPLATE = `📦 NOVA ENTREGA SOLICITADA!
 
-🏥 Farmácia: {{farmacia}}
+🏠 Retirada: {{farmacia}}
 
 🔢 Pedido: #{{pedido}}
 
@@ -53,8 +54,20 @@ export const DEFAULT_WHATSAPP_TEMPLATE = `📦 NOVA ENTREGA SOLICITADA!
 
 🕐 Horário: {{horario}}
 
-📲 Acessar entrega:
-{{link_entrega}}`;
+📲 Acessar entrega: {{link_entrega}}`;
+
+// Update the old complete stock template, retaining genuinely customized templates.
+export function deliveryTemplate(template) {
+  const value = String(template || '').trim();
+  const stock = ['farmacia','pedido','cliente','endereco','distancia','valor_entrega','valor_mercadoria','pagamento','horario','link_entrega'].every(key => value.includes('{{'+key+'}}'));
+  if (!value || (stock && /NOVA ENTREGA SOLICITADA/i.test(value) && /Farmácia\s*:/i.test(value))) return DEFAULT_WHATSAPP_TEMPLATE;
+  return value;
+}
+
+function readPairing(data) {
+  const code = String(data?.pairingCode || data?.pairing_code || data?.qrcode?.pairingCode || data?.qrCode?.pairingCode || data?.data?.pairingCode || '').replace(/[\s-]/g,'').toUpperCase();
+  return /^[A-Z0-9]{8}$/.test(code) ? code : '';
+}
 
 export function normalizeWhatsAppNumber(raw) {
   const digits = String(raw || '').replace(/\D/g, '');
@@ -82,7 +95,7 @@ export function formatDeliveryWhatsAppMessage({
   createdAtTime,
   deliveryLink
 }) {
-  const tpl = (template && template.trim()) || DEFAULT_WHATSAPP_TEMPLATE;
+  const tpl = deliveryTemplate(template);
   const cleanOrderCode = String(orderCode || '00001').replace(/^#/, '');
 
   const valorEntregaStr =
@@ -376,7 +389,7 @@ export async function connectEvolutionInstance(db, {method='qr',number=''}={}) {
   }
 
   // 3. Solicita conexão/QR
-  const connectResp = byNumber && /^[A-Z0-9]{8}$/i.test(String(createdData?.qrcode?.pairingCode||createdData?.pairingCode||'').replace(/-/g,'')) ? {ok:true,data:createdData} : await callEvolutionEndpoint(
+  let connectResp = byNumber && readPairing(createdData) ? {ok:true,data:createdData} : await callEvolutionEndpoint(
     cfg,
     `/instance/connect/${encodeURIComponent(instanceName)}${byNumber?'?number='+encodeURIComponent(phone):''}`,
     'GET',
@@ -384,6 +397,28 @@ export async function connectEvolutionInstance(db, {method='qr',number=''}={}) {
     15000
   );
 
+  // A connecting QR session can ignore a subsequent number parameter.
+  // Only reset an explicitly unpaired session, never an authenticated one.
+  if (byNumber && connectResp.ok && !readPairing(connectResp.data)) {
+    const probe = await callEvolutionEndpoint(cfg, '/instance/connectionState/'+encodeURIComponent(instanceName), 'GET', null, 7000);
+    const state = probe.data?.instance?.state || probe.data?.state;
+    if (state === 'open') {
+      return {ok:true,status:'CONECTADO',already_connected:true,instance_name:instanceName,message:'Instância já conectada ao WhatsApp.'};
+    }
+    if (probe.ok && state === 'connecting' && !created) {
+      const logout = await callEvolutionEndpoint(cfg, '/instance/logout/'+encodeURIComponent(instanceName), 'DELETE', null, 10000);
+      if (logout.ok) {
+        connectResp = await callEvolutionEndpoint(cfg, '/instance/connect/'+encodeURIComponent(instanceName)+'?number='+encodeURIComponent(phone), 'GET', null, 15000);
+        if (connectResp.status === 404) {
+          connectResp = await callEvolutionEndpoint(cfg, '/instance/create', 'POST', {instanceName,qrcode:true,integration:'WHATSAPP-BAILEYS',number:phone}, 15000);
+        }
+      }
+    }
+    for (let i=0;i<2 && connectResp.ok && !readPairing(connectResp.data) && !['open'].includes(connectResp.data?.instance?.state || connectResp.data?.state);i++) {
+      await new Promise(resolve=>setTimeout(resolve,1000));
+      connectResp=await callEvolutionEndpoint(cfg,'/instance/connect/'+encodeURIComponent(instanceName)+'?number='+encodeURIComponent(phone),'GET',null,10000);
+    }
+  }
   if (!connectResp.ok) {
     await clearStoredQr(db);
     await logEvolutionEvent(db, 'CONNECT_FAIL', connectResp.error);
@@ -398,8 +433,7 @@ export async function connectEvolutionInstance(db, {method='qr',number=''}={}) {
   const data = connectResp.data || {};
   const base64Qr = data.base64 || data.qrcode?.base64 || data.qr || '';
   const qrPayload = data.code || data.qrcode?.code || '';
-  const rawPairing = String(data.pairingCode || data.qrcode?.pairingCode || '').trim().replace(/-/g,'').toUpperCase();
-  const pairingCode = /^[A-Z0-9]{8}$/.test(rawPairing)?rawPairing:'';
+  const pairingCode = readPairing(data);
   const providerState = data.instance?.state || data.state || '';
 
   if (providerState === 'open') {
@@ -629,7 +663,7 @@ export async function dispatchQueuedNotificationById(db, queueId) {
     cfg,
     `/message/sendText/${encodeURIComponent(instanceName)}`,
     'POST',
-    { number: recipient, text: item.message_body, delay: 300 },
+    { number: recipient, text: item.message_body, delay: 300, linkPreview: true },
     15000
   );
 

@@ -283,7 +283,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
    if(!route.ok)return err('Não foi possível calcular a rota real. Tente novamente.',503);
    const price=pricePrivate(p,Number(route.outbound_distance_meters),count,size),id=generateSessionToken();
    await run(db,"INSERT INTO private_quotes(id,user_id,details_json,expires_at) VALUES(?,?,?,datetime('now','+10 minutes'))",id,user.id,JSON.stringify({d,route,price,pricing:p}));
-   return json({quote_id:id,price,distance_km:price.km,geometry:route.outbound_geometry,expires_minutes:10});
+   return json({quote_id:id,price,payment_method:d.payment_method,distance_km:price.km,geometry:route.outbound_geometry,expires_minutes:10});
   }catch(e){return err(e.message)}
  }
  if(path==='/api/private/orders'&&method==='POST'){

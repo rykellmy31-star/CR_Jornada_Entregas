@@ -30,7 +30,7 @@ crons = ["*/2 * * * *"]
 [vars]
 APP_ENV = "production"
 APP_NAME = "CR Jornada Entregas"
-TIMEZONE = "America/Bahia"
+TIMEZONE = "America/Sao_Paulo"
 PUBLIC_BASE_URL = "https://cr-jornada-entregas.netssh3-0.workers.dev"
 
 # Segredos devem ser cadastrados via CLI:
