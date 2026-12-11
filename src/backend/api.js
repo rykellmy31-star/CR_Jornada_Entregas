@@ -90,7 +90,6 @@ function fileResponse(body, { contentType, filename }) {
  */
 function isCrossSiteMutation(request, url) {
   const method = request.method.toUpperCase();
-  if (path === '/api/social-preview.png' && ['GET','HEAD'].includes(method)) return socialPreview(method);
   if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) return false;
   if (url.pathname === '/api/webhooks/evolution') return false;
 
@@ -607,6 +606,7 @@ export async function handleApiRequest(request, env) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
+  if (path === '/api/social-preview.png' && ['GET','HEAD'].includes(method)) return socialPreview(method);
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '127.0.0.1';
 
   if (isCrossSiteMutation(request, url)) {
