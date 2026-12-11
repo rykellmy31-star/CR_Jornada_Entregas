@@ -3,8 +3,8 @@
 // =============================================================================
 
 import { api, esc, setToken, state, toast } from './core.js';
-import {currentPortal,acceptsRole} from './portals.js?v=2.4.47';
-import {renderGuestRequest,renderGuestTracking} from './private-clients.js?v=2.4.47';
+import {currentPortal,acceptsRole} from './portals.js?v=2.4.48';
+import {renderGuestRequest,renderGuestTracking} from './private-clients.js?v=2.4.48';
 
 function shell(inner, footer = '') {
   const portal=currentPortal();

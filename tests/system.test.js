@@ -2282,3 +2282,12 @@ test('Vitrine pública: navegação exclusiva do cliente e acompanhamento privad
  assert.equal(image.toString('ascii',8,12),'WEBP');
  assert.equal(image.readUInt32LE(4)+8,image.length);
 });
+
+
+test('Solicitação particular identifica remetente e destinatário',()=>{
+ const source=fs.readFileSync(path.join(ROOT,'public/js/private-clients.js'),'utf8');
+ assert.ok(source.includes("address('pickup','Remetente (Quem envia)'"));
+ assert.ok(source.includes("address('dest','Destinatário (Quem recebe)'"));
+ assert.ok(!source.includes("address('pickup','De onde?'"));
+ assert.ok(!source.includes("address('dest','Para onde?'"));
+});
