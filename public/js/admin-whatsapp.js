@@ -60,6 +60,7 @@ export async function render(root) {
 
   const data = await api('/api/whatsapp/status');
   const cfg = data.config || {};
+  const couriers = (data.test_recipients || []).filter(c=>c.whatsapp);
   const queue = data.queue || [];
   const logs = data.logs || [];
   const summary = data.queue_summary || {};
@@ -107,11 +108,6 @@ export async function render(root) {
             value: cfg.evolution_instance_name || 'cr-jornada-entregas',
             hint: 'Obrigatoriamente iniciado por “cr-jornada” (protege instâncias de outros sistemas)'
           })}
-          ${field('WhatsApp do administrador (com DDI)', 'wa-number', {
-            value: cfg.admin_whatsapp_number || '',
-            attrs: 'placeholder="5573999999999"',
-            hint: 'Recebe notificações de novas entregas e alertas preventivos'
-          })}
           ${field('URL pública do sistema (para o webhook)', 'wa-public-url', {
             value: cfg.public_base_url || '',
             attrs: 'placeholder="https://entregas.seudominio.com"',
@@ -120,10 +116,12 @@ export async function render(root) {
         </div>
         <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
           <button class="btn btn-accent" id="wa-save">💾 Salvar configuração</button>
-          <button class="btn btn-outline" id="wa-test">🧪 Testar envio</button>
           <button class="btn btn-outline" id="wa-queue-process">⚙️ Processar fila agora</button>
           <button class="btn btn-outline" id="wa-refresh">🔄 Verificar conexão</button>
         </div>
+        <p class="form-hint">O WhatsApp conectado envia as ofertas diretamente ao número cadastrado de cada entregador elegível, conforme as regras de distribuição e as preferências dele. Não é necessário informar um número de administrador.</p>
+        <div class="form-group" style="margin-top:16px"><label class="form-label" for="wa-test-courier">Entregador para teste</label><select class="form-input" id="wa-test-courier"><option value="">Selecione um entregador</option>${couriers.map(c=>`<option value="${Number(c.user_id)}">${esc(c.name)} — ${esc(c.whatsapp)}</option>`).join("")}</select><button class="btn btn-outline" id="wa-test" style="margin-top:8px" ${couriers.length?"":"disabled"}>🧪 Testar envio ao entregador</button>${couriers.length?"":`<p class="form-hint">Cadastre um entregador ativo com WhatsApp para testar.</p>`}</div>
+        <details style="margin-top:16px"><summary>Alertas administrativos opcionais</summary><p class="form-hint">Somente para notificações administrativas e manutenção. Deixe vazio para não receber esses avisos por WhatsApp. Não interfere nas ofertas dos entregadores.</p>${field("Número para alertas (opcional)", "wa-number", {value:cfg.admin_whatsapp_number||"",attrs:'placeholder="55 + DDD + número"'})}</details>
         ${
           cfg.webhook_url
             ? `<p class="form-hint" style="margin-top:12px">Webhook de confirmação: <code>${esc(cfg.webhook_url)}</code> — registrado com token secreto. As confirmações de entrega/leitura do WhatsApp atualizam a fila automaticamente.</p>`
@@ -154,7 +152,7 @@ export async function render(root) {
                 <div style="flex:1;min-width:240px">
                   <h4 style="font-size:1rem;color:var(--navy-900);margin-bottom:6px">Leia o QR Code no WhatsApp</h4>
                   <ol style="font-size:0.88rem;color:var(--text-muted);padding-left:18px;line-height:1.9">
-                    <li>Abra o WhatsApp no celular do administrador</li>
+                    <li>Abra o WhatsApp no celular do número que será conectado</li>
                     <li>Toque em <strong>Dispositivos conectados</strong></li>
                     <li>Toque em <strong>Conectar dispositivo</strong></li>
                     <li>Aponte a câmera para este QR Code</li>
@@ -356,16 +354,18 @@ export async function render(root) {
 
   document.getElementById('wa-test').onclick = async (e) => {
     const btn = e.target;
+    const courierId = Number(val('wa-test-courier'));
+    if(!courierId){toast('Selecione o entregador que receberá o teste.','error');return;}
     btn.disabled = true;
     btn.textContent = 'Enviando...';
     try {
-      const res = await api('/api/whatsapp/test-send', { method: 'POST', body: {} });
+      const res = await api('/api/whatsapp/test-send', { method: 'POST', body: {courier_id:courierId} });
       toast(res.ok ? 'Mensagem de teste aceita pela Evolution API.' : 'Envio não confirmado — veja a fila abaixo.', res.ok ? 'success' : 'error', 8000);
       await render(root);
     } catch (err) {
       toast(err.message, 'error', 6500);
       btn.disabled = false;
-      btn.textContent = '🧪 Testar envio';
+      btn.textContent = '🧪 Testar envio ao entregador';
     }
   };
 

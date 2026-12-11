@@ -262,7 +262,7 @@ async function checkAndTriggerMaintenanceWhatsAppAlert(db) {
     });
     const idempotencyKey = `MAINT_OIL_${status.next_oil_change_km}`;
 
-    await enqueueWhatsAppNotification(db, {
+    if(cfg?.admin_whatsapp_number) await enqueueWhatsAppNotification(db, {
       idempotencyKey,
       notificationType: 'MANUTENCAO_PREVENTIVA',
       recipientNumber: cfg?.admin_whatsapp_number || '',
@@ -3931,6 +3931,7 @@ export async function handleApiRequest(request, env) {
         has_webhook_token: Boolean(cfg?.whatsapp_webhook_token)
       },
       connection: live,
+      test_recipients: await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='couriers'").first() ? (await db.prepare("SELECT c.user_id,u.name,c.whatsapp FROM couriers c JOIN users u ON u.id=c.user_id WHERE u.is_active=1 AND c.whatsapp<>'' ORDER BY u.name").all()).results || [] : [],
       available_variables: [
         '{{farmacia}}',
         '{{pedido}}',
@@ -4032,9 +4033,16 @@ export async function handleApiRequest(request, env) {
   if (path === '/api/whatsapp/test-send' && method === 'POST') {
     if (currentUser.role !== 'admin') return jsonResponse({ error: 'Acesso negado.' }, 403);
     const cfg = await db.prepare('SELECT * FROM api_configurations WHERE id = 1').first();
-    const recipient = body.recipient_number || cfg?.admin_whatsapp_number || '';
+    let recipient = body.recipient_number || cfg?.admin_whatsapp_number || '';
+    if(body.courier_id !== undefined){
+      if(!Number.isSafeInteger(body.courier_id)||body.courier_id<=0)return jsonResponse({error:'Selecione um entregador válido.'},400);
+      const available=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='couriers'").first();
+      const target=available?await db.prepare("SELECT c.whatsapp FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.user_id=? AND u.is_active=1").bind(body.courier_id).first():null;
+      if(!target?.whatsapp)return jsonResponse({error:'Entregador ativo com WhatsApp não encontrado.'},404);
+      recipient=target.whatsapp;
+    }
     if (!recipient) {
-      return jsonResponse({ error: 'Configure o número de WhatsApp do administrador antes de enviar o teste.' }, 400);
+      return jsonResponse({ error: 'Selecione um entregador para enviar o teste.' }, 400);
     }
 
     const sampleMsg = formatDeliveryWhatsAppMessage({

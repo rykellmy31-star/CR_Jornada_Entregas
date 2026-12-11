@@ -130,7 +130,7 @@ export async function processOffers(db,origin){
    await run(db,'UPDATE courier_offers SET push_state=? WHERE id=?',s,o.id);
   }
   if(o.whatsapp_state==='PENDING'&&base&&changed(await run(db,"UPDATE courier_offers SET whatsapp_state='PROCESSING' WHERE id=? AND whatsapp_state='PENDING' AND state='OPEN' AND whatsapp_at<=datetime('now') AND expires_at>datetime('now') AND EXISTS(SELECT 1 FROM deliveries WHERE id=courier_offers.delivery_id AND status='AGUARDANDO_ATENDIMENTO' AND courier_user_id IS NULL)",o.id))){
-   let s='SKIPPED';if(o.whatsapp_enabled&&o.whatsapp)try{await enqueueWhatsAppNotification(db,{idempotencyKey:'COURIER_OFFER_'+o.id,deliveryId:o.delivery_id,notificationType:'OFERTA_ENTREGA',recipientNumber:o.whatsapp,messageBody:'🏍️ Nova entrega disponível!\n'+body+'\n'+base+path});s='QUEUED'}catch(e){s='FAILED';console.error(e.message)}
+   let s='SKIPPED';if(o.whatsapp_enabled&&normalizeWhatsAppNumber(o.whatsapp))try{await enqueueWhatsAppNotification(db,{idempotencyKey:'COURIER_OFFER_'+o.id,deliveryId:o.delivery_id,notificationType:'OFERTA_ENTREGA',recipientNumber:o.whatsapp,messageBody:'🏍️ Nova entrega disponível!\n'+body+'\n'+base+path});s='QUEUED'}catch(e){s='FAILED';console.error(e.message)}
    await run(db,'UPDATE courier_offers SET whatsapp_state=? WHERE id=?',s,o.id);
   }
  }

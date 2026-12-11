@@ -512,7 +512,7 @@ export async function enqueueWhatsAppNotification(
   { idempotencyKey, deliveryId = null, notificationType = 'NOVA_ENTREGA', recipientNumber, messageBody }
 ) {
   const cfg = await db.prepare('SELECT * FROM api_configurations WHERE id = 1').first();
-  const targetPhone = normalizeWhatsAppNumber(recipientNumber || cfg?.admin_whatsapp_number || '');
+  const targetPhone = normalizeWhatsAppNumber(notificationType==='OFERTA_ENTREGA'?recipientNumber:recipientNumber || cfg?.admin_whatsapp_number || '');
   const key = idempotencyKey || `${notificationType}_${deliveryId || Date.now()}_${targetPhone}`;
 
   const existing = await db
@@ -548,8 +548,8 @@ export async function dispatchQueuedNotificationById(db, queueId) {
   if (!item) return { ok: false, error: 'Item da fila não encontrado' };
   if(item.notification_type==='OFERTA_ENTREGA' && !['SENT','DELIVERED'].includes(item.status)) {
     const id=Number(String(item.idempotency_key).replace('COURIER_OFFER_',''));
-    const valid=await db.prepare("SELECT o.id FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id WHERE o.id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL AND c.available=1 AND u.is_active=1 AND c.whatsapp_enabled=1").bind(id).first();
-    if(!valid){await db.prepare("UPDATE notification_queue SET status='FAILED',last_error='Oferta encerrada',attempts=max_attempts WHERE id=?").bind(queueId).run();return {ok:false,error:'Oferta encerrada'};}
+    const valid=await db.prepare("SELECT o.id,c.whatsapp FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN couriers c ON c.user_id=o.courier_user_id JOIN users u ON u.id=c.user_id WHERE o.id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status='AGUARDANDO_ATENDIMENTO' AND d.courier_user_id IS NULL AND c.available=1 AND u.is_active=1 AND c.whatsapp_enabled=1").bind(id).first();
+    if(!valid||!normalizeWhatsAppNumber(valid.whatsapp)||normalizeWhatsAppNumber(valid.whatsapp)!==normalizeWhatsAppNumber(item.recipient_number)){await db.prepare("UPDATE notification_queue SET status='FAILED',last_error='Oferta encerrada ou destinatário alterado',attempts=max_attempts WHERE id=?").bind(queueId).run();return {ok:false,error:'Oferta encerrada ou destinatário alterado'};}
   }
   if (item.status === 'SENT' || item.status === 'DELIVERED') {
     return { ok: true, already_sent: true, status: item.status };
@@ -558,7 +558,7 @@ export async function dispatchQueuedNotificationById(db, queueId) {
   const cfg = await db.prepare('SELECT * FROM api_configurations WHERE id = 1').first();
   const instanceName = assertOwnInstance(cfg?.evolution_instance_name || `${INSTANCE_PREFIX}-entregas`);
   const recipient = normalizeWhatsAppNumber(
-    item.recipient_number !== 'NAO_CONFIGURADO' ? item.recipient_number : cfg?.admin_whatsapp_number
+    item.recipient_number !== 'NAO_CONFIGURADO' ? item.recipient_number : item.notification_type==='OFERTA_ENTREGA'?'':cfg?.admin_whatsapp_number
   );
   const newAttempts = (Number(item.attempts) || 0) + 1;
 

@@ -2122,3 +2122,15 @@ test('Aprendizado de endereços: GPS, independência, conflito e revisão',async
  assert.ok(await reviewObservation(db,{id:row.id,state:'APPROVED'}));assert.equal((await learnedSearch(db,'Rua Aprendizado Teste,935,Centro')).length,1);
  assert.equal((await req('GET','/api/admin/learned-addresses')).status,401);assert.equal((await req('GET','/api/admin/learned-addresses',{token:ctx.adminToken})).status,200);
 });
+
+test('WhatsApp: teste ao entregador sem número de administrador e sem aceitar destinatário arbitrário',async()=>{
+ const old=await db.prepare('SELECT admin_whatsapp_number FROM api_configurations WHERE id=1').first();
+ const c=await db.prepare("SELECT c.user_id,c.whatsapp FROM couriers c JOIN users u ON u.id=c.user_id WHERE u.is_active=1 LIMIT 1").first();assert.ok(c);
+ try{
+ await db.prepare("UPDATE api_configurations SET admin_whatsapp_number='' WHERE id=1").run();
+ const status=await req('GET','/api/whatsapp/status',{token:ctx.adminToken});assert.equal(status.status,200);assert.ok(status.data.test_recipients.some(x=>x.user_id===c.user_id));
+ assert.equal((await req('POST','/api/whatsapp/test-send',{token:ctx.adminToken,body:{courier_id:999999999,recipient_number:'5573999998888'}})).status,404);
+ const result=await req('POST','/api/whatsapp/test-send',{token:ctx.adminToken,body:{courier_id:c.user_id,recipient_number:'5573999998888'}});assert.equal(result.status,200);
+ const row=await db.prepare('SELECT recipient_number FROM notification_queue WHERE id=?').bind(result.data.result.queue_id).first();assert.equal(row.recipient_number,c.whatsapp);
+ }finally{await db.prepare('UPDATE api_configurations SET admin_whatsapp_number=? WHERE id=1').bind(old.admin_whatsapp_number).run();}
+});
