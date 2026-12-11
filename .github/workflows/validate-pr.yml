@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: ['feat/portais-separados-2.4.44']
+    branches: ['feat/vitrine-publica-2.4.45']
 jobs:
   tests:
     runs-on: ubuntu-latest
@@ -20,6 +20,7 @@ jobs:
           node --check src/backend/api.js
           node --check public/js/core.js
           node --check public/js/portals.js
+          node --check public/js/storefront.js
           node --check public/app.js
           node --check public/js/client-home.js
           node --check public/js/private-clients.js
