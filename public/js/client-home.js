@@ -14,6 +14,7 @@ export const CLIENT_ACTIONS=[
  ['private-tracking','pin','Acompanhar entrega','Veja suas entregas em andamento'],
  ['private-orders','list','Minhas entregas','Consulte seu histórico'],
  ['private-support','chat','Suporte','Fale com seu entregador durante a corrida'],
+ ['private-addresses','pin','Meus endereços','Salve sua casa, trabalho e outros locais'],
  ['private-wallet','wallet','Minha carteira','Consulte seu saldo e recarregue por Pix']
 ];
 const action=([id,symbol,title,desc],primary=false)=>'<button type="button" class="cr-client-action'+(primary?' cr-client-primary':'')+'" data-client-tab="'+id+'"><span class="cr-client-action-icon">'+icon(symbol)+'</span><span class="cr-client-action-copy"><strong>'+title+'</strong><small>'+desc+'</small></span><span class="cr-client-arrow">'+icon('arrow')+'</span></button>';

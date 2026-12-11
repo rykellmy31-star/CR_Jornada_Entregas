@@ -1,5 +1,6 @@
+import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.57';
 import {api,esc,money,state,toast,modal,closeModal} from './core.js';
-import {ensureMaps,ensureQr} from './performance.js?v=2.4.56';
+import {ensureMaps,ensureQr} from './performance.js?v=2.4.57';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
 const base='/api/private/shopping',admin='/api/admin/shopping';
 const cash=n=>money(Number(n)/100);
@@ -66,17 +67,23 @@ async function catalog(root,id,previousCart=null){
 async function checkout(root,store,products,cart,back){
  await ensureMaps();if(!root.isConnected)return;
  const list=products.filter(p=>cart.get(p.id)>0).map(p=>({...p,qty:cart.get(p.id)}));
- root.innerHTML=card('Carrinho · '+esc(store.name),'<button id="shop-back" class="btn btn-outline">← Voltar ao catálogo</button>'+items({items:list})+'<p><strong>Produtos: '+cash(list.reduce((s,p)=>s+p.price_cents*p.qty,0))+'</strong></p><form id="shop-checkout-form" class="shop-form">'+field('customer_name','Nome de quem recebe',state.user.name,'text','required')+field('customer_phone','WhatsApp de quem recebe','','tel','required')+field('street','Rua de entrega','','text','required')+field('address_number','Número','','text','required')+field('neighborhood','Bairro')+'<p>Marque o local exato de entrega e confirme.</p><div id="shop-destination" class="map-box" style="height:260px"></div>'+check('point','Confirmo o ponto marcado',false)+select('payment_method','Pagamento na entrega',[['PIX','Pix'],['DINHEIRO','Dinheiro']],'PIX')+'<button type="submit" class="btn btn-accent">Calcular total</button></form><div id="shop-quote"></div>');
- let quote=null;const form=root.querySelector('form'),result=root.querySelector('#shop-quote');const clear=()=>{quote=null;result.innerHTML=''};
+ root.innerHTML=card('Carrinho · '+esc(store.name),'<button id="shop-back" class="btn btn-outline">← Voltar ao catálogo</button>'+items({items:list})+'<p><strong>Produtos: '+cash(list.reduce((s,p)=>s+p.price_cents*p.qty,0))+'</strong></p><form id="shop-checkout-form" class="shop-form">'+addressSelectorMarkup('shop-address-picker','Endereço de entrega')+'<div id="shop-manual-address" class="shop-form">'+field('customer_name','Nome de quem recebe',state.user.name,'text','required')+field('customer_phone','WhatsApp de quem recebe','','tel','required')+field('street','Rua de entrega','','text','required')+field('address_number','Número','','text','required')+field('neighborhood','Bairro')+'<p>Marque o local exato de entrega e confirme.</p><div id="shop-destination" class="map-box" style="height:260px"></div>'+check('point','Confirmo o ponto marcado',false)+'</div>'+select('payment_method','Pagamento na entrega',[['PIX','Pix'],['DINHEIRO','Dinheiro']],'PIX')+'<button type="submit" class="btn btn-accent">Calcular total</button></form><div id="shop-quote"></div>');
+ let quote=null,revision=0,saved=null;const form=root.querySelector('form'),result=root.querySelector('#shop-quote');const clear=()=>{revision++;quote=null;result.innerHTML=''};
  const map=createPickerMap('shop-destination',{lat:-17.1653,lng:-40.3306,onPick:()=>{form.elements.point.checked=false;clear()}});
+ const manual=root.querySelector('#shop-manual-address');
+ const fields=['customer_name','customer_phone','street','address_number','neighborhood'];
+ const choose=a=>{saved=a;clear();manual.hidden=!!a;manual.style.display=a?'none':'';for(const k of fields)form.elements[k].disabled=!!a;form.elements.point.disabled=!!a;form.elements.point.checked=!!a;if(!a){for(const k of fields)form.elements[k].value=k==='customer_name'?state.user.name:'';requestAnimationFrame(()=>map?.map?.invalidateSize());}};
+ for(const k of ['street','address_number','neighborhood'])form.elements[k].addEventListener('input',()=>{form.elements.point.checked=false});
  const destroy=()=>{try{map?.destroy()}catch{}};root.querySelector('#shop-back').onclick=()=>{destroy();back()};form.oninput=clear;
  form.onsubmit=e=>{e.preventDefault();save(form,async f=>{
-  if(!map||!f.has('point'))throw Error('Confirme o endereço no mapa.');
-  const p=map.getPosition(),payload={...Object.fromEntries(f),store_id:store.id,items:list.map(i=>({id:i.id,qty:i.qty})),destLat:p.lat,destLng:p.lng};
-  const d=await api(base+'/quote',{method:'POST',body:payload});if(!root.isConnected)return;quote=d.quote_id;
+  if(!saved&&(!map||!f.has('point')))throw Error('Confirme o endereço no mapa.');
+  const p=saved||map.getPosition(),address=saved?{customer_name:saved.recipient,customer_phone:saved.phone,street:saved.street,address_number:saved.number,neighborhood:saved.neighborhood}:{};
+  const stamp=revision,payload={...Object.fromEntries(f),...address,store_id:store.id,items:list.map(i=>({id:i.id,qty:i.qty})),destLat:p.lat,destLng:p.lng};
+  const d=await api(base+'/quote',{method:'POST',body:payload});if(!root.isConnected||revision!==stamp)return;quote=d.quote_id;
   result.innerHTML=totals(d.purchase)+'<p>Você paga o valor total ao entregador quando receber a compra, em Pix ou dinheiro. Não é necessário pagar antecipadamente. Caso haja alteração de itens ou preços, o entregador combinará com você antes de finalizar.</p><form class="shop-form" id="shop-confirm"><button class="btn btn-accent" type="submit">Solicitar compra</button></form>';
   const confirm=result.querySelector('form');confirm.onsubmit=ev=>{ev.preventDefault();save(confirm,async()=>{if(!quote)throw Error('Recalcule o total.');await api(base+'/orders',{method:'POST',body:{quote_id:quote}})},()=>{destroy();return window.__crj.switchTab('private-orders')})};
  },null)};
+ await bindAddressSelector(root.querySelector('#shop-address-picker'),choose,{autoDefault:true}).catch(e=>toast(e.message,'error'));
 }
 export async function render(root){return state.user?.role==='admin'?renderAdmin(root):renderClient(root)}
 export function courierPurchaseButton(d){

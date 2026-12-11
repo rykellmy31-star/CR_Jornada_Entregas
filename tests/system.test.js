@@ -2201,7 +2201,7 @@ test('Painel particular: início, ações navegáveis e saudação segura',async
  renderClientHome(root,'Cliente Teste',id=>selected.push(id));
  assert.match(root.innerHTML,/Olá, Cliente!/);
  for(const btn of buttons){assert.ok(root.innerHTML.includes('data-client-tab="'+btn.dataset.clientTab+'"'));btn.onclick();}
- assert.deepEqual(selected,['private-request','private-tracking','private-orders','private-support','private-wallet']);
+ assert.deepEqual(selected,['private-request','private-tracking','private-orders','private-support','private-addresses','private-wallet']);
  renderClientSupport(root,()=>{});
  assert.match(root.innerHTML,/chat da própria entrega/);
  assert.match(root.innerHTML,/data-client-tab="private-tracking"/);
@@ -2598,5 +2598,42 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  assert.equal((await call('GET',base+'/availability',undefined,ct)).data.has_orders,true);
  assert.equal((await call('POST',base+'/quote',payload,ct)).status,403);
  assert.equal((await call('GET',base+'/orders',undefined,ct)).data.orders.length,1);
+ }finally{local.close()}
+});
+
+
+test('Meus endereços: isolamento, cadastro, edição, principal e exclusão',async()=>{
+ const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+ const call=async(method,p,body,token)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),{DB:local});return {status:r.status,data:await r.json()}};
+ const base='/api/private/addresses';
+ try{
+ const admin=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'admaddress',password:'SenhaForte#2026'}),at=admin.data.token;
+ assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:7,max_km:4}},at)).status,200);
+ const tokens=[];
+ for(const phone of ['73999991121','73999991122']){
+  assert.equal((await call('POST','/api/auth/register-client',{name:'Cliente',phone,password:'SenhaForte#2026'})).status,201);
+  tokens.push((await call('POST','/api/auth/login/cliente',{username:phone,password:'SenhaForte#2026'})).data.token);
+ }
+ const [a,b]=tokens;
+ const addr={label:'Casa',street:'Rua A',number:'12',neighborhood:'Centro',recipient:'Cliente',phone:'73999991121',lat:-17.165,lng:-40.33,confirmed:true};
+ assert.equal((await call('GET',base)).status,401);
+ assert.equal((await call('GET',base,undefined,at)).status,403);
+ assert.equal((await call('POST',base,{...addr,confirmed:false},a)).status,400);
+ assert.equal((await call('POST',base,{...addr,lat:0,lng:0},a)).status,400);
+ const r=await call('POST',base,addr,a);assert.equal(r.status,201,JSON.stringify(r.data));const id=r.data.address.id;assert.ok(id);
+ assert.equal((await call('GET',base,undefined,a)).data.addresses[0].is_default,1);
+ const second=await call('POST',base,{...addr,label:'Trabalho',number:'20'},a);assert.equal(second.status,201);const id2=second.data.address.id;
+ assert.deepEqual((await call('GET',base,undefined,b)).data.addresses,[]);
+ assert.equal((await call('PUT',base+'/'+id,addr,b)).status,404);
+ assert.equal((await call('PUT',base+'/'+id+'/default',{},b)).status,404);
+ assert.equal((await call('DELETE',base+'/'+id,undefined,b)).status,404);
+ assert.equal((await call('PUT',base+'/'+id2+'/default',{},a)).status,200);
+ assert.equal((await call('GET',base,undefined,a)).data.addresses[0].id,id2);
+ assert.equal((await call('PUT',base+'/'+id2,{...addr,label:'Escritório',number:'22'},a)).status,200);
+ assert.equal((await call('GET',base,undefined,a)).data.addresses[0].number,'22');
+ assert.equal((await call('DELETE',base+'/'+id2,undefined,a)).status,200);
+ const remaining=(await call('GET',base,undefined,a)).data.addresses;assert.equal(remaining.length,1);assert.equal(remaining[0].id,id);assert.equal(remaining[0].is_default,1);
+ const shop=fs.readFileSync(path.join(ROOT,'public/js/shopping.js'),'utf8'),request=fs.readFileSync(path.join(ROOT,'public/js/private-clients.js'),'utf8');
+ assert.match(shop,/autoDefault:true/);assert.match(shop,/customer_name:saved.recipient/);assert.match(request,/addressSelectorMarkup\('saved-'\+id/);assert.match(request,/confirmed\(id,a.lat,a.lng,a.number\)/);
  }finally{local.close()}
 });
