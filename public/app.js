@@ -3,30 +3,30 @@
 // Painel Administrativo do Proprietário + Painel Operacional das Farmácias
 // =============================================================================
 
-import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight,shoppingNavLabel} from './js/performance.js?v=2.4.58';
-const renderAuth=(...args)=>import('./js/auth.js?v=2.4.58').then(m=>m.renderAuth(...args));
-import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.58';
+import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight,shoppingNavLabel} from './js/performance.js?v=2.4.59';
+const renderAuth=(...args)=>import('./js/auth.js?v=2.4.59').then(m=>m.renderAuth(...args));
+import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.59';
 import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR, dateBR } from './js/core.js';
 
-const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.58'));
-const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.58'),ensureMaps);
-const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.58'),ensureMaps);
-const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.58'));
-const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.58'));
-const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.58'));
-const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.58'));
-const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.58'));
-const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.58'));
-const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.58'),ensureQr);
-const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.58'),ensureMaps);
-const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.58'));
-const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.58'));
-const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.58'),options=>state.user?.role==='courier'&&options?.view!=='history'&&options?.view!=='notifications'?ensureMaps():Promise.resolve());
-const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.58'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
-const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.58'));
-const addresses=lazyFeature(()=>import('./js/client-addresses.js?v=2.4.58'));
-const shopping=lazyFeature(()=>import('./js/shopping.js?v=2.4.58'));
-const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.58'));
+const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.59'));
+const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.59'),ensureMaps);
+const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.59'),ensureMaps);
+const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.59'));
+const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.59'));
+const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.59'));
+const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.59'));
+const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.59'));
+const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.59'));
+const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.59'),ensureQr);
+const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.59'),ensureMaps);
+const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.59'));
+const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.59'));
+const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.59'),options=>state.user?.role==='courier'&&options?.view!=='history'&&options?.view!=='notifications'?ensureMaps():Promise.resolve());
+const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.59'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
+const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.59'));
+const addresses=lazyFeature(()=>import('./js/client-addresses.js?v=2.4.59'));
+const shopping=lazyFeature(()=>import('./js/shopping.js?v=2.4.59'));
+const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.59'));
 const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-shopping',label:'Modo Compra',icon:'🛒',module:shopping,hiddenFromNav:true},{id:'private-addresses',label:'Meus endereços',icon:'📍',module:addresses},{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
 const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
@@ -58,7 +58,7 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.58';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.59';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
 
 const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
@@ -97,10 +97,11 @@ function currentTab() {
 // -----------------------------------------------------------------------------
 function renderShell() {
   const isAdmin = state.user.role === 'admin';
+  const initialShoppingLabel=state.user.role==='private_client'?shoppingNavLabel(shoppingStatus):null;
   const navItems = tabs()
     .map(
-      (t) => `<button class="nav-item ${t.id === state.tab ? 'active' : ''}" data-tab="${t.id}" ${t.hiddenFromNav?'hidden style="display:none"':''}>
-        <span class="nav-item-left"><span class="nav-icon">${t.icon}</span><span data-tab-label>${esc(t.label)}</span></span>
+      (t) => `<button class="nav-item ${t.id === state.tab ? 'active' : ''}" data-tab="${t.id}" ${t.hiddenFromNav&&!initialShoppingLabel?'hidden style="display:none"':''}>
+        <span class="nav-item-left"><span class="nav-icon">${t.icon}</span><span data-tab-label>${esc(t.hiddenFromNav?(initialShoppingLabel||t.label):t.label)}</span></span>
         <span class="nav-badge" data-nav-badge="${t.id}" style="display:none">0</span>
       </button>`
     )
@@ -202,7 +203,7 @@ async function refreshShoppingNavigation({force=false}={}){
  if(shoppingPending)return shoppingPending;
  if(!force&&Date.now()-shoppingChecked<15000)return;
  shoppingChecked=Date.now();
- const request=api('/api/private/shopping/availability').then(data=>{if(state.token===token&&shoppingSession===token&&state.user?.role==='private_client'){shoppingStatus=data;applyShoppingNavigation();}}).catch(()=>{}).finally(()=>{if(shoppingPending===request)shoppingPending=null;});
+ const request=api('/api/private/shopping/availability').then(data=>{if(state.token===token&&shoppingSession===token&&state.user?.role==='private_client'){shoppingStatus=data;state.user.shopping_navigation=data;applyShoppingNavigation();}}).catch(()=>{}).finally(()=>{if(shoppingPending===request)shoppingPending=null;});
  shoppingPending=request;return request;
 }
 function setSidebarOpen(open,{restoreFocus=false}={}){
@@ -435,7 +436,7 @@ async function boot() {
     if(tracking||params.get('solicitar')==='1'||params.get('acompanhar')==='1'){
       history.replaceState(null,'','/cliente'+location.search+location.hash);
     }else{
-      const {renderStorefront}=await import('./js/storefront.js?v=2.4.58');
+      const {renderStorefront}=await import('./js/storefront.js?v=2.4.59');
       const root=document.getElementById('app');
       document.title='CR Jornada Entregas — Sua entrega em Itanhém';
       document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1');
@@ -540,6 +541,10 @@ async function registerServiceWorker() {
 }
 
 async function start() {
+  // Authentication already knows shopping availability: render the complete menu on first paint.
+  shoppingSession=state.token;shoppingPending=null;
+  shoppingStatus=state.user.role==='private_client'?state.user.shopping_navigation??null:null;
+  shoppingChecked=shoppingStatus?Date.now():0;
   window.__crj = { switchTab, openDeliveryDetail, requestPushPermission, promptInstall };
   const savedTab = localStorage.getItem('crj_last_tab');
   if (!state.tab || state.tab === 'dashboard' || !tabs().some((t) => t.id === state.tab)) {
@@ -547,7 +552,7 @@ async function start() {
     state.tab = tabs().some((t) => t.id === savedTab) ? savedTab : fallback;
   }
   renderShell();
-  void refreshShoppingNavigation({force:true});
+  if(!shoppingStatus)void refreshShoppingNavigation();
   // Notifications and push must not delay the first page or deep links.
   const firstRender=renderCurrentTab();
   void refreshNotifications();

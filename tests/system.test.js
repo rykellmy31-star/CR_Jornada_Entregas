@@ -2541,6 +2541,8 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:7,max_km:4}},at)).status,200);
  const client=await call('POST','/api/auth/register-client',{name:'Cliente',phone:'73999991119',password:'SenhaForte#2026'});assert.equal(client.status,201);
  const login=await call('POST','/api/auth/login/cliente',{username:'73999991119',password:'SenhaForte#2026'});const ct=login.data.token;
+ assert.deepEqual(login.data.user.shopping_navigation,{enabled:false,has_orders:false});
+ assert.deepEqual((await call('GET','/api/auth/me?portal=cliente',undefined,ct)).data.user.shopping_navigation,{enabled:false,has_orders:false});
  assert.equal((await call('GET',base+'/availability',undefined,ct)).data.enabled,false);
  assert.equal((await call('GET',base,undefined,ct)).status,403);
  assert.equal((await call('GET',admin,undefined,ct)).status,403);
@@ -2553,6 +2555,8 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  assert.equal((await call('GET',base+'/stores/'+id,undefined,ct)).status,403);
  const cfg={enabled:true,fee_mode:'PERCENT',fee_value:500,minimum_cents:0,courier_cents:800};
  assert.equal((await call('PUT',admin+'/settings',cfg,at)).status,200);
+ assert.deepEqual((await call('GET','/api/auth/me?portal=cliente',undefined,ct)).data.user.shopping_navigation,{enabled:true,has_orders:false});
+ assert.deepEqual((await call('POST','/api/auth/login/cliente',{username:'73999991119',password:'SenhaForte#2026'})).data.user.shopping_navigation,{enabled:true,has_orders:false});
  assert.equal((await call('GET',base+'/stores/'+id,undefined,ct)).data.products.length,1);
  await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url=? WHERE id=1").bind(mockOsrm.url).run();clearMemoryRouteCache();
  const payload={store_id:id,items:[{id:product,qty:2,price_cents:1}],customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',destLat:-17.17,destLng:-40.33,payment_method:'PIX'};
@@ -2596,6 +2600,7 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  assert.equal((await call('GET',base+'/orders',undefined,ct)).data.orders[0].payment.amount_cents,11725);
  assert.equal((await call('PUT',admin+'/settings',{...cfg,enabled:false},at)).status,200);
  assert.equal((await call('GET',base+'/availability',undefined,ct)).data.has_orders,true);
+ assert.deepEqual((await call('GET','/api/auth/me?portal=cliente',undefined,ct)).data.user.shopping_navigation,{enabled:false,has_orders:true});
  assert.equal((await call('POST',base+'/quote',payload,ct)).status,403);
  assert.equal((await call('GET',base+'/orders',undefined,ct)).data.orders.length,1);
  }finally{local.close()}
@@ -2651,8 +2656,21 @@ test('Modo Compra: menu lateral acompanha ativação e preserva histórico',asyn
  assert.match(app,/button\.hidden=!label/);
  assert.match(app,/shoppingSession!==token/);
  assert.match(app,/refreshShoppingNavigation\(\{force:true\}\)/);
- assert.match(app,/shoppingStatus=data;applyShoppingNavigation\(\)/);
+ assert.match(app,/shoppingStatus=data;state\.user\.shopping_navigation=data;applyShoppingNavigation\(\)/);
  assert.match(app,/Date\.now\(\)-shoppingChecked<15000/);
  const home=fs.readFileSync(path.join(ROOT,'public/js/private-clients.js'),'utf8');
  assert.ok(!home.includes('/api/private/shopping/availability'));
+});
+
+
+test('Modo Compra: disponibilidade na autenticação permite renderização inicial sem atraso separado',async()=>{
+ const {clientHomeMarkup}=await import('../public/js/client-home.js');
+ assert.match(clientHomeMarkup('Cliente',{enabled:true,has_orders:false}),/data-shopping-home="1"[^>]*>[\s\S]*?Modo Compra/);
+ assert.doesNotMatch(clientHomeMarkup('Cliente',{enabled:false,has_orders:false}),/data-shopping-home/);
+ assert.match(clientHomeMarkup('Cliente',{enabled:false,has_orders:true}),/Minhas compras/);
+ const app=fs.readFileSync(path.join(ROOT,'public/app.js'),'utf8');
+ const start=app.slice(app.indexOf('async function start()'));
+ assert.ok(start.indexOf('shoppingStatus=state.user.role')<start.indexOf('renderShell();'));
+ assert.match(app,/t\.hiddenFromNav&&!initialShoppingLabel/);
+ assert.match(start,/if\(!shoppingStatus\)void refreshShoppingNavigation\(\)/);
 });
