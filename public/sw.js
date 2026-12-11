@@ -4,14 +4,14 @@
 // Estratégia de cache:
 //   • /api/*            → nunca cacheado (sempre rede, dados privados/autenticados)
 //   • navegação (HTML)  → rede primeiro, cache/degradê offline como fallback
-//   • estáticos         → rede primeiro com atualização de cache (stale-while-revalidate)
+//   • estáticos versionados → cache primeiro; HTML e APIs permanecem frescos
 //   • respostas != 200  → nunca entram no cache
 // Atualização: a nova versão assume o controle imediatamente (skipWaiting +
 // clients.claim) e as abas abertas recarregam os dados; arquivos antigos são
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.53';
+const SW_VERSION = '2.4.54';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,23 +19,27 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.53',
-  '/app.js?v=2.4.53',
-  '/js/client-home.js?v=2.4.53',
-  '/js/portals.js?v=2.4.53',
-  '/js/storefront.js?v=2.4.53',
-  '/js/tracking-motion.js?v=2.4.53',
+  '/styles.css?v=2.4.54',
+  '/app.js?v=2.4.54',
+  '/js/performance.js?v=2.4.54',
+  '/js/core.js',
+  '/js/auth.js?v=2.4.54',
+  '/js/portals.js?v=2.4.54',
+  '/js/client-home.js?v=2.4.54',
+  '/js/portals.js?v=2.4.54',
+  '/js/storefront.js?v=2.4.54',
+  '/js/tracking-motion.js?v=2.4.54',
   '/icons/courier-motorcycle-3d.svg',
-  '/js/wallet.js?v=2.4.53',
-  '/js/feedback.js?v=2.4.53',
-  '/js/feedback-form.js?v=2.4.53',
+  '/js/wallet.js?v=2.4.54',
+  '/js/feedback.js?v=2.4.54',
+  '/js/feedback-form.js?v=2.4.54',
   '/icons/storefront-hero.svg',
   '/manifest-admin.webmanifest',
   '/manifest-entregador.webmanifest',
   '/manifest-empresa.webmanifest',
-  '/js/private-clients.js?v=2.4.53',
-  '/js/couriers.js?v=2.4.53',
-  '/js/courier-map.js?v=2.4.53',
+  '/js/private-clients.js?v=2.4.54',
+  '/js/couriers.js?v=2.4.54',
+  '/js/courier-map.js?v=2.4.54',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -43,16 +47,16 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
-  '/vendor/regional-map/renderer.js?v=2.4.53',
-  '/js/regional-basemap.js?v=2.4.53',
-  '/js/street-names.js?v=2.4.53',
-  '/js/street-overlay.js?v=2.4.53',
-  '/js/local-address.js?v=2.4.53',
-  '/js/address-search.js?v=2.4.53',
+  '/vendor/regional-map/renderer.js?v=2.4.54',
+  '/js/regional-basemap.js?v=2.4.54',
+  '/js/street-names.js?v=2.4.54',
+  '/js/street-overlay.js?v=2.4.54',
+  '/js/local-address.js?v=2.4.54',
+  '/js/address-search.js?v=2.4.54',
   '/maps/cnefe-itanhem.json?v=20240520',
-  '/js/maps-ui.js?v=2.4.53',
-  '/js/admin-streets.js?v=2.4.53',
-  '/js/admin-learned-addresses.js?v=2.4.53',
+  '/js/maps-ui.js?v=2.4.54',
+  '/js/admin-streets.js?v=2.4.54',
+  '/js/admin-learned-addresses.js?v=2.4.54',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];
@@ -61,7 +65,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(STATIC_ASSETS).catch(() => undefined))
+      .then((cache) => Promise.allSettled(STATIC_ASSETS.filter(path=>['/','/index.html',OFFLINE_URL,'/icons/icon.svg','/js/core.js','/js/auth.js?v='+SW_VERSION,'/js/portals.js?v='+SW_VERSION,'/js/client-home.js?v='+SW_VERSION,'/js/storefront.js?v='+SW_VERSION,'/js/feedback-form.js?v='+SW_VERSION,'/js/performance.js?v='+SW_VERSION,'/styles.css?v='+SW_VERSION,'/app.js?v='+SW_VERSION].includes(path)).map(path=>cache.add(path))))
       .then(() => self.skipWaiting())
   );
 });
@@ -70,7 +74,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+      await Promise.all(keys.filter((key) => key.startsWith('cr-jornada-entregas-v') && key !== CACHE_NAME).map((key) => caches.delete(key)));
       await self.clients.claim();
       // Avisa as abas abertas que existe versão nova ativa
       const clients = await self.clients.matchAll({ type: 'window' });
@@ -133,7 +137,12 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Estáticos: rede primeiro (mantém o usuário sempre na versão publicada)
+  // Versioned resources cannot change within a release. Avoid a network round-trip.
+  const versionedAsset=/^\/(?:js\/[^/]+\.js|vendor\/regional-map\/renderer\.js|app\.js|styles\.css)$/.test(url.pathname)&&url.searchParams.get('v')===SW_VERSION;
+  const stableVendor=/^\/vendor\/(?:leaflet|qrcode)\//.test(url.pathname);
+  const stableMap=url.pathname.startsWith('/maps/')&&/^\d{8}$/.test(url.searchParams.get('v')||'');
+  if(versionedAsset||stableVendor||stableMap){event.respondWith((async()=>{const cache=await caches.open(CACHE_NAME);const hit=await cache.match(request);if(hit)return hit;const fresh=await fetch(request);if(isCacheable(fresh))await cache.put(request,fresh.clone());return fresh;})());return;}
+  // Unversioned assets stay network-first; never persist authenticated API data.
   event.respondWith(
     (async () => {
       try {
