@@ -2,14 +2,18 @@
   "name": "CR Jornada Entregas",
   "short_name": "CR Entregas",
   "description": "Sistema Profissional de Gerenciamento de Entregas Terceirizadas para Farmácias — CR Jornada Entregas",
-  "start_url": "/",
+  "start_url": "/cliente",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#0a192f",
   "theme_color": "#0a192f",
   "lang": "pt-BR",
-  "categories": ["business", "logistics", "productivity"],
+  "categories": [
+    "business",
+    "logistics",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",
@@ -29,5 +33,6 @@
       "type": "image/svg+xml",
       "purpose": "any"
     }
-  ]
+  ],
+  "id": "/"
 }
