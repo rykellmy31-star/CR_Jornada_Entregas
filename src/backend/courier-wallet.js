@@ -64,9 +64,8 @@ export async function courierChargeRoute(db,{id,user,method,body,env}){
   if(body.method==='PIX'&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||![11,14].includes(doc.length)))return err('Informe e-mail e CPF/CNPJ do pagador.');
   if(body.method==='DINHEIRO'&&body.confirmed!==true)return err('Confirme o recebimento em dinheiro.');
   if(body.method==='PIX')await account(env);
-  if(d.payment_method!==body.method){const changed=await q(db,"UPDATE deliveries SET payment_method=? WHERE id=? AND courier_user_id=? AND status='SAIU_PARA_ENTREGA' AND payment_method IN ('PIX','DINHEIRO') AND NOT EXISTS(SELECT 1 FROM courier_charges WHERE delivery_id=?)",body.method,id,user.id,id).run();if(!changed.meta?.changes)return err('Forma de pagamento alterada. Atualize a tela.',409);}
   const key=crypto.randomUUID();
-  await q(db,"INSERT INTO courier_charges(delivery_id,courier_id,key,method,amount_cents,goods_cents,fee_cents,pay_cents,status,email,document,received_cents) SELECT id,?,?,?,?,?,?,?,?,?,?,? FROM deliveries WHERE id=? AND courier_user_id=? AND status='SAIU_PARA_ENTREGA' AND round(final_delivery_fee*100)=? AND round(courier_pay*100)=? AND payment_method=? ON CONFLICT(delivery_id) DO NOTHING",user.id,key,body.method,amount,goods,fee,pay,body.method==='DINHEIRO'?'paid':'pending',body.method==='PIX'?email:null,body.method==='PIX'?doc:null,body.method==='DINHEIRO'?amount:0,id,user.id,fee,pay,body.method).run();
+  await db.batch([q(db,"UPDATE deliveries SET payment_method=? WHERE id=? AND courier_user_id=? AND status='SAIU_PARA_ENTREGA' AND payment_method IN ('PIX','DINHEIRO') AND NOT EXISTS(SELECT 1 FROM courier_charges WHERE delivery_id=?)",body.method,id,user.id,id),q(db,"INSERT INTO courier_charges(delivery_id,courier_id,key,method,amount_cents,goods_cents,fee_cents,pay_cents,status,email,document,received_cents) SELECT id,?,?,?,?,?,?,?,?,?,?,? FROM deliveries WHERE id=? AND courier_user_id=? AND status='SAIU_PARA_ENTREGA' AND round(final_delivery_fee*100)=? AND round(courier_pay*100)=? AND payment_method=? ON CONFLICT(delivery_id) DO NOTHING",user.id,key,body.method,amount,goods,fee,pay,body.method==='DINHEIRO'?'paid':'pending',body.method==='PIX'?email:null,body.method==='PIX'?doc:null,body.method==='DINHEIRO'?amount:0,id,user.id,fee,pay,body.method)]);
   c=await one(db,'SELECT * FROM courier_charges WHERE delivery_id=?',id);if(!c||c.method!==body.method)return err('Cobrança alterada.',409);
  }
  if(c.method==='PIX'&&c.status!=='reversed'){
@@ -82,7 +81,8 @@ export async function courierChargeRoute(db,{id,user,method,body,env}){
 export async function courierWalletRoute(db,{path,method,body,user,env}){
  const admin=path.startsWith('/api/admin/'),base=admin?'/api/admin/courier-wallet':'/api/courier/wallet';
  if(user.role!==(admin?'admin':'courier'))return err('Acesso negado.',403);
- if(admin&&!await init(db))return err('Inicialize os clientes particulares primeiro.',409);
+ if(admin&&path===base+'/pending-count'&&method==='GET'&&!await courierWalletReady(db))return json({count:0});
+ if(admin&&!await init(db))return err('Inicialize os clientes particulares e entregadores primeiro.',409);
  if(!await courierWalletReady(db))return json({enabled:false,initialized:false});
  const cfg=await one(db,'SELECT * FROM courier_wallet_settings WHERE id=1');
  if(admin&&path===base+'/pending-count'&&method==='GET'){const row=await one(db,"SELECT count(*) AS n FROM courier_withdrawals WHERE state IN ('pending','approved')");return json({count:row.n});}
@@ -98,7 +98,7 @@ export async function courierWalletRoute(db,{path,method,body,user,env}){
  if(admin&&path===base+'/settings'&&method==='PUT'){
   if(typeof body.enabled!=='boolean'||!valid(body.min_cents,100,1000000)||!valid(body.days,1,127)||!valid(body.daily_limit,1,20))return err('Configuração inválida.');
   if(!!cfg.enabled!==body.enabled){
-   if(body.enabled)await account(env);
+   if(body.enabled){if(!await exists(db,'wallet_settings'))return err('Inicialize a carteira de clientes e configure o Mercado Pago primeiro.',409);await account(env);}
    const r=await q(db,"UPDATE courier_wallet_settings SET enabled=?,min_cents=?,days=?,daily_limit=? WHERE id=1 AND NOT EXISTS(SELECT 1 FROM deliveries d JOIN private_orders p ON p.delivery_id=d.id WHERE d.status NOT IN ('ENTREGUE','CANCELADA'))",+body.enabled,body.min_cents,body.days,body.daily_limit).run();
    return r.meta?.changes?json({ok:true}):err('Conclua as entregas particulares em andamento antes de alterar a ativação.',409);
   }
