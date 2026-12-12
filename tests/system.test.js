@@ -2360,7 +2360,7 @@ test('Solicitação particular explica os contatos de retirada e entrega',()=>{
 
 
 test('Mercado Pago: credenciais do painel cifradas, acesso restrito, teste e conta vinculada',async()=>{
- const {resolveCredentials}=await import('../src/backend/wallet-credentials.js');
+ const {resolveCredentials,protectionStatus}=await import('../src/backend/wallet-credentials.js');
  const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
  const env={DB:local,WALLET_CREDENTIALS_KEY:'a1'.repeat(32)};
  const call=async(method,p,body,token,e=env)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),e);return {status:r.status,data:await r.json()}};
@@ -2370,6 +2370,11 @@ test('Mercado Pago: credenciais do painel cifradas, acesso restrito, teste e con
  const at=admin.data.token;
  assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:4,max_km:4}},at)).status,200);
  assert.equal((await call('POST','/api/admin/wallet/initialize',{},at)).status,200);
+ assert.equal(protectionStatus({}),'missing');
+ assert.equal(protectionStatus({WALLET_CREDENTIALS_KEY:'invalid'}),'invalid_format');
+ assert.equal(protectionStatus({WALLET_CREDENTIALS_KEY:'  '+'a1'.repeat(32)+'\n'}),'ready');
+ assert.equal((await call('GET','/api/admin/wallet',undefined,at,{DB:local})).data.protection_status,'missing');
+ assert.equal((await call('GET','/api/admin/wallet',undefined,at,{DB:local,WALLET_CREDENTIALS_KEY:'invalid'})).data.protection_status,'invalid_format');
  const access='APP_USR-'+ 'a'.repeat(50),secret='b'.repeat(64),payload={access_token:access,webhook_secret:secret};
  let calls=0,account=123456;
  globalThis.fetch=async(input,options)=>{if(String(input)==='https://api.mercadopago.com/users/me'){calls++;assert.equal(options.headers.Authorization,'Bearer '+access);return new Response(JSON.stringify({id:account,site_id:'MLB'}))}return originalFetch(input,options)};
@@ -2382,7 +2387,7 @@ test('Mercado Pago: credenciais do painel cifradas, acesso restrito, teste e con
  assert.equal(saved.data.configured,true);assert.equal(saved.data.account_id,'123456');
  const row=await local.prepare('SELECT * FROM wallet_mp_credentials WHERE id=1').first();
  assert.ok(row.ciphertext);assert.ok(!JSON.stringify(row).includes(access));assert.ok(!JSON.stringify(row).includes(secret));
- const resolved=await resolveCredentials(local,env);assert.equal(resolved.MERCADO_PAGO_ACCESS_TOKEN,access);assert.equal(resolved.MERCADO_PAGO_WEBHOOK_SECRET,secret);
+ const resolved=await resolveCredentials(local,{...env,WALLET_CREDENTIALS_KEY:' '+env.WALLET_CREDENTIALS_KEY+'\n'});assert.equal(resolved.MERCADO_PAGO_ACCESS_TOKEN,access);assert.equal(resolved.MERCADO_PAGO_WEBHOOK_SECRET,secret);
  await assert.rejects(resolveCredentials(local,{...env,WALLET_CREDENTIALS_KEY:'b2'.repeat(32)}));
  const state=await call('GET','/api/admin/wallet',undefined,at);
  assert.equal(state.data.configured,true);assert.ok(!JSON.stringify(state.data).includes(access));assert.ok(!JSON.stringify(state.data).includes(secret));

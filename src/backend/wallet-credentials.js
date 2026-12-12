@@ -6,10 +6,12 @@ const q=(db,s,...p)=>db.prepare(s).bind(...p);
 const one=(db,s,...p)=>q(db,s,...p).first();
 const aad=enc.encode('cr-jornada:mercadopago:credentials:v1');
 export const credentialsSchema="CREATE TABLE IF NOT EXISTS wallet_mp_credentials(id INTEGER PRIMARY KEY CHECK(id=1),ciphertext TEXT NOT NULL,iv TEXT NOT NULL,account_id TEXT NOT NULL,updated_by INTEGER NOT NULL REFERENCES users(id),updated_at TEXT NOT NULL DEFAULT(datetime('now')))";
-export const encryptionReady=env=>/^[a-f0-9]{64}$/i.test(String(env.WALLET_CREDENTIALS_KEY||''));
+const protectionValue=env=>typeof env.WALLET_CREDENTIALS_KEY==='string'?env.WALLET_CREDENTIALS_KEY.trim():'';
+export const encryptionReady=env=>/^[a-f0-9]{64}$/i.test(protectionValue(env));
+export const protectionStatus=env=>encryptionReady(env)?'ready':env.WALLET_CREDENTIALS_KEY==null||env.WALLET_CREDENTIALS_KEY===''?'missing':'invalid_format';
 async function encryptionKey(env){
  if(!encryptionReady(env))throw Error('Chave de proteção do servidor indisponível.');
- return crypto.subtle.importKey('raw',bytes(env.WALLET_CREDENTIALS_KEY),{name:'AES-GCM'},false,['encrypt','decrypt']);
+ return crypto.subtle.importKey('raw',bytes(protectionValue(env)),{name:'AES-GCM'},false,['encrypt','decrypt']);
 }
 async function stored(db){
  const exists=await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='wallet_mp_credentials'");
@@ -27,7 +29,7 @@ export async function credentialStatus(db,env){
  const row=await stored(db);
  let configured=false;
  try{const c=await resolveCredentials(db,env);configured=!!(c.MERCADO_PAGO_ACCESS_TOKEN&&c.MERCADO_PAGO_WEBHOOK_SECRET)}catch{}
- return {configured,storage_ready:encryptionReady(env),source:row?'panel':configured?'server':'none',account_id:row?.account_id||null,updated_at:row?.updated_at||null};
+ return {configured,storage_ready:encryptionReady(env),protection_status:protectionStatus(env),source:row?'panel':configured?'server':'none',account_id:row?.account_id||null,updated_at:row?.updated_at||null};
 }
 export async function checkAccount(token){
  const r=await fetch('https://api.mercadopago.com/users/me',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(15000)});
