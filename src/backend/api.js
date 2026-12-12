@@ -1,3 +1,4 @@
+import {courierWalletRoute,courierChargeRoute,managedPayment,managedPaid} from './courier-wallet.js';
 import {catalogImageResponse} from './catalog-images.js';
 import {shoppingRoute,shoppingAvailability,shoppingByDeliveries,shoppingCanCollect,shoppingCanDeliver} from './shopping.js';
 import {publicFeedbackRoute,adminFeedbackRoute} from './feedback.js';
@@ -924,6 +925,11 @@ export async function handleApiRequest(request, env) {
 
   if(/^\/api\/(?:admin|private)\/shopping(?:\/|$)/.test(path))return shoppingRoute(db,{path,method,body,user:currentUser,origin:url.origin,onOfferChange,privateRoute});
   if(/^\/api\/admin\/feedback(?:\/|$)/.test(path))return adminFeedbackRoute(db,{path,method,body,user:currentUser,params:url.searchParams});
+  if(/^\/api\/(?:admin\/courier-wallet|courier\/wallet)(?:\/|$)/.test(path)){
+    try{return await courierWalletRoute(db,{path,method,body,user:currentUser,env})}catch(e){return jsonResponse({error:'Não foi possível concluir a operação financeira. Confira a configuração e tente novamente.'},409)}
+  }
+  const managedCharge=path.match(/^\/api\/courier\/deliveries\/(\d+)\/payment$/);
+  if(managedCharge&&['GET','POST'].includes(method)){try{return await courierChargeRoute(db,{id:Number(managedCharge[1]),user:currentUser,method,body,env})}catch(e){return jsonResponse({error:'Não foi possível processar a cobrança.'},409)}}
   if(/^\/api\/(?:admin|private)\/wallet(?:\/|$)/.test(path)){
     try{return await walletRoute(db,{path,method,body,user:currentUser,env,origin:url.origin})}catch(e){if(e.message==='Valor inválido.')return jsonResponse({error:e.message},400);console.error('wallet route failure');return jsonResponse({error:'Não foi possível concluir a operação da carteira.'},503)}
   }
@@ -2489,6 +2495,7 @@ export async function handleApiRequest(request, env) {
     }
 
     if(['PEDIDO_COLETADO','SAIU_PARA_ENTREGA','ENTREGUE'].includes(newStatus)&&!await shoppingCanCollect(db,delivId))return jsonResponse({error:'Confira os produtos e o valor da compra antes de avançar.'},409);
+    if(newStatus==='ENTREGUE'&&await managedPayment(db,delivId)&&!await managedPaid(db,delivId))return jsonResponse({error:'Confirme o recebimento antes de finalizar.'},409);
     if(newStatus==='ENTREGUE'&&!await shoppingCanDeliver(db,delivId))return jsonResponse({error:'Confirme o recebimento integral da compra antes de finalizar.'},409);
     const cancelReason = String(body.cancel_reason || body.notes || '').trim();
     // Seção 8: Entregas canceladas não deverão gerar cobrança automaticamente
