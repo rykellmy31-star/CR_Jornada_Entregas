@@ -85,6 +85,7 @@ export async function courierWalletRoute(db,{path,method,body,user,env}){
  if(admin&&!await init(db))return err('Inicialize os clientes particulares primeiro.',409);
  if(!await courierWalletReady(db))return json({enabled:false,initialized:false});
  const cfg=await one(db,'SELECT * FROM courier_wallet_settings WHERE id=1');
+ if(admin&&path===base+'/pending-count'&&method==='GET'){const row=await one(db,"SELECT count(*) AS n FROM courier_withdrawals WHERE state IN ('pending','approved')");return json({count:row.n});}
  if(path===base&&method==='GET'){
   if(admin){const couriers=await all(db,'SELECT c.user_id,u.name FROM couriers c JOIN users u ON u.id=c.user_id ORDER BY u.name');
    for(const c of couriers)Object.assign(c,await totals(db,c.user_id));
