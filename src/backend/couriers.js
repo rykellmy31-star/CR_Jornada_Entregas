@@ -1,3 +1,4 @@
+import {courierWalletEnabled,managedCharges,managedPayment,managedPaid} from './courier-wallet.js';
 import {shoppingByDeliveries,courierShoppingUpdate,shoppingCanCollect,shoppingCanDeliver,courierShoppingPayment} from './shopping.js';
 import {recordObservation} from './address-learning.js';
 import {deliveryChat,chatSummary} from './delivery-chat.js';
@@ -302,12 +303,14 @@ export async function route(db,{path,method,body,user,origin}){
    for(const d of deliveries){const p=await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',d.id);if(p){d.private_pickup=p;d.pharmacy_street=p.pickup_address;d.pharmacy_number='';d.private_delivery_fee=d.final_delivery_fee;}}
   }
   const activePurchases=await shoppingByDeliveries(db,deliveries.map(d=>d.id),{courier:true});
-  for(const d of deliveries){if(d.private_pickup)d.chat=await chatSummary(db,d,'courier');const p=activePurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}delete d.final_delivery_fee;}
+  const managed=await courierWalletEnabled(db),charges=await managedCharges(db,deliveries.map(d=>d.id));
+  for(const d of deliveries){d.managed_payment=!!(d.private_pickup&&(charges.has(d.id)||managed&&['PIX','DINHEIRO'].includes(d.payment_method)));d.managed_charge=charges.get(d.id)||null;if(d.private_pickup)d.chat=await chatSummary(db,d,'courier');const p=activePurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}delete d.final_delivery_fee;}
   return ok({offers,deliveries,sound_seconds:policy.sound_seconds});
  }
  const shopping=path.match(/^\/api\/courier\/deliveries\/(\d+)\/shopping$/);
  if(shopping&&method==='PUT')return courierShoppingUpdate(db,Number(shopping[1]),uid,body);
  const shoppingPayment=path.match(/^\/api\/courier\/deliveries\/(\d+)\/shopping\/payment$/);
+ if(shoppingPayment&&['GET','POST'].includes(method)&&await managedPayment(db,Number(shoppingPayment[1])))return err('Use a cobrança integrada ao Mercado Pago.',409);
  if(shoppingPayment&&['GET','POST'].includes(method))return courierShoppingPayment(db,Number(shoppingPayment[1]),uid,method,body);
  const counter=path.match(/^\/api\/courier\/deliveries\/(\d+)\/counter$/);
  if(counter&&method==='POST'){
@@ -358,6 +361,7 @@ export async function route(db,{path,method,body,user,origin}){
   const n={ENTREGA_ACEITA:['PEDIDO_COLETADO','collected_at'],PEDIDO_COLETADO:['SAIU_PARA_ENTREGA','out_for_delivery_at'],SAIU_PARA_ENTREGA:['ENTREGUE','delivered_at']}[d.status];
   if(!n||body.status!==n[0])return err('Transição inválida.',409);
   if(n[0]==='PEDIDO_COLETADO'&&!await shoppingCanCollect(db,id))return err('Confira os itens e informe o valor real antes da coleta.',409);
+  if(n[0]==='ENTREGUE'&&await managedPayment(db,id)&&!await managedPaid(db,id))return err('Confirme o recebimento antes de finalizar.',409);
   if(n[0]==='ENTREGUE'&&!await shoppingCanDeliver(db,id))return err('Confirme o recebimento integral da compra antes de finalizar.',409);
   if(!changed(await run(db,"UPDATE deliveries SET status=?,"+n[1]+"=datetime('now'),updated_at=datetime('now') WHERE id=? AND courier_user_id=? AND status=?",n[0],id,uid,d.status)))return err('Entrega alterada.',409);
   let address_learning=null;
