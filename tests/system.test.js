@@ -2809,7 +2809,15 @@ test('Carteira entregador: compra Pix ao proprietário, repasse, saque reservado
  assert.equal((await call('GET',cw,undefined,ct)).status,403);
  assert.equal((await call('POST','/api/admin/wallet/initialize',{},at)).status,200);
  assert.equal((await call('PUT',aw+'/settings',{enabled:true,min_cents:1000,days:127,daily_limit:3},at)).status,200);
- assert.equal((await call('PUT',cw+'/pix',{pix_key:'moto@example.com',receiver:'Entregador'},mt)).status,200);
+ await local.prepare('INSERT INTO courier_wallet_pix(courier_id,pix_key,receiver) VALUES(?,?,?)').bind(uid,'moto@example.com','Entregador').run();
+ const legacy=(await call('GET',cw,undefined,mt)).data.pix;assert.equal(legacy.pix_key,'moto@example.com');assert.equal(legacy.key_type,null);
+ assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:1000,key:crypto.randomUUID()},mt)).status,400);
+ assert.equal((await call('PUT',cw+'/pix',{key_type:'CPF',pix_key:'moto@example.com',receiver:'Entregador',bank:'Banco Teste'},mt)).status,400);
+ assert.equal((await call('PUT',cw+'/pix',{key_type:'EMAIL',pix_key:'moto@example.com',receiver:'Entregador'},mt)).status,400);
+ assert.equal((await call('PUT',cw+'/pix',{key_type:'PHONE',pix_key:'(73) 99999-1111',receiver:'Entregador',bank:'Banco Teste'},mt)).status,200);
+ assert.equal((await call('GET',cw,undefined,mt)).data.pix.pix_key,'+5573999991111');
+ assert.equal((await call('PUT',cw+'/pix',{key_type:'EMAIL',pix_key:'moto@example.com',receiver:'Entregador',bank:'Banco Teste'},mt)).status,200);
+ assert.deepEqual((await call('GET',cw,undefined,mt)).data.pix,{pix_key:'moto@example.com',receiver:'Entregador',key_type:'EMAIL',bank:'Banco Teste'});
  assert.equal((await call('GET',admin,undefined,at)).status,200);
  assert.equal((await call('POST',admin+'/stores',{name:'Mercado',category:'Mercado',street:'Rua A',number:'12',phone:'73999992233',lat:-17.165,lng:-40.33,enabled:true,fee_mode:null,schedule:{mode:'always'}},at)).status,200);
  const store=(await call('GET',admin,undefined,at)).data.stores[0].id;
@@ -2863,6 +2871,10 @@ test('Carteira entregador: compra Pix ao proprietário, repasse, saque reservado
  const key=crypto.randomUUID();
  assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:2000,key},mt)).status,201);
  assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:2000,key},mt)).status,200);
+ assert.equal((await call('PUT',cw+'/pix',{key_type:'RANDOM',pix_key:'a1b2c3d4-1234-4567-89ab-1234567890ab',receiver:'Novo Titular',bank:'Outro Banco'},mt)).status,200);
+ const savedRequest=(await call('GET',aw,undefined,at)).data.withdrawals.find(w=>w.id===key);
+ assert.equal(savedRequest.key_type,'EMAIL');assert.equal(savedRequest.bank,'Banco Teste');assert.equal(savedRequest.pix_key,'moto@example.com');assert.equal(savedRequest.receiver,'Entregador');
+ const ownRequest=(await call('GET',cw,undefined,mt)).data.withdrawals.find(w=>w.id===key);assert.equal(ownRequest.bank,'Banco Teste');
  let wallet=(await call('GET',cw,undefined,mt)).data;assert.equal(wallet.reserved_cents,2000);assert.equal(wallet.available_cents,8800);
  assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:9000,key:crypto.randomUUID()},mt)).status,409);
  assert.equal((await call('POST',aw+'/withdrawals/'+key,{action:'approve'},mt)).status,403);

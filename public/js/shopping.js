@@ -1,7 +1,7 @@
-import {WEEKDAYS,decodeHours,normalizeHours,openingState} from './shop-hours.js?v=2.4.65';
-import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.65';
+import {WEEKDAYS,decodeHours,normalizeHours,openingState} from './shop-hours.js?v=2.4.66';
+import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.66';
 import {api,esc,money,state,toast,modal,closeModal} from './core.js';
-import {ensureMaps,ensureQr} from './performance.js?v=2.4.65';
+import {ensureMaps,ensureQr} from './performance.js?v=2.4.66';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
 const base='/api/private/shopping',admin='/api/admin/shopping';
 const cash=n=>money(Number(n)/100);

@@ -30,7 +30,19 @@ export async function managedPayment(db,id){if(!await courierWalletReady(db))ret
 export async function managedPaid(db,id){return !!(await one(db,"SELECT delivery_id FROM courier_charges WHERE delivery_id=? AND status='paid' AND received_cents=amount_cents",id))}
 export async function managedCharges(db,ids){if(!ids.length||!await courierWalletReady(db))return new Map();const rows=await all(db,'SELECT delivery_id,method,status,amount_cents,received_cents FROM courier_charges WHERE delivery_id IN ('+ids.map(()=>'?').join(',')+')',...ids);return new Map(rows.map(r=>[r.delivery_id,r]))}
 async function totals(db,id){const a=await one(db,'SELECT coalesce(sum(amount_cents),0) AS balance FROM courier_wallet_ledger WHERE courier_id=?',id),b=await one(db,"SELECT coalesce(sum(amount_cents),0) AS reserved FROM courier_withdrawals WHERE courier_id=? AND state IN ('pending','approved')",id);return {balance_cents:a.balance,reserved_cents:b.reserved,available_cents:Math.max(0,a.balance-b.reserved)}}
-const keyValid=v=>/^(?:\d{11}|\d{14}|\+[1-9]\d{7,14}|[^\s@]+@[^\s@]+\.[^\s@]+|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(v)&&v.length<=77;
+// New metadata is kept separately so old installations need no destructive migration.
+async function ensurePixDetails(db){await db.batch([
+ db.prepare("CREATE TABLE IF NOT EXISTS courier_pix_details(courier_id INTEGER PRIMARY KEY REFERENCES courier_wallet_pix(courier_id),key_type TEXT NOT NULL,bank TEXT NOT NULL)"),
+ db.prepare("CREATE TABLE IF NOT EXISTS courier_withdrawal_pix_details(withdrawal_id TEXT PRIMARY KEY REFERENCES courier_withdrawals(id),key_type TEXT NOT NULL,bank TEXT NOT NULL)")
+])}
+function normalizePix(type,value){
+ const raw=String(value??'').trim();if(!raw||raw.length>100)return '';
+ if(type==='CPF'||type==='CNPJ'){if(!/^[\d./ -]+$/.test(raw))return '';const n=raw.replace(/\D/g,'');return n.length===(type==='CPF'?11:14)&&!/^(\d)\1+$/.test(n)?n:''}
+ if(type==='EMAIL')return raw.length<=77&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(raw)?raw.toLowerCase():'';
+ if(type==='PHONE'){if(!/^[+\d() -]+$/.test(raw))return '';let n=raw.replace(/\D/g,'');if(!raw.startsWith('+')&&[10,11].includes(n.length))n='55'+n;return /^55\d{10,11}$/.test(n)?'+'+n:''}
+ if(type==='RANDOM')return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(raw)?raw.toLowerCase():'';
+ return '';
+}
 const uuid=v=>/^[a-f0-9-]{36}$/.test(v);
 async function account(env){const c=await resolveCredentials(env.DB,env);if(!c.MERCADO_PAGO_ACCESS_TOKEN||!c.MERCADO_PAGO_WEBHOOK_SECRET)throw Error('Mercado Pago não configurado.');return c}
 async function mp(env,path,opts={}){const r=await fetch('https://api.mercadopago.com'+path,{...opts,headers:{Authorization:'Bearer '+env.MERCADO_PAGO_ACCESS_TOKEN,'Content-Type':'application/json',...opts.headers},signal:AbortSignal.timeout(15000)});if(!r.ok)throw Error('Mercado Pago indisponível.');return r.json()}
@@ -86,14 +98,15 @@ export async function courierWalletRoute(db,{path,method,body,user,env}){
  if(!await courierWalletReady(db))return json({enabled:false,initialized:false});
  const cfg=await one(db,'SELECT * FROM courier_wallet_settings WHERE id=1');
  if(admin&&path===base+'/pending-count'&&method==='GET'){const row=await one(db,"SELECT count(*) AS n FROM courier_withdrawals WHERE state IN ('pending','approved')");return json({count:row.n});}
+ await ensurePixDetails(db);
  if(path===base&&method==='GET'){
   if(admin){const couriers=await all(db,'SELECT c.user_id,u.name FROM couriers c JOIN users u ON u.id=c.user_id ORDER BY u.name');
    for(const c of couriers)Object.assign(c,await totals(db,c.user_id));
-   const withdrawals=await all(db,'SELECT w.id,w.courier_id,w.amount_cents,w.pix_key,w.receiver,w.state,w.reference,w.actor_id,w.created_at,w.updated_at,length(w.receipt)>0 AS has_receipt,u.name FROM courier_withdrawals w JOIN users u ON u.id=w.courier_id ORDER BY CASE WHEN state IN (\'pending\',\'approved\') THEN 0 ELSE 1 END,w.created_at DESC LIMIT 200');
+   const withdrawals=await all(db,'SELECT w.id,w.courier_id,w.amount_cents,w.pix_key,w.receiver,p.key_type,p.bank,w.state,w.reference,w.actor_id,w.created_at,w.updated_at,length(w.receipt)>0 AS has_receipt,u.name FROM courier_withdrawals w JOIN users u ON u.id=w.courier_id LEFT JOIN courier_withdrawal_pix_details p ON p.withdrawal_id=w.id ORDER BY CASE WHEN state IN (\'pending\',\'approved\') THEN 0 ELSE 1 END,w.created_at DESC LIMIT 200');
    const charges=await all(db,'SELECT c.delivery_id,c.amount_cents,c.goods_cents,c.pay_cents,c.method,c.status,c.received_cents,c.updated_at,u.name FROM courier_charges c JOIN users u ON u.id=c.courier_id ORDER BY c.updated_at DESC LIMIT 100');
    return json({initialized:true,settings:cfg,couriers,withdrawals,charges});
   }
-  return json({initialized:true,enabled:!!cfg.enabled,settings:cfg,...await totals(db,user.id),pix:await one(db,'SELECT pix_key,receiver FROM courier_wallet_pix WHERE courier_id=?',user.id),ledger:await all(db,'SELECT * FROM courier_wallet_ledger WHERE courier_id=? ORDER BY id DESC LIMIT 200',user.id),withdrawals:await all(db,'SELECT id,amount_cents,state,reference,created_at,updated_at,length(receipt)>0 AS has_receipt FROM courier_withdrawals WHERE courier_id=? ORDER BY created_at DESC LIMIT 100',user.id)});
+  return json({initialized:true,enabled:!!cfg.enabled,settings:cfg,...await totals(db,user.id),pix:await one(db,'SELECT w.pix_key,w.receiver,p.key_type,p.bank FROM courier_wallet_pix w LEFT JOIN courier_pix_details p ON p.courier_id=w.courier_id WHERE w.courier_id=?',user.id),ledger:await all(db,'SELECT * FROM courier_wallet_ledger WHERE courier_id=? ORDER BY id DESC LIMIT 200',user.id),withdrawals:await all(db,'SELECT w.id,w.amount_cents,w.state,w.reference,w.created_at,w.updated_at,w.pix_key,w.receiver,p.key_type,p.bank,length(w.receipt)>0 AS has_receipt FROM courier_withdrawals w LEFT JOIN courier_withdrawal_pix_details p ON p.withdrawal_id=w.id WHERE w.courier_id=? ORDER BY w.created_at DESC LIMIT 100',user.id)});
  }
  if(admin&&path===base+'/settings'&&method==='PUT'){
   if(typeof body.enabled!=='boolean'||!valid(body.min_cents,100,1000000)||!valid(body.days,1,127)||!valid(body.daily_limit,1,20))return err('Configuração inválida.');
@@ -105,16 +118,20 @@ export async function courierWalletRoute(db,{path,method,body,user,env}){
   await q(db,'UPDATE courier_wallet_settings SET min_cents=?,days=?,daily_limit=? WHERE id=1',body.min_cents,body.days,body.daily_limit).run();return json({ok:true});
  }
  if(!admin&&path===base+'/pix'&&method==='PUT'){
-  const key=text(body.pix_key,77),receiver=text(body.receiver,100);if(!keyValid(key)||!receiver)return err('Informe uma chave Pix válida e o titular.');
-  await q(db,'INSERT INTO courier_wallet_pix(courier_id,pix_key,receiver) VALUES(?,?,?) ON CONFLICT(courier_id) DO UPDATE SET pix_key=excluded.pix_key,receiver=excluded.receiver',user.id,key,receiver).run();return json({ok:true});
+  const type=String(body.key_type||''),key=normalizePix(type,body.pix_key),receiver=text(body.receiver,100),bank=text(body.bank,100);
+  if(!key||receiver.length<2||bank.length<2)return err('Selecione o tipo de chave Pix, informe uma chave compatível, titular e instituição financeira.');
+  await db.batch([q(db,'INSERT INTO courier_wallet_pix(courier_id,pix_key,receiver) VALUES(?,?,?) ON CONFLICT(courier_id) DO UPDATE SET pix_key=excluded.pix_key,receiver=excluded.receiver',user.id,key,receiver),q(db,'INSERT INTO courier_pix_details(courier_id,key_type,bank) VALUES(?,?,?) ON CONFLICT(courier_id) DO UPDATE SET key_type=excluded.key_type,bank=excluded.bank',user.id,type,bank)]);return json({ok:true});
  }
  if(path===base+'/withdrawals'&&method==='POST'){
   const uid=admin?Number(body.courier_id):user.id,key=text(body.key,36),amount=body.amount_cents;
   if(!uuid(key)||!valid(amount,1,100000000)||!await one(db,'SELECT user_id FROM couriers WHERE user_id=?',uid))return err('Solicitação inválida.');
   const previous=await one(db,'SELECT id,courier_id,amount_cents FROM courier_withdrawals WHERE id=?',key);if(previous)return previous.courier_id===uid&&previous.amount_cents===amount?json({ok:true,id:key}):err('Solicitação duplicada.',409);
-  const pix=await one(db,'SELECT * FROM courier_wallet_pix WHERE courier_id=?',uid);if(!pix)return err('Cadastre a chave Pix do entregador.');
+  const pix=await one(db,'SELECT w.*,p.key_type,p.bank FROM courier_wallet_pix w LEFT JOIN courier_pix_details p ON p.courier_id=w.courier_id WHERE w.courier_id=?',uid);if(!pix?.key_type||!pix?.bank)return err('Complete o cadastro Pix do entregador: tipo, chave, titular e banco.');
   if(!admin){const day=new Date(Date.now()-10800000).getUTCDay();if(!(cfg.days&(1<<day))||amount<cfg.min_cents)return err('Saque fora das regras configuradas.',409);}
-  try{const r=await q(db,"INSERT INTO courier_withdrawals(id,courier_id,amount_cents,pix_key,receiver) SELECT ?,?,?,?,? WHERE ?=1 OR (SELECT count(*) FROM courier_withdrawals WHERE courier_id=? AND date(created_at,'-3 hours')=date('now','-3 hours'))<(SELECT daily_limit FROM courier_wallet_settings WHERE id=1)",key,uid,amount,pix.pix_key,pix.receiver,+admin,uid).run();if(!r.meta?.changes)return err('Limite diário de solicitações atingido.',409);}catch(e){if(String(e.message).includes('COURIER_INSUFFICIENT'))return err('Saldo disponível insuficiente.',409);throw e}
+  try{const result=await db.batch([
+   q(db,"INSERT INTO courier_withdrawals(id,courier_id,amount_cents,pix_key,receiver) SELECT ?,?,?,w.pix_key,w.receiver FROM courier_wallet_pix w JOIN courier_pix_details p ON p.courier_id=w.courier_id WHERE w.courier_id=? AND (?=1 OR (SELECT count(*) FROM courier_withdrawals WHERE courier_id=? AND date(created_at,'-3 hours')=date('now','-3 hours'))<(SELECT daily_limit FROM courier_wallet_settings WHERE id=1))",key,uid,amount,uid,+admin,uid),
+   q(db,"INSERT INTO courier_withdrawal_pix_details(withdrawal_id,key_type,bank) SELECT w.id,p.key_type,p.bank FROM courier_withdrawals w JOIN courier_pix_details p ON p.courier_id=w.courier_id WHERE w.id=? AND changes()>0",key)
+  ]);if(!result[0].meta?.changes)return err('Limite diário de solicitações atingido ou cadastro Pix incompleto.',409);}catch(e){if(String(e.message).includes('COURIER_INSUFFICIENT'))return err('Saldo disponível insuficiente.',409);throw e}
   return json({ok:true,id:key},201);
  }
  if(admin&&path===base+'/cash-settlement'&&method==='POST'){
