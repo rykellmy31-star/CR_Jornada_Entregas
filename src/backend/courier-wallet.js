@@ -89,7 +89,7 @@ export async function courierWalletRoute(db,{path,method,body,user,env}){
  if(path===base&&method==='GET'){
   if(admin){const couriers=await all(db,'SELECT c.user_id,u.name FROM couriers c JOIN users u ON u.id=c.user_id ORDER BY u.name');
    for(const c of couriers)Object.assign(c,await totals(db,c.user_id));
-   const withdrawals=await all(db,'SELECT w.id,w.courier_id,w.amount_cents,w.pix_key,w.receiver,w.state,w.reference,w.actor_id,w.created_at,w.updated_at,length(w.receipt)>0 AS has_receipt,u.name FROM courier_withdrawals w JOIN users u ON u.id=w.courier_id ORDER BY CASE WHEN state IN (\'pending\',\'approved\') THEN 0 ELSE 1 END,created_at DESC LIMIT 200');
+   const withdrawals=await all(db,'SELECT w.id,w.courier_id,w.amount_cents,w.pix_key,w.receiver,w.state,w.reference,w.actor_id,w.created_at,w.updated_at,length(w.receipt)>0 AS has_receipt,u.name FROM courier_withdrawals w JOIN users u ON u.id=w.courier_id ORDER BY CASE WHEN state IN (\'pending\',\'approved\') THEN 0 ELSE 1 END,w.created_at DESC LIMIT 200');
    const charges=await all(db,'SELECT c.delivery_id,c.amount_cents,c.goods_cents,c.pay_cents,c.method,c.status,c.received_cents,c.updated_at,u.name FROM courier_charges c JOIN users u ON u.id=c.courier_id ORDER BY c.updated_at DESC LIMIT 100');
    return json({initialized:true,settings:cfg,couriers,withdrawals,charges});
   }
