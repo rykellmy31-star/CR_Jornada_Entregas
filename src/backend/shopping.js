@@ -36,7 +36,13 @@ export function pixPayload(config,amount,id){
  let crc=0xffff;for(const ch of payload){crc^=ch.charCodeAt(0)<<8;for(let i=0;i<8;i++)crc=((crc<<1)^((crc&0x8000)?0x1021:0))&0xffff;}
  return payload+crc.toString(16).toUpperCase().padStart(4,'0');
 }
-async function paymentRows(db,ids){if(!ids.length||!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='shopping_receipts'"))return new Map();return new Map((await all(db,'SELECT delivery_id,method,amount_cents,received_at FROM shopping_receipts WHERE delivery_id IN ('+ids.map(()=>'?').join(',')+')',...ids)).map(r=>[r.delivery_id,r]));}
+async function paymentRows(db,ids){
+ if(!ids.length)return new Map();
+ const rows=await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='shopping_receipts'")?await all(db,'SELECT delivery_id,method,amount_cents,received_at FROM shopping_receipts WHERE delivery_id IN ('+ids.map(()=>'?').join(',')+')',...ids):[];
+ const map=new Map(rows.map(r=>[r.delivery_id,r]));
+ for(const [id,p] of await managedCharges(db,ids)){if(p.status==='paid')map.set(id,{method:p.method,amount_cents:p.amount_cents});else map.delete(id);}
+ return map;
+}
 
 // Return both flags together; no catalog or order details are loaded.
 export async function shoppingAvailability(db,userId){
@@ -64,7 +70,7 @@ function orderPublic(r,admin=false){const {purchase}=JSON.parse(r.details_json);
 export async function shoppingByDeliveries(db,ids,{courier=false}={}){
  if(!ids.length||!await shoppingReady(db))return new Map();
  const rows=await all(db,'SELECT id,delivery_id,details_json,checklist_json,actual_cents,receipt_ref FROM shopping_orders WHERE delivery_id IN ('+ids.map(()=>'?').join(',')+')',...ids);
- const payments=await paymentRows(db,ids);const managed=await managedCharges(db,ids);for(const [id,p] of managed)if(p.status==='paid')payments.set(id,{method:p.method,amount_cents:p.amount_cents});
+ const payments=await paymentRows(db,ids);
  return new Map(rows.map(r=>{const {purchase}=JSON.parse(r.details_json);return [r.delivery_id,{...purchase,id:r.id,payment:payments.get(r.delivery_id)||null,...(courier?{checklist:JSON.parse(r.checklist_json||'{}'),actual_cents:r.actual_cents,receipt_ref:r.receipt_ref}:{})}]}));
 }
 export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChange,privateRoute}){
