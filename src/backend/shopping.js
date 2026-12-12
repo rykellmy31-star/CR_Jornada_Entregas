@@ -196,7 +196,7 @@ export async function courierShoppingUpdate(db,id,uid,body){
   const result=await db.batch([
    q(db,"UPDATE shopping_orders SET details_json=?,checklist_json=?,actual_cents=?,receipt_ref=?,receipt=CASE WHEN ?='' THEN receipt ELSE ? END WHERE delivery_id=? AND EXISTS(SELECT 1 FROM deliveries WHERE id=? AND courier_user_id=? AND status='ENTREGA_ACEITA')",JSON.stringify(details),JSON.stringify(checks),actual,reference,receipt,receipt,id,id,uid),
    q(db,"UPDATE private_orders SET price_json=? WHERE delivery_id=? AND changes()>0",JSON.stringify({price:details.price,pricing:details.pricing,purchase:updated}),id),
-   q(db,"UPDATE deliveries SET final_delivery_fee=?,updated_at=datetime('now') WHERE id=? AND changes()>0 AND courier_user_id=? AND status='ENTREGA_ACEITA'",details.price.total,id,uid)
+   q(db,"UPDATE deliveries SET final_delivery_fee=?,courier_pay=round(courier_pay+?,2),updated_at=datetime('now') WHERE id=? AND changes()>0 AND courier_user_id=? AND status='ENTREGA_ACEITA'",details.price.total,(total.service_cents-purchase.service_cents)/100,id,uid)
   ]);
   return result[0].meta?.changes?json({ok:true,purchase:updated}):err('Compra alterada.',409);
  }

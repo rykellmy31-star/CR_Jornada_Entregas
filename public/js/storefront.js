@@ -1,4 +1,4 @@
-import {publicFeedbackMarkup} from './feedback-form.js?v=2.4.67';
+import {publicFeedbackMarkup} from './feedback-form.js?v=2.4.68';
 // Public storefront. No protected data, no staff links and no authentication on this screen.
 const shapes={
  box:'<path d="m3 7 9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10M7.5 5l9 4"/>',
@@ -34,7 +34,7 @@ export function storefrontMarkup(){
 }
 export function renderStorefront(root,{origin=location.origin,navigate=url=>location.assign(url),guestEnabled=true}={}){
  root.innerHTML=storefrontMarkup();
- if(root.querySelector('#avaliacoes'))import('./feedback.js?v=2.4.67').then(m=>m.mountPublicFeedback(root)).catch(()=>{});
+ if(root.querySelector('#avaliacoes'))import('./feedback.js?v=2.4.68').then(m=>m.mountPublicFeedback(root)).catch(()=>{});
  if(!guestEnabled){root.querySelectorAll('[data-store-request]').forEach(a=>a.href='/cliente');const n=root.querySelector('[data-guest-note]');if(n)n.hidden=true;}
  const form=root.querySelector('#store-track-form');
  form.onsubmit=e=>{e.preventDefault();const value=root.querySelector('#store-track-link').value,token=trackingToken(value,origin);const error=root.querySelector('#store-track-error');if(!token){error.textContent='Cole o link privado de acompanhamento gerado pelo CR Jornada Entregas.';return;}error.textContent='';navigate('/cliente#acompanhar='+encodeURIComponent(token));};

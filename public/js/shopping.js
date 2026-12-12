@@ -1,7 +1,7 @@
-import {WEEKDAYS,decodeHours,normalizeHours,openingState} from './shop-hours.js?v=2.4.67';
-import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.67';
+import {WEEKDAYS,decodeHours,normalizeHours,openingState} from './shop-hours.js?v=2.4.68';
+import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.68';
 import {api,esc,money,state,toast,modal,closeModal} from './core.js';
-import {ensureMaps,ensureQr} from './performance.js?v=2.4.67';
+import {ensureMaps,ensureQr} from './performance.js?v=2.4.68';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
 const base='/api/private/shopping',admin='/api/admin/shopping';
 const cash=n=>money(Number(n)/100);
@@ -60,7 +60,7 @@ const totals=p=>'<div class="shop-totals"><p><span>Subtotal dos produtos</span><
 const items=p=>'<ul class="shop-items">'+p.items.map(i=>'<li>'+Number(i.qty)+' × '+esc(i.name)+(p.checklist?.[i.id]==='missing'?' (indisponível)':'')+' <span>'+cash(i.qty*i.price_cents)+'</span></li>').join('')+'</ul>';
 export function purchaseSummary(p){return p?'<div class="shop-summary"><strong>🛒 Compra · '+esc(p.store.name)+'</strong>'+items(p)+(p.quoted_subtotal_cents!==undefined&&p.quoted_subtotal_cents!==p.subtotal_cents?'<p>Preços do catálogo acima são estimados. O subtotal abaixo foi conferido na compra.</p>':'')+totals(p)+(p.payment?'<p>✓ Recebido em '+(p.payment.method==='PIX'?'Pix':'dinheiro')+' · '+cash(p.payment.amount_cents)+'</p>':'')+'</div>':''}
 const status={pending:'Pedido antigo aguardando análise',released:'Liberada para entrega',rejected:'Não liberada',cancelled:'Cancelada'};
-const feeFields=(s={},custom=false)=>select('fee_mode','Tipo de taxa de serviço',[...(custom?[['','Usar configuração geral']]:[]),['PERCENT','Porcentagem (%)'],['FIXED','Valor fixo (R$)'],['FREE','Isento']],s.fee_mode??'')+field('fee_value','Valor da taxa (% ou R$)',value(s.fee_value),'number','min="0" step="0.01"')+field('minimum_cents','Taxa mínima (R$)',value(s.minimum_cents),'number','min="0" step="0.01"')+field('courier_cents','Ganho do entregador (R$)',value(s.courier_cents),'number','min="0" step="0.01"');
+const feeFields=(s={},custom=false)=>select('fee_mode','Tipo de taxa de serviço',[...(custom?[['','Usar configuração geral']]:[]),['PERCENT','Porcentagem (%)'],['FIXED','Valor fixo (R$)'],['FREE','Isento']],s.fee_mode??'')+field('fee_value','Valor da taxa (% ou R$)',value(s.fee_value),'number','min="0" step="0.01"')+field('minimum_cents','Taxa mínima (R$)',value(s.minimum_cents),'number','min="0" step="0.01"')+field('courier_cents','Ganho legado (R$) — compras atuais: frete + serviço',value(s.courier_cents),'number','min="0" step="0.01"');
 function feeValues(f){return {fee_mode:f.get('fee_mode')||null,fee_value:cents(f.get('fee_value')),minimum_cents:cents(f.get('minimum_cents')),courier_cents:cents(f.get('courier_cents'))}}
 async function save(form,fn,after){const button=form.querySelector('[type=submit]');if(button.disabled)return;button.disabled=true;try{await fn(new FormData(form));toast('Salvo com sucesso.');await after?.()}catch(e){toast(e.message,'error')}finally{button.disabled=false}}
 

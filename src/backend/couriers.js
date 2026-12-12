@@ -38,11 +38,13 @@ const originalFee="max(0,round(d.final_delivery_fee-("+bonusSql+"),2))";
 const purchaseDelivery="(SELECT json_extract(po.price_json,'$.purchase.delivery_cents')/100.0 FROM private_orders po WHERE po.delivery_id=d.id)";
 const purchaseDefault="(SELECT json_extract(po.price_json,'$.purchase.courier_cents')/100.0 FROM private_orders po WHERE po.delivery_id=d.id)";
 const payoutBase="coalesce("+purchaseDelivery+","+originalFee+")";
+const purchaseCOD="(SELECT json_extract(po.price_json,'$.purchase.payment_flow') FROM private_orders po WHERE po.delivery_id=d.id)='COD'";
+const purchaseService="coalesce((SELECT json_extract(po.price_json,'$.purchase.service_cents')/100.0 FROM private_orders po WHERE po.delivery_id=d.id),0)";
 async function payFor(db){
  await ensureScope(db);await ensurePayout(db);
  if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'"))return basePay;
- const fallback="CASE WHEN "+establishments+"=0 THEN "+payoutBase+" ELSE coalesce("+purchaseDefault+",("+basePay+")) END";
- return "CASE WHEN "+privateExists+" THEN round((CASE "+privateMode+" WHEN 'FULL' THEN "+payoutBase+" WHEN 'PERCENT' THEN max(0,"+payoutBase+"-round("+payoutBase+"*"+privateFee+"/100,2)) WHEN 'FIXED_FEE' THEN max(0,"+payoutBase+"-"+privateFee+") WHEN 'INCLUDED' THEN 0 ELSE ("+fallback+") END)+CASE WHEN "+purchaseDelivery+" IS NULL THEN ("+bonusSql+") ELSE 0 END,2) ELSE ("+basePay+") END";
+ const fallback="CASE WHEN "+purchaseCOD+" OR "+establishments+"=0 THEN "+payoutBase+" ELSE coalesce("+purchaseDefault+",("+basePay+")) END";
+ return "CASE WHEN "+privateExists+" THEN round((CASE "+privateMode+" WHEN 'FULL' THEN "+payoutBase+" WHEN 'PERCENT' THEN max(0,"+payoutBase+"-round("+payoutBase+"*"+privateFee+"/100,2)) WHEN 'FIXED_FEE' THEN max(0,"+payoutBase+"-"+privateFee+") WHEN 'INCLUDED' THEN 0 ELSE ("+fallback+") END)+CASE WHEN "+purchaseCOD+" THEN "+purchaseService+" WHEN "+purchaseDelivery+" IS NULL THEN ("+bonusSql+") ELSE 0 END,2) ELSE ("+basePay+") END";
 }
 async function offerMeta(db){
  return await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")?privateExists+" AS is_private,"+privateMode+" AS private_pay_mode":"0 AS is_private,'CONTRACT' AS private_pay_mode";

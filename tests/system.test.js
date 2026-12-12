@@ -2581,6 +2581,7 @@ test('Desempenho: módulos sob demanda, reuso de importação e polling sem sobr
 
 test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebimento integral',async()=>{
  const {shoppingTotals,shoppingCanCollect,courierShoppingUpdate,pixPayload}=await import('../src/backend/shopping.js');
+ const example=shoppingTotals(110,{fee_mode:'PERCENT',fee_value:200,minimum_cents:0,courier_cents:0},400);assert.equal(example.total_cents,512);assert.equal(example.service_cents+example.delivery_cents,402);
  assert.equal(shoppingTotals(10000,{fee_mode:'PERCENT',fee_value:500,minimum_cents:0,courier_cents:800},700).total_cents,11200);
  assert.equal(shoppingTotals(1000,{fee_mode:'PERCENT',fee_value:500,minimum_cents:300,courier_cents:800},400).service_cents,300);
  assert.equal(shoppingTotals(10000,{fee_mode:'FREE',fee_value:500,minimum_cents:300,courier_cents:800},400).service_cents,0);
@@ -2641,22 +2642,24 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  assert.ok(offer.data.offers.some(o=>o.id===did&&o.purchase.total_cents===11200),JSON.stringify(offer.data));
  const mid=courier.data.user.id;
  const offeredPay=async()=> (await call('GET','/api/courier/deliveries',undefined,mt)).data.offers.find(x=>x.id===did).courier_pay;
- assert.equal(await offeredPay(),8);
- for(const [mode,fee,expected] of [['FULL',0,7],['PERCENT',10,6.3],['FIXED_FEE',1,6],['INCLUDED',0,0]]){
+ assert.equal(await offeredPay(),12);
+ for(const [mode,fee,expected] of [['FULL',0,12],['PERCENT',10,11.3],['FIXED_FEE',1,11],['INCLUDED',0,5]]){
   assert.equal((await call('PUT','/api/admin/couriers/'+mid,{establishments_enabled:false,pay_mode:'MONTHLY',pay_rate:300,private_pay_mode:mode,private_fee:fee},at)).status,200);
   assert.equal(await offeredPay(),expected);
  }
  assert.equal((await call('PUT','/api/admin/couriers/'+mid,{establishments_enabled:true,private_pay_mode:'CONTRACT'},at)).status,200);
- assert.equal(await offeredPay(),8);
+ assert.equal(await offeredPay(),12);
  const shoppingMessage=await local.prepare("SELECT n.message_body FROM notification_queue n JOIN courier_offers o ON n.idempotency_key='COURIER_OFFER_'||o.id WHERE o.delivery_id=? AND o.courier_user_id=?").bind(did,mid).first();
  if(shoppingMessage){assert.match(shoppingMessage.message_body,/MODO COMPRA/);assert.match(shoppingMessage.message_body,/Mercado Teste/);}
- assert.equal((await call('POST','/api/courier/deliveries/'+did+'/accept',{expected_pay:8},mt)).status,200);
+ assert.equal((await call('POST','/api/courier/deliveries/'+did+'/accept',{expected_pay:12},mt)).status,200);
+ assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=?').bind(did).first()).courier_pay,12);
  const route='/api/courier/deliveries/'+did;
  assert.equal((await call('GET',route+'/shopping/payment',undefined,mt)).status,409);
  assert.equal((await call('PATCH',route+'/status',{status:'PEDIDO_COLETADO'},mt)).status,409);
  assert.equal((await call('PUT',route+'/shopping',{checklist:{[product]:'found'},actual_cents:10500},mt)).status,400);
  assert.equal((await call('PUT',route+'/shopping',{checklist:{[product]:'found'},actual_cents:10500,customer_agreed:true},mt)).status,200);
  assert.equal(await shoppingCanCollect(local,did),true);
+ assert.equal((await local.prepare('SELECT courier_pay FROM deliveries WHERE id=?').bind(did).first()).courier_pay,12.25);
  assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders[0].purchase.total_cents,11725);
  assert.equal((await call('PATCH',route+'/status',{status:'PEDIDO_COLETADO'},mt)).status,200);
  assert.equal((await call('PATCH',route+'/status',{status:'SAIU_PARA_ENTREGA'},mt)).status,200);
