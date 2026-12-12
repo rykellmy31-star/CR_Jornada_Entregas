@@ -1,3 +1,4 @@
+import {normalizeHours,decodeHours,openingState} from '../../public/js/shop-hours.js';
 import {prepareCatalogPhoto} from './catalog-images.js';
 // Modo Compra: pagamento integral ao entregador na entrega. Pedidos legados preservados.
 const q=(db,s,...p)=>db.prepare(s).bind(...p);
@@ -57,7 +58,7 @@ export function shoppingTotals(subtotal,config,delivery){
  const service=config.fee_mode==='FREE'?0:Math.max(config.minimum_cents,config.fee_mode==='PERCENT'?Math.round(subtotal*config.fee_value/10000):config.fee_value);
  return {subtotal_cents:subtotal,service_cents:service,delivery_cents:delivery,total_cents:subtotal+service+delivery,courier_cents:config.courier_cents};
 }
-function storePublic(s){return {id:s.id,name:s.name,category:s.category,street:s.street,number:s.number,phone:s.phone,photo:s.photo,hours:s.hours}}
+function storePublic(s){return {id:s.id,name:s.name,category:s.category,street:s.street,number:s.number,phone:s.phone,photo:s.photo,schedule:decodeHours(s.hours),...openingState(s.hours)}}
 function orderPublic(r,admin=false){const {purchase}=JSON.parse(r.details_json);return {payment:r.payment||null,id:r.id,state:r.state,delivery_id:r.delivery_id,delivery_status:r.delivery_status,order_code:r.order_code,created_at:r.created_at,purchase,checklist:JSON.parse(r.checklist_json||'{}'),actual_cents:r.actual_cents,receipt_ref:r.receipt_ref,...(admin?{customer_name:r.customer_name,payment_reference:r.payment_reference,receipt:r.receipt,reviewed_at:r.reviewed_at}: {})}}
 export async function shoppingByDeliveries(db,ids,{courier=false}={}){
  if(!ids.length||!await shoppingReady(db))return new Map();
@@ -96,7 +97,8 @@ export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChan
    let f;try{f=feeConfig(body,true)}catch(e){return err(e.message)}
    if(!name||!category||!street||!/^\d+[A-Za-z0-9 ]*$/.test(number)||!tel||!coord(body.lat,90)||!coord(body.lng,180)||typeof body.enabled!=='boolean')return err('Informe nome, categoria, endereço, número, WhatsApp e ponto no mapa.');
    if(!media)return err('Imagem inválida. Selecione uma foto JPEG, PNG ou WebP e tente novamente.');
-   const values=[name,category,street,number,tel,body.lat,body.lng,img,str(body.hours,120),body.enabled?1:0,f.fee_mode,f.fee_value,f.minimum_cents,f.courier_cents];
+   let hours;try{hours=JSON.stringify(normalizeHours(body.schedule));}catch(e){return err(e.message)}
+   const values=[name,category,street,number,tel,body.lat,body.lng,img,hours,body.enabled?1:0,f.fee_mode,f.fee_value,f.minimum_cents,f.courier_cents];
    if(method==='PUT'&&(!id||!await one(db,'SELECT id FROM shopping_stores WHERE id=?',id)))return err('Estabelecimento não encontrado.',404);
    const write=method==='PUT'?q(db,'UPDATE shopping_stores SET name=?,category=?,street=?,number=?,phone=?,lat=?,lng=?,photo=?,hours=?,enabled=?,fee_mode=?,fee_value=?,minimum_cents=?,courier_cents=? WHERE id=?',...values,id):q(db,'INSERT INTO shopping_stores(name,category,street,number,phone,lat,lng,photo,hours,enabled,fee_mode,fee_value,minimum_cents,courier_cents) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',...values);
    await db.batch(media.statement?[media.statement,write]:[write]);
@@ -134,14 +136,15 @@ export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChan
  const cancel=path.match(/^\/api\/private\/shopping\/orders\/(\d+)\/cancel$/);
  if(cancel&&method==='POST'){const r=await run(db,"UPDATE shopping_orders SET state='cancelled' WHERE id=? AND user_id=? AND state='pending'",Number(cancel[1]),user.id);return r.meta?.changes?json({ok:true}):err('Compra não pode ser cancelada por aqui.',409);}
  if(!cfg.enabled)return err('Modo Compra desativado.',403);
- if(path===base&&method==='GET'){const stores=await all(db,'SELECT * FROM shopping_stores WHERE enabled=1 ORDER BY name');return json({stores:stores.map(storePublic)});}
+ if(path===base&&method==='GET'){const stores=await all(db,'SELECT * FROM shopping_stores WHERE enabled=1 ORDER BY name');return json({stores:stores.map(storePublic),server_now:Date.now()});}
  const catalog=path.match(/^\/api\/private\/shopping\/stores\/(\d+)$/);
  if(catalog&&method==='GET'){
   const s=await one(db,'SELECT * FROM shopping_stores WHERE id=? AND enabled=1',Number(catalog[1]));if(!s)return err('Estabelecimento indisponível.',404);
-  return json({store:storePublic(s),products:await all(db,'SELECT id,name,category,description,photo,price_cents FROM shopping_products WHERE store_id=? AND enabled=1 ORDER BY category,name',s.id)});
+  return json({store:storePublic(s),server_now:Date.now(),products:await all(db,'SELECT id,name,category,description,photo,price_cents FROM shopping_products WHERE store_id=? AND enabled=1 ORDER BY category,name',s.id)});
  }
  if(path===base+'/quote'&&method==='POST'){
   const s=await one(db,'SELECT * FROM shopping_stores WHERE id=? AND enabled=1',Number(body.store_id));if(!s)return err('Estabelecimento indisponível.',404);
+  if(!openingState(s.hours).open)return err('Estabelecimento fechado. '+openingState(s.hours).label,409);
   if(!Array.isArray(body.items)||!body.items.length||body.items.length>50)return err('Carrinho inválido.');
   const items=[],seen=new Set();let subtotal=0,qty=0;
   for(const item of body.items){if(!integer(item.id,1,1e9)||!integer(item.qty,1,99)||seen.has(item.id))return err('Quantidade inválida.');seen.add(item.id);const p=await one(db,'SELECT id,name,price_cents FROM shopping_products WHERE id=? AND store_id=? AND enabled=1',item.id,s.id);if(!p)return err('Produto indisponível. Atualize o carrinho.',409);subtotal+=p.price_cents*item.qty;qty+=item.qty;items.push({...p,qty:item.qty});}
@@ -157,9 +160,10 @@ export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChan
   const quote=await one(db,"SELECT details_json FROM private_quotes WHERE id=? AND user_id=? AND expires_at>datetime('now')",key,user.id);
   if(!quote)return err('Cotação expirada.',409);
   const details=JSON.parse(quote.details_json),p=details.purchase;if(!p)return err('Cotação inválida.',409);
-  const store=await one(db,'SELECT id FROM shopping_stores WHERE id=? AND enabled=1',p.store.id);if(!store)return err('Estabelecimento indisponível.',409);
+  const store=await one(db,'SELECT id,hours FROM shopping_stores WHERE id=? AND enabled=1',p.store.id);if(!store)return err('Estabelecimento indisponível.',409);
+  const opening=openingState(store.hours);if(!opening.open)return err('Estabelecimento fechado. '+opening.label,409);
   for(const item of p.items){const product=await one(db,'SELECT price_cents FROM shopping_products WHERE id=? AND store_id=? AND enabled=1',item.id,p.store.id);if(!product||product.price_cents!==item.price_cents)return err('O catálogo mudou. Recalcule a compra.',409);}
-  const result=await privateRoute(db,{path:'/api/private/orders',method:'POST',body:{quote_id:key},user,origin,onOfferChange,shoppingDirect:true});
+  const result=await privateRoute(db,{path:'/api/private/orders',method:'POST',body:{quote_id:key},user,origin,onOfferChange,shoppingDirect:true,shoppingWindow:{hours:store.hours,close_at:opening.close_at}});
   if(!result.ok)return result;
   const row=await one(db,'SELECT id,delivery_id FROM shopping_orders WHERE quote_id=? AND user_id=?',key,user.id);
   return row?json({ok:true,id:row.id,delivery_id:row.delivery_id},result.status):err('Não foi possível registrar a compra.',409);
