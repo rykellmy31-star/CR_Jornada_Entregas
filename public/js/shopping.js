@@ -1,7 +1,7 @@
-import {WEEKDAYS,decodeHours,normalizeHours,openingState} from './shop-hours.js?v=2.4.64';
-import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.64';
+import {WEEKDAYS,decodeHours,normalizeHours,openingState} from './shop-hours.js?v=2.4.65';
+import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.65';
 import {api,esc,money,state,toast,modal,closeModal} from './core.js';
-import {ensureMaps,ensureQr} from './performance.js?v=2.4.64';
+import {ensureMaps,ensureQr} from './performance.js?v=2.4.65';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
 const base='/api/private/shopping',admin='/api/admin/shopping';
 const cash=n=>money(Number(n)/100);
@@ -162,6 +162,7 @@ export function courierPurchaseButton(d){
  if(!d.purchase)return '';
  const p=d.purchase,cod=p.payment_flow==='COD';
  if(d.status==='ENTREGA_ACEITA')return '<div class="shop-summary"><strong>🛒 Compra · '+esc(p.store.name)+'</strong><p>'+(cod?'Realize a compra e informe o valor real. Receba produtos e taxas do cliente na entrega.':'Pedido legado: confira a situação do pagamento antes da coleta.')+'</p>'+items({...p,checklist:p.checklist})+'<button class="btn btn-outline" data-courier-shopping="'+d.id+'">Conferir produtos e valor da compra</button></div>';
+ if(d.managed_payment)return '';
  if(!cod||!['PEDIDO_COLETADO','SAIU_PARA_ENTREGA'].includes(d.status))return '';
  return '<div class="shop-summary">'+totals(p)+(p.payment?'<p>✓ Recebido '+cash(p.payment.amount_cents)+' em '+(p.payment.method==='PIX'?'Pix':'dinheiro')+'</p>':d.status==='SAIU_PARA_ENTREGA'?'<div class="shop-actions"><button class="btn btn-accent" data-shopping-pay="'+d.id+'" data-pay-method="PIX">Gerar Pix</button><button class="btn btn-outline" data-shopping-pay="'+d.id+'" data-pay-method="DINHEIRO">Receber em dinheiro</button></div>':'<p>O recebimento estará disponível ao iniciar a entrega.</p>')+'</div>';
 }
