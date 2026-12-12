@@ -2802,6 +2802,8 @@ test('Carteira entregador: compra Pix ao proprietário, repasse, saque reservado
  assert.equal((await call('POST','/api/auth/register-client',{name:'Cliente',phone:'73999991119',password:'SenhaForte#2026'})).status,201);
  const ct=(await call('POST','/api/auth/login/cliente',{username:'73999991119',password:'SenhaForte#2026'})).data.token;
  const cw='/api/courier/wallet',aw='/api/admin/courier-wallet',admin='/api/admin/shopping',base='/api/private/shopping';
+ const {courierWalletRoute}=await import('../src/backend/courier-wallet.js');
+ await courierWalletRoute(local,{path:aw,method:'GET',body:{},user:{id:a.data.user.id,role:'admin'},env});
  const initial=await call('GET',aw,undefined,at);assert.equal(initial.status,200,JSON.stringify(initial.data));assert.equal(initial.data.settings.enabled,0);
  assert.equal((await call('GET',aw,undefined,mt)).status,403);
  assert.equal((await call('GET',cw,undefined,ct)).status,403);
