@@ -1724,6 +1724,17 @@ test('Entregadores: cadastro, isolamento e aceite atômico de oferta concorrente
 
  await local.prepare("INSERT INTO deliveries(id,order_code,pharmacy_id,customer_name,street,origin_lat,origin_lng,dest_lat,dest_lng,billing_mode,billed_distance_km) VALUES(1,'T1',1,'Cliente','Rua',1,1,2,2,'PER_KM',2)").run();
  for(const l of logins)await local.prepare("INSERT INTO courier_offers(delivery_id,courier_user_id,whatsapp_at,expires_at) VALUES(1,?,datetime('now'),datetime('now','+5 minutes'))").bind(l.data.user.id).run();
+ const onlyApp=logins[0].data.user.id;
+ const scopeOff=await call('PUT','/api/admin/couriers/'+onlyApp,{establishments_enabled:false,private_pay_mode:'PERCENT',private_fee:10},token);assert.equal(scopeOff.status,200,JSON.stringify(scopeOff.data));
+ assert.equal((await call('GET','/api/admin/couriers',undefined,token)).data.couriers.find(c=>c.user_id===onlyApp).establishments_enabled,0);
+ assert.equal((await call('GET','/api/courier/deliveries',undefined,logins[0].data.token)).data.offers.some(o=>o.id===1),false);
+ assert.equal((await call('POST','/api/admin/couriers/assign/1',{courier_user_id:onlyApp},token)).status,409);
+ assert.equal((await call('POST','/api/courier/deliveries/1/accept',{},logins[0].data.token)).status,409);
+ await local.prepare("UPDATE courier_settings SET mode='FREE' WHERE id=1").run();
+ const {distribute:scopeDistribute}=await import('../src/backend/couriers.js');await scopeDistribute(local,1);
+ assert.equal((await local.prepare("SELECT count(*) AS n FROM courier_offers WHERE delivery_id=1 AND courier_user_id=? AND state='OPEN'").bind(onlyApp).first()).n,0);
+ assert.equal((await call('PUT','/api/admin/couriers/'+onlyApp,{establishments_enabled:true},token)).status,200);
+ assert.equal((await local.prepare("SELECT count(*) AS n FROM courier_offers WHERE delivery_id=1 AND courier_user_id=? AND state='OPEN'").bind(onlyApp).first()).n,1);
  const accepted=await Promise.all(logins.map(l=>call('POST','/api/courier/deliveries/1/accept',{},l.data.token)));
  assert.deepEqual(accepted.map(r=>r.status).sort(),[200,409]);
  const winner=accepted.findIndex(r=>r.status===200),loser=1-winner;
@@ -1879,6 +1890,7 @@ assert.equal(orders.data.orders[0].final_delivery_fee,6);
  await processOffers(local,'http://test.local');
  const pickupMessage=await local.prepare("SELECT n.message_body FROM notification_queue n JOIN courier_offers o ON n.idempotency_key='COURIER_OFFER_'||o.id WHERE o.delivery_id=? AND o.courier_user_id=?").bind(id,courierId).first();
  assert.ok(pickupMessage);
+ assert.match(pickupMessage.message_body,/ENTREGA PARTICULAR/);
  assert.match(pickupMessage.message_body,/Retirada: Rua A, nº 12/);
  assert.doesNotMatch(pickupMessage.message_body,/Retirada: Entrega particular/);
  await local.prepare("UPDATE couriers SET whatsapp_enabled=0 WHERE user_id=?").bind(courierId).run();
@@ -2627,6 +2639,17 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  assert.equal((await call('PUT',admin+'/pix',pixCfg,at)).status,200);
  const offer=await call('GET','/api/courier/deliveries',undefined,mt);
  assert.ok(offer.data.offers.some(o=>o.id===did&&o.purchase.total_cents===11200),JSON.stringify(offer.data));
+ const mid=courier.data.user.id;
+ const offeredPay=async()=> (await call('GET','/api/courier/deliveries',undefined,mt)).data.offers.find(x=>x.id===did).courier_pay;
+ assert.equal(await offeredPay(),8);
+ for(const [mode,fee,expected] of [['FULL',0,7],['PERCENT',10,6.3],['FIXED_FEE',1,6],['INCLUDED',0,0]]){
+  assert.equal((await call('PUT','/api/admin/couriers/'+mid,{establishments_enabled:false,pay_mode:'MONTHLY',pay_rate:300,private_pay_mode:mode,private_fee:fee},at)).status,200);
+  assert.equal(await offeredPay(),expected);
+ }
+ assert.equal((await call('PUT','/api/admin/couriers/'+mid,{establishments_enabled:true,private_pay_mode:'CONTRACT'},at)).status,200);
+ assert.equal(await offeredPay(),8);
+ const shoppingMessage=await local.prepare("SELECT n.message_body FROM notification_queue n JOIN courier_offers o ON n.idempotency_key='COURIER_OFFER_'||o.id WHERE o.delivery_id=? AND o.courier_user_id=?").bind(did,mid).first();
+ if(shoppingMessage){assert.match(shoppingMessage.message_body,/MODO COMPRA/);assert.match(shoppingMessage.message_body,/Mercado Teste/);}
  assert.equal((await call('POST','/api/courier/deliveries/'+did+'/accept',{expected_pay:8},mt)).status,200);
  const route='/api/courier/deliveries/'+did;
  assert.equal((await call('GET',route+'/shopping/payment',undefined,mt)).status,409);
