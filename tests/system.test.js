@@ -2807,6 +2807,7 @@ test('Carteira entregador: compra Pix ao proprietário, repasse, saque reservado
  const initial=await call('GET',aw,undefined,at);assert.equal(initial.status,200,JSON.stringify(initial.data));assert.equal(initial.data.settings.enabled,0);
  assert.equal((await call('GET',aw,undefined,mt)).status,403);
  assert.equal((await call('GET',cw,undefined,ct)).status,403);
+ assert.equal((await call('POST','/api/admin/wallet/initialize',{},at)).status,200);
  assert.equal((await call('PUT',aw+'/settings',{enabled:true,min_cents:1000,days:127,daily_limit:3},at)).status,200);
  assert.equal((await call('PUT',cw+'/pix',{pix_key:'moto@example.com',receiver:'Entregador'},mt)).status,200);
  assert.equal((await call('GET',admin,undefined,at)).status,200);
@@ -2874,5 +2875,9 @@ test('Carteira entregador: compra Pix ao proprietário, repasse, saque reservado
  assert.equal((await call('POST',cashOrder.route+'/payment',{method:'DINHEIRO',amount_cents:cashOrder.total,confirmed:true},mt)).status,200);
  assert.equal((await call('PATCH',cashOrder.route+'/status',{status:'ENTREGUE'},mt)).status,200);
  assert.equal((await call('GET',cw,undefined,mt)).data.balance_cents,8200);
+ const rejected=crypto.randomUUID();assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:3000,key:rejected},mt)).status,201);
+ assert.equal((await call('GET',cw,undefined,mt)).data.available_cents,5200);
+ assert.equal((await call('POST',aw+'/withdrawals/'+rejected,{action:'reject',reference:'Recusado'},at)).status,200);
+ assert.equal((await call('GET',cw,undefined,mt)).data.available_cents,8200);
  }finally{globalThis.fetch=originalFetch;local.close()}
 });
