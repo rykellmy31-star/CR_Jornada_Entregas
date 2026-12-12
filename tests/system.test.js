@@ -2313,6 +2313,7 @@ test('Carteira: Pix confirmado uma única vez, isolamento, débito atômico e es
  assert.equal((await call('GET','/api/private/wallet',undefined,ct)).data.balance_cents,0);
  const key=crypto.randomUUID();
  const mock={id:987654321,live_mode:true,currency_id:'BRL',payment_method_id:'pix',external_reference:'CRJW_'+key,transaction_amount:10,status:'pending',point_of_interaction:{transaction_data:{qr_code:'PIX-TEST',qr_code_base64:'AA=='}}};
+ await local.prepare('INSERT INTO wallet_topups(id,user_id,amount_cents,email,document_type,document_number) VALUES(?,?,?,?,?,?)').bind(key,uid,1000,'teste@example.com','CPF','12345678901').run();
  const originalFetch=globalThis.fetch;
  try{
  globalThis.fetch=async(input,options)=>{if(String(input)==='https://api.mercadopago.com/v1/payments'){assert.equal(options.headers['X-Idempotency-Key'],key);const payload=JSON.parse(options.body);assert.equal(payload.transaction_amount,10);assert.equal(payload.external_reference,'CRJW_'+key);return new Response(JSON.stringify(mock));}if(String(input)==='https://api.mercadopago.com/v1/payments/987654321')return new Response(JSON.stringify({...mock,status:'approved'}));return originalFetch(input,options);};
@@ -2397,9 +2398,42 @@ test('Mercado Pago: credenciais do painel cifradas, acesso restrito, teste e con
  account=123456;
  // Saved token is actually used to generate a top-up; env lacks MP credentials.
  const key=crypto.randomUUID();
- globalThis.fetch=async(input,options)=>{if(String(input)==='https://api.mercadopago.com/v1/payments'){assert.equal(options.headers.Authorization,'Bearer '+access);return new Response(JSON.stringify({id:9988,live_mode:true,currency_id:'BRL',payment_method_id:'pix',external_reference:'CRJW_'+key,transaction_amount:10,status:'pending'}))}return originalFetch(input,options)};
+ const oid='ORD01HRYFWNYRE1MR1E60MW3X0T2P';
+ const pending={id:oid,type:'online',country_code:'BRA',user_id:'123456',external_reference:'CRJO_'+key,total_amount:'10.00',status:'action_required',status_detail:'waiting_transfer',transactions:{payments:[{id:'PAY01HRYFXQ53Q3JPEC48MYWMR0TE',amount:'10.00',status:'action_required',status_detail:'waiting_transfer',payment_method:{id:'pix',type:'bank_transfer',qr_code:'PIX-TEST',qr_code_base64:'AA=='}}]}};
+ let remote=pending,creates=0;
+ globalThis.fetch=async(input,options)=>{
+  if(String(input)==='https://api.mercadopago.com/v1/orders'){creates++;assert.equal(options.headers.Authorization,'Bearer '+access);assert.equal(options.headers['X-Idempotency-Key'],key);const p=JSON.parse(options.body);assert.equal(p.total_amount,'10.00');assert.equal(p.external_reference,'CRJO_'+key);assert.equal(p.transactions.payments[0].payment_method.type,'bank_transfer');return new Response(JSON.stringify(pending))}
+  if(String(input)==='https://api.mercadopago.com/v1/orders/'+oid)return new Response(JSON.stringify(remote));
+  return originalFetch(input,options)
+ };
  const pix=await call('POST','/api/private/wallet/topups',{amount:10,email:'teste@example.com',document:'12345678901',key},login.data.token);
- assert.equal(pix.status,200,JSON.stringify(pix.data));assert.equal(pix.data.topup.status,'pending');
+ assert.equal(pix.status,200,JSON.stringify(pix.data));assert.equal(pix.data.topup.status,'pending');assert.equal(pix.data.topup.qr_code,'PIX-TEST');
+ const {walletInfo,reconcileOrder}=await import('../src/backend/wallet.js');
+ const uid=login.data.user.id,ct=login.data.token;
+ assert.equal((await walletInfo(local,uid)).balance_cents,0);
+ assert.equal((await call('POST','/api/private/wallet/topups',{amount:10,email:'teste@example.com',document:'12345678901',key},ct)).status,200);assert.equal(creates,1);
+ const payment={...pending.transactions.payments[0],status:'processed',status_detail:'accredited',paid_amount:'10.00',payment_method:{...pending.transactions.payments[0].payment_method,e2e_id:'E1234567820261212000012345678901'}};
+ const approved={...pending,status:'processed',status_detail:'accredited',total_paid_amount:'10.00',transactions:{payments:[payment]}};
+ const signedEnv={...env,MERCADO_PAGO_ACCOUNT_ID:'123456'};
+ assert.equal(await reconcileOrder(local,signedEnv,{...approved,user_id:'999'}),false);
+ assert.equal(await reconcileOrder(local,signedEnv,{...approved,total_amount:'11.00'}),false);
+ assert.equal(await reconcileOrder(local,signedEnv,{...approved,live_mode:false}),false);
+ assert.equal((await walletInfo(local,uid)).balance_cents,0);
+ remote=approved;
+ const ts=String(Date.now()),rid='orders-test',enc=new TextEncoder(),hmac=await crypto.subtle.importKey('raw',enc.encode(secret),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const sig=Buffer.from(await crypto.subtle.sign('HMAC',hmac,enc.encode('id:'+oid.toLowerCase()+';request-id:'+rid+';ts:'+ts+';'))).toString('hex');
+ const hook=(signature=sig)=>handleApiRequest(new Request('http://test.local/api/webhooks/mercadopago?data.id='+oid+'&type=order',{method:'POST',headers:{'x-signature':'ts='+ts+',v1='+signature,'x-request-id':rid}}),env);
+ assert.equal((await hook('0'.repeat(64))).status,401);
+ assert.equal((await hook()).status,200);assert.equal((await hook()).status,200);
+ assert.equal((await walletInfo(local,uid)).balance_cents,1000);
+ assert.ok((await call('GET','/api/admin/wallet',undefined,at)).data.last_order_webhook_at);
+ assert.equal((await call('POST','/api/private/wallet/topups/'+key,{},ct)).status,200);
+ assert.equal((await walletInfo(local,uid)).balance_cents,1000);
+ remote={...approved,status_detail:'partially_refunded',transactions:{payments:[{...payment,status_detail:'partially_refunded'}],refunds:[{id:'REF1',transaction_id:payment.id,status:'processed',amount:'2.00'}]}};
+ assert.equal((await hook()).status,200);assert.equal((await walletInfo(local,uid)).balance_cents,800);
+ remote=approved;assert.equal((await hook()).status,200);assert.equal((await walletInfo(local,uid)).balance_cents,800);
+ remote={...approved,status:'refunded',status_detail:'refunded'};assert.equal((await hook()).status,200);assert.equal((await walletInfo(local,uid)).balance_cents,0);
+ remote=approved;assert.equal((await hook()).status,200);assert.equal((await walletInfo(local,uid)).balance_cents,0);
  }finally{globalThis.fetch=originalFetch;local.close()}
 });
 
