@@ -1,3 +1,4 @@
+import {managedPayment,managedPaid,managedCharges} from './courier-wallet.js';
 import {normalizeHours,decodeHours,openingState} from '../../public/js/shop-hours.js';
 import {prepareCatalogPhoto} from './catalog-images.js';
 // Modo Compra: pagamento integral ao entregador na entrega. Pedidos legados preservados.
@@ -63,7 +64,7 @@ function orderPublic(r,admin=false){const {purchase}=JSON.parse(r.details_json);
 export async function shoppingByDeliveries(db,ids,{courier=false}={}){
  if(!ids.length||!await shoppingReady(db))return new Map();
  const rows=await all(db,'SELECT id,delivery_id,details_json,checklist_json,actual_cents,receipt_ref FROM shopping_orders WHERE delivery_id IN ('+ids.map(()=>'?').join(',')+')',...ids);
- const payments=await paymentRows(db,ids);
+ const payments=await paymentRows(db,ids);const managed=await managedCharges(db,ids);for(const [id,p] of managed)if(p.status==='paid')payments.set(id,{method:p.method,amount_cents:p.amount_cents});
  return new Map(rows.map(r=>{const {purchase}=JSON.parse(r.details_json);return [r.delivery_id,{...purchase,id:r.id,payment:payments.get(r.delivery_id)||null,...(courier?{checklist:JSON.parse(r.checklist_json||'{}'),actual_cents:r.actual_cents,receipt_ref:r.receipt_ref}:{})}]}));
 }
 export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChange,privateRoute}){
@@ -205,6 +206,7 @@ export async function shoppingCanCollect(db,id){
 }
 
 export async function shoppingCanDeliver(db,id){
+ if(await managedPayment(db,id))return managedPaid(db,id);
  if(!await shoppingReady(db))return true;
  const r=await one(db,'SELECT details_json FROM shopping_orders WHERE delivery_id=?',id);
  if(!r||JSON.parse(r.details_json).purchase.payment_flow!=='COD')return true;
