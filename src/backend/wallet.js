@@ -1,3 +1,4 @@
+import {reconcileDeliveryOrder} from './courier-wallet.js';
 import {orderId,orderIntentSchema,hookSchema,orderPayload,orderSnapshot} from './wallet-orders.js';
 import {credentialsSchema,credentialStatus,resolveCredentials,saveCredentials,checkAccount} from './wallet-credentials.js';
 // Closed-loop prepaid delivery credit. Monetary values are integer centavos.
@@ -89,6 +90,7 @@ export async function walletWebhook(request,env){
    await ensureOrderTables(db);
    await q(db,"INSERT INTO wallet_order_hook_status(id,verified_at) VALUES(1,datetime('now')) ON CONFLICT(id) DO UPDATE SET verified_at=excluded.verified_at").run();
    let o;try{o=await fetchOrder(env,oid)}catch(e){if(e.status===404&&!await one(db,'SELECT id FROM wallet_topups WHERE payment_id=?',oid))return json({ok:true,signature_verified:true,matched:false});throw e}
+   if(String(o.external_reference||'').startsWith('CRJD_'))return await reconcileDeliveryOrder(db,env,o)?json({ok:true}):err('Cobrança de entrega não conciliada.',503);
    if(!String(o.external_reference||'').startsWith('CRJO_'))return json({ok:true,matched:false});
    if(!await reconcileOrder(db,env,o))return err('Order não reconciliada; confira os dados no Mercado Pago.',503);
   }else await reconcilePayment(env.DB,env,await mp(env,'/v1/payments/'+id));

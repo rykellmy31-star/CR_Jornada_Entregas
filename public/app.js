@@ -3,32 +3,33 @@
 // Painel Administrativo do Proprietário + Painel Operacional das Farmácias
 // =============================================================================
 
-import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight,shoppingNavLabel} from './js/performance.js?v=2.4.64';
-const renderAuth=(...args)=>import('./js/auth.js?v=2.4.64').then(m=>m.renderAuth(...args));
-import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.64';
+import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight,shoppingNavLabel} from './js/performance.js?v=2.4.65';
+const renderAuth=(...args)=>import('./js/auth.js?v=2.4.65').then(m=>m.renderAuth(...args));
+import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.65';
 import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR, dateBR } from './js/core.js';
 
-const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.64'));
-const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.64'),ensureMaps);
-const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.64'),ensureMaps);
-const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.64'));
-const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.64'));
-const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.64'));
-const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.64'));
-const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.64'));
-const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.64'));
-const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.64'),ensureQr);
-const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.64'),ensureMaps);
-const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.64'));
-const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.64'));
-const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.64'),options=>state.user?.role==='courier'&&options?.view!=='history'&&options?.view!=='notifications'?ensureMaps():Promise.resolve());
-const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.64'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
-const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.64'));
-const addresses=lazyFeature(()=>import('./js/client-addresses.js?v=2.4.64'));
-const shopping=lazyFeature(()=>import('./js/shopping.js?v=2.4.64'));
-const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.64'));
+const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.65'));
+const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.65'),ensureMaps);
+const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.65'),ensureMaps);
+const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.65'));
+const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.65'));
+const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.65'));
+const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.65'));
+const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.65'));
+const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.65'));
+const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.65'),ensureQr);
+const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.65'),ensureMaps);
+const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.65'));
+const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.65'));
+const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.65'),options=>state.user?.role==='courier'&&options?.view!=='history'&&options?.view!=='notifications'?ensureMaps():Promise.resolve());
+const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.65'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
+const courierWallet=lazyFeature(()=>import('./js/courier-wallet.js?v=2.4.65'));
+const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.65'));
+const addresses=lazyFeature(()=>import('./js/client-addresses.js?v=2.4.65'));
+const shopping=lazyFeature(()=>import('./js/shopping.js?v=2.4.65'));
+const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.65'));
 const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-shopping',label:'Modo Compra',icon:'🛒',module:shopping,hiddenFromNav:true},{id:'private-addresses',label:'Meus endereços',icon:'📍',module:addresses},{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
-const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
+const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-wallet',label:'Minha carteira',icon:'💳',module:courierWallet},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
 const ADMIN_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: '📊', module: dashboard },
@@ -38,6 +39,7 @@ const ADMIN_TABS = [
   { id: 'private-admin', label: 'Clientes particulares', icon: '👥', module: privateClients },
   { id: 'contracts', label: 'Contratos', icon: '📄', module: contracts },
   { id: 'financial', label: 'Financeiro', icon: '💰', module: financial },
+  { id: 'courier-wallet-admin', label: 'Acerto de entregadores', icon: '💸', module: courierWallet },
   { id: 'wallet-admin', label: 'Carteiras', icon: '💳', module: wallet },
   { id: 'shopping-admin', label: 'Modo Compra', icon: '🛒', module: shopping },
   { id: 'feedback-admin', label: 'Avaliações e Sugestões', icon: '⭐', module: feedback },
@@ -58,7 +60,7 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.64';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.65';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
 
 const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
@@ -287,6 +289,7 @@ async function logout() {
 // NOTIFICAÇÕES INTERNAS / PUSH / SOM
 // -----------------------------------------------------------------------------
 let lastAdminChime=0,refreshingRole=false;
+let lastWithdrawalCount=null;
 const refreshNotifications=singleFlight(refreshNotificationBadge);
 async function refreshNotificationBadge({ alertOnNew = true } = {}) {
   if(['private_client','courier'].includes(state.user?.role)){
@@ -334,6 +337,7 @@ async function refreshNotificationBadge({ alertOnNew = true } = {}) {
     }
     if(alertOnNew&&state.user?.role==='admin'&&!document.hidden&&state.notifications.pending>0&&state.notifications.sound&&Date.now()-lastAdminChime>=30000){playChime(2);lastAdminChime=Date.now();}
     state.lastPendingCount = state.notifications.pending;
+    if(state.user?.role==='admin')void api('/api/admin/courier-wallet/pending-count').then(d=>{if(session!==state.token)return;const b=document.querySelector('[data-nav-badge="courier-wallet-admin"]');if(b){b.textContent=String(d.count);b.style.display=d.count?'inline-block':'none';}if(lastWithdrawalCount!==null&&d.count>lastWithdrawalCount&&alertOnNew){toast('Nova solicitação de saque de entregador.','success',6000);if(state.notifications.sound)playChime(1);}lastWithdrawalCount=d.count;}).catch(()=>{});
   } catch (err) {
     if (err.status === 401&&session===state.token&&state.user) handleUnauthorized();
   }
@@ -436,7 +440,7 @@ async function boot() {
     if(tracking||params.get('solicitar')==='1'||params.get('acompanhar')==='1'){
       history.replaceState(null,'','/cliente'+location.search+location.hash);
     }else{
-      const {renderStorefront}=await import('./js/storefront.js?v=2.4.64');
+      const {renderStorefront}=await import('./js/storefront.js?v=2.4.65');
       const root=document.getElementById('app');
       document.title='CR Jornada Entregas — Sua entrega em Itanhém';
       document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1');

@@ -1,3 +1,4 @@
+import {managedPayment,managedPaid,managedCharges} from './courier-wallet.js';
 import {normalizeHours,decodeHours,openingState} from '../../public/js/shop-hours.js';
 import {prepareCatalogPhoto} from './catalog-images.js';
 // Modo Compra: pagamento integral ao entregador na entrega. Pedidos legados preservados.
@@ -35,7 +36,13 @@ export function pixPayload(config,amount,id){
  let crc=0xffff;for(const ch of payload){crc^=ch.charCodeAt(0)<<8;for(let i=0;i<8;i++)crc=((crc<<1)^((crc&0x8000)?0x1021:0))&0xffff;}
  return payload+crc.toString(16).toUpperCase().padStart(4,'0');
 }
-async function paymentRows(db,ids){if(!ids.length||!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='shopping_receipts'"))return new Map();return new Map((await all(db,'SELECT delivery_id,method,amount_cents,received_at FROM shopping_receipts WHERE delivery_id IN ('+ids.map(()=>'?').join(',')+')',...ids)).map(r=>[r.delivery_id,r]));}
+async function paymentRows(db,ids){
+ if(!ids.length)return new Map();
+ const rows=await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='shopping_receipts'")?await all(db,'SELECT delivery_id,method,amount_cents,received_at FROM shopping_receipts WHERE delivery_id IN ('+ids.map(()=>'?').join(',')+')',...ids):[];
+ const map=new Map(rows.map(r=>[r.delivery_id,r]));
+ for(const [id,p] of await managedCharges(db,ids)){if(p.status==='paid')map.set(id,{method:p.method,amount_cents:p.amount_cents});else map.delete(id);}
+ return map;
+}
 
 // Return both flags together; no catalog or order details are loaded.
 export async function shoppingAvailability(db,userId){
@@ -205,6 +212,7 @@ export async function shoppingCanCollect(db,id){
 }
 
 export async function shoppingCanDeliver(db,id){
+ if(await managedPayment(db,id))return managedPaid(db,id);
  if(!await shoppingReady(db))return true;
  const r=await one(db,'SELECT details_json FROM shopping_orders WHERE delivery_id=?',id);
  if(!r||JSON.parse(r.details_json).purchase.payment_flow!=='COD')return true;

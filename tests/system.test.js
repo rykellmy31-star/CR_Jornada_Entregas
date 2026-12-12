@@ -2784,3 +2784,100 @@ test('Horários comerciais: almoço, fechamento, próxima abertura, madrugada e 
  night[0]=[{start:'01:00',end:'03:00'}];assert.throws(()=>normalizeHours({mode:'weekly',days:night}));
  const css=fs.readFileSync(path.join(ROOT,'public/styles.css'),'utf8');assert.match(css,/\.shop-store-closed \.shop-photo\{filter:grayscale\(1\)/);
 });
+
+
+test('Carteira entregador: compra Pix ao proprietário, repasse, saque reservado e acerto parcial',async()=>{
+ const local=new LocalD1Database(':memory:');await initializeDatabase(local,path.join(ROOT,'migrations'),{});
+ const env={DB:local,MERCADO_PAGO_ACCESS_TOKEN:'mock-token',MERCADO_PAGO_WEBHOOK_SECRET:'mock-secret'};
+ const call=async(method,p,body,token)=>{const headers={'Content-Type':'application/json'};if(token)headers.Authorization='Bearer '+token;const r=await handleApiRequest(new Request('http://test.local'+p,{method,headers,body:body===undefined?undefined:JSON.stringify(body)}),env);return {status:r.status,data:await r.json()}};
+ const originalFetch=globalThis.fetch;
+ try{
+ const a=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'admrepasse',password:'SenhaForte#2026'}),at=a.data.token;
+ assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:9,max_km:4}},at)).status,200);
+ const username='motoacerto';
+ assert.equal((await call('POST','/api/admin/couriers',{name:'Entregador',username,password:'SenhaForte#2026',whatsapp:'5573999991111',pay_mode:'FIXED',pay_rate:8},at)).status,201);
+ const mot=await call('POST','/api/auth/login',{username,password:'SenhaForte#2026'}),mt=mot.data.token,uid=mot.data.user.id;
+ assert.equal((await call('PUT','/api/courier/availability',{available:true},mt)).status,200);
+ assert.equal((await call('PUT','/api/admin/couriers/settings',{mode:'FREE',whatsapp_delay_seconds:0,offer_timeout_seconds:180,sound_seconds:30,push_seconds:120,boost_after_minutes:10,suggested_bonus:0.5,custom_bonus:true},at)).status,200);
+ assert.equal((await call('POST','/api/auth/register-client',{name:'Cliente',phone:'73999991119',password:'SenhaForte#2026'})).status,201);
+ const ct=(await call('POST','/api/auth/login/cliente',{username:'73999991119',password:'SenhaForte#2026'})).data.token;
+ const cw='/api/courier/wallet',aw='/api/admin/courier-wallet',admin='/api/admin/shopping',base='/api/private/shopping';
+ const {courierWalletRoute}=await import('../src/backend/courier-wallet.js');
+ await courierWalletRoute(local,{path:aw,method:'GET',body:{},user:{id:a.data.user.id,role:'admin'},env});
+ const initial=await call('GET',aw,undefined,at);assert.equal(initial.status,200,JSON.stringify(initial.data));assert.equal(initial.data.settings.enabled,0);
+ assert.equal((await call('GET',aw,undefined,mt)).status,403);
+ assert.equal((await call('GET',cw,undefined,ct)).status,403);
+ assert.equal((await call('POST','/api/admin/wallet/initialize',{},at)).status,200);
+ assert.equal((await call('PUT',aw+'/settings',{enabled:true,min_cents:1000,days:127,daily_limit:3},at)).status,200);
+ assert.equal((await call('PUT',cw+'/pix',{pix_key:'moto@example.com',receiver:'Entregador'},mt)).status,200);
+ assert.equal((await call('GET',admin,undefined,at)).status,200);
+ assert.equal((await call('POST',admin+'/stores',{name:'Mercado',category:'Mercado',street:'Rua A',number:'12',phone:'73999992233',lat:-17.165,lng:-40.33,enabled:true,fee_mode:null,schedule:{mode:'always'}},at)).status,200);
+ const store=(await call('GET',admin,undefined,at)).data.stores[0].id;
+ assert.equal((await call('POST',admin+'/products',{store_id:store,name:'Arroz',category:'Alimentos',price_cents:10000,enabled:true},at)).status,200);
+ const product=(await call('GET',admin,undefined,at)).data.products[0].id;
+ assert.equal((await call('PUT',admin+'/settings',{enabled:true,fee_mode:'PERCENT',fee_value:500,minimum_cents:0,courier_cents:800},at)).status,200);
+ await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url=? WHERE id=1").bind(mockOsrm.url).run();clearMemoryRouteCache();
+ const payload={store_id:store,items:[{id:product,qty:1}],customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',destLat:-17.17,destLng:-40.33,payment_method:'PIX'};
+ const newDelivery=async()=>{
+  const quote=await call('POST',base+'/quote',payload,ct);assert.equal(quote.status,200,JSON.stringify(quote.data));
+  const order=await call('POST',base+'/orders',{quote_id:quote.data.quote_id},ct);assert.equal(order.status,201,JSON.stringify(order.data));
+  const id=order.data.delivery_id,route='/api/courier/deliveries/'+id;
+  assert.equal((await call('POST',route+'/accept',{expected_pay:8},mt)).status,200);
+  assert.equal((await call('PUT',route+'/shopping',{checklist:{[product]:'found'},actual_cents:10000},mt)).status,200);
+  assert.equal((await call('PATCH',route+'/status',{status:'PEDIDO_COLETADO'},mt)).status,200);
+  assert.equal((await call('PATCH',route+'/status',{status:'SAIU_PARA_ENTREGA'},mt)).status,200);
+  return {id,route,total:quote.data.purchase.total_cents};
+ };
+ const delivery=await newDelivery(),{route,total}=delivery;
+ assert.equal(total,11400);
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,409);
+ assert.equal((await call('GET',route+'/shopping/payment',undefined,mt)).status,409);
+ let remote=null,creates=0,oid='ORD01HRYFWNYRE1MR1E60MW3X0T2P';
+ globalThis.fetch=async(input,opts)=>{
+  const u=String(input);
+  if(u==='https://api.mercadopago.com/users/me')return new Response(JSON.stringify({id:123456,site_id:'MLB'}));
+  if(u==='https://api.mercadopago.com/v1/orders'){
+   creates++;const p=JSON.parse(opts.body);assert.equal(p.total_amount,'114.00');assert.match(p.external_reference,/^CRJD_/);
+   remote={id:oid,type:'online',country_code:'BRA',user_id:'123456',external_reference:p.external_reference,total_amount:p.total_amount,status:'action_required',status_detail:'waiting_transfer',transactions:{payments:[{id:'PAY1',amount:p.total_amount,status:'action_required',payment_method:{id:'pix',type:'bank_transfer',qr_code:'PIX-TEST',qr_code_base64:'AA=='}}]}};
+   return new Response(JSON.stringify(remote));
+  }
+  if(u==='https://api.mercadopago.com/v1/orders/'+oid)return new Response(JSON.stringify(remote));
+  return originalFetch(input,opts);
+ };
+ const pix=await call('POST',route+'/payment',{method:'PIX',amount_cents:total,email:'teste@example.com',document:'12345678901'},mt);assert.equal(pix.status,200,JSON.stringify(pix.data));assert.equal(pix.data.charge.status,'pending');
+ assert.equal((await call('POST',route+'/payment',{method:'DINHEIRO',amount_cents:total,confirmed:true},mt)).status,409);
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,409);
+ remote={...remote,status:'processed',status_detail:'accredited',total_paid_amount:'114.00',transactions:{payments:[{...remote.transactions.payments[0],status:'processed',status_detail:'accredited',paid_amount:'114.00',payment_method:{...remote.transactions.payments[0].payment_method,e2e_id:'E1234567820261212000012345678901'}}]}};
+ const ts=String(Date.now()),rid='delivery-orders-test',enc=new TextEncoder(),hmac=await crypto.subtle.importKey('raw',enc.encode(env.MERCADO_PAGO_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const sig=Buffer.from(await crypto.subtle.sign('HMAC',hmac,enc.encode('id:'+oid.toLowerCase()+';request-id:'+rid+';ts:'+ts+';'))).toString('hex');
+ const hook=()=>handleApiRequest(new Request('http://test.local/api/webhooks/mercadopago?data.id='+oid,{method:'POST',headers:{'x-signature':'ts='+ts+',v1='+sig,'x-request-id':rid}}),env);
+ // The existing wallet is initialized for webhook routing.
+ assert.equal((await call('POST','/api/admin/wallet/initialize',{},at)).status,200);
+ assert.equal((await hook()).status,200);assert.equal((await hook()).status,200);
+ assert.equal((await call('GET',route+'/payment',undefined,mt)).data.charge.status,'paid');
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,200);
+ assert.equal((await call('GET',cw,undefined,mt)).data.balance_cents,10800);
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,409);
+ assert.equal((await call('GET',cw,undefined,mt)).data.balance_cents,10800);
+ assert.equal(creates,1);
+ const key=crypto.randomUUID();
+ assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:2000,key},mt)).status,201);
+ assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:2000,key},mt)).status,200);
+ let wallet=(await call('GET',cw,undefined,mt)).data;assert.equal(wallet.reserved_cents,2000);assert.equal(wallet.available_cents,8800);
+ assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:9000,key:crypto.randomUUID()},mt)).status,409);
+ assert.equal((await call('POST',aw+'/withdrawals/'+key,{action:'approve'},mt)).status,403);
+ assert.equal((await call('POST',aw+'/withdrawals/'+key,{action:'paid',reference:'PIX123'},at)).status,409);
+ assert.equal((await call('POST',aw+'/withdrawals/'+key,{action:'approve'},at)).status,200);
+ assert.equal((await call('POST',aw+'/withdrawals/'+key,{action:'paid',reference:'PIX123'},at)).status,200);
+ assert.equal((await call('POST',aw+'/withdrawals/'+key,{action:'paid',reference:'PIX123'},at)).status,409);
+ wallet=(await call('GET',cw,undefined,mt)).data;assert.equal(wallet.balance_cents,8800);assert.equal(wallet.reserved_cents,0);
+ const cashOrder=await newDelivery();
+ assert.equal((await call('POST',cashOrder.route+'/payment',{method:'DINHEIRO',amount_cents:cashOrder.total,confirmed:true},mt)).status,200);
+ assert.equal((await call('PATCH',cashOrder.route+'/status',{status:'ENTREGUE'},mt)).status,200);
+ assert.equal((await call('GET',cw,undefined,mt)).data.balance_cents,8200);
+ const rejected=crypto.randomUUID();assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:3000,key:rejected},mt)).status,201);
+ assert.equal((await call('GET',cw,undefined,mt)).data.available_cents,5200);
+ assert.equal((await call('POST',aw+'/withdrawals/'+rejected,{action:'reject',reference:'Recusado'},at)).status,200);
+ assert.equal((await call('GET',cw,undefined,mt)).data.available_cents,8200);
+ }finally{globalThis.fetch=originalFetch;local.close()}
+});
