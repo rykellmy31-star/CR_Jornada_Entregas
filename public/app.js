@@ -289,6 +289,7 @@ async function logout() {
 // NOTIFICAÇÕES INTERNAS / PUSH / SOM
 // -----------------------------------------------------------------------------
 let lastAdminChime=0,refreshingRole=false;
+let lastWithdrawalCount=null;
 const refreshNotifications=singleFlight(refreshNotificationBadge);
 async function refreshNotificationBadge({ alertOnNew = true } = {}) {
   if(['private_client','courier'].includes(state.user?.role)){
@@ -336,6 +337,7 @@ async function refreshNotificationBadge({ alertOnNew = true } = {}) {
     }
     if(alertOnNew&&state.user?.role==='admin'&&!document.hidden&&state.notifications.pending>0&&state.notifications.sound&&Date.now()-lastAdminChime>=30000){playChime(2);lastAdminChime=Date.now();}
     state.lastPendingCount = state.notifications.pending;
+    if(state.user?.role==='admin')void api('/api/admin/courier-wallet/pending-count').then(d=>{if(session!==state.token)return;const b=document.querySelector('[data-nav-badge="courier-wallet-admin"]');if(b){b.textContent=String(d.count);b.style.display=d.count?'inline-block':'none';}if(lastWithdrawalCount!==null&&d.count>lastWithdrawalCount&&alertOnNew){toast('Nova solicitação de saque de entregador.','success',6000);if(state.notifications.sound)playChime(1);}lastWithdrawalCount=d.count;}).catch(()=>{});
   } catch (err) {
     if (err.status === 401&&session===state.token&&state.user) handleUnauthorized();
   }
