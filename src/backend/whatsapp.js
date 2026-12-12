@@ -93,7 +93,9 @@ export function formatDeliveryWhatsAppMessage({
   merchandiseValue,
   paymentMethod,
   createdAtTime,
-  deliveryLink
+  deliveryLink,
+  deliveryType,
+  courierPay
 }) {
   const tpl = deliveryTemplate(template);
   const cleanOrderCode = String(orderCode || '00001').replace(/^#/, '');
@@ -126,6 +128,7 @@ export function formatDeliveryWhatsAppMessage({
   for (const [key, value] of Object.entries(variables)) {
     message = message.split(key).join(value);
   }
+  if(deliveryType){const payout=Number(courierPay||0);message='🏍️ *'+deliveryType+'*\n📍 Origem: '+String(pharmacyName||'')+'\n💰 Seu repasse: '+formatBrCurrency(payout)+'\n\n'+message;}
   return message;
 }
 
