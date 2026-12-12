@@ -2547,7 +2547,7 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  assert.equal((await call('GET',base,undefined,ct)).status,403);
  assert.equal((await call('GET',admin,undefined,ct)).status,403);
  assert.equal((await call('GET',admin,undefined,at)).data.settings.enabled,0);
- const shop={name:'Mercado Teste',category:'Mercado',street:'Rua A',number:'12',phone:'73999992233',lat:-17.165,lng:-40.33,enabled:true,fee_mode:null};
+ const shop={name:'Mercado Teste',category:'Mercado',street:'Rua A',number:'12',phone:'73999992233',lat:-17.165,lng:-40.33,enabled:true,fee_mode:null,schedule:{mode:'always'}};
  assert.equal((await call('POST',admin+'/stores',shop,at)).status,200);
  const id=(await call('GET',admin,undefined,at)).data.stores[0].id;
  assert.equal((await call('POST',admin+'/products',{store_id:id,name:'Arroz',category:'Alimentos',price_cents:5000,enabled:true},at)).status,200);
@@ -2561,6 +2561,12 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  await local.prepare("UPDATE api_configurations SET maps_provider='osrm',osrm_base_url=? WHERE id=1").bind(mockOsrm.url).run();clearMemoryRouteCache();
  const payload={store_id:id,items:[{id:product,qty:2,price_cents:1}],customer_name:'Pessoa B',customer_phone:'5573999993344',street:'Rua B',address_number:'1',neighborhood:'Centro',destLat:-17.17,destLng:-40.33,payment_method:'PIX'};
  const quote=await call('POST',base+'/quote',payload,ct);assert.equal(quote.status,200,JSON.stringify(quote.data));
+ const closed=JSON.stringify({mode:'weekly',days:Array.from({length:7},()=>[])});
+ await local.prepare('UPDATE shopping_stores SET hours=? WHERE id=?').bind(closed,id).run();
+ assert.equal((await call('GET',base+'/stores/'+id,undefined,ct)).data.store.open,false);
+ assert.equal((await call('POST',base+'/quote',payload,ct)).status,409);
+ assert.equal((await call('POST',base+'/orders',{quote_id:quote.data.quote_id},ct)).status,409);
+ await local.prepare('UPDATE shopping_stores SET hours=? WHERE id=?').bind(JSON.stringify({mode:'always'}),id).run();
  assert.equal(quote.data.purchase.subtotal_cents,10000);assert.equal(quote.data.purchase.service_cents,500);assert.equal(quote.data.purchase.delivery_cents,700);assert.equal(quote.data.purchase.total_cents,11200);
  assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).status,409);
  const username='motocompra';
@@ -2683,7 +2689,7 @@ test('Modo Compra: upload de foto, referência leve, preservação e remoção',
  try{
  const adm=await call('POST','/api/auth/setup-initial-admin',{name:'Admin',username:'admphoto',password:'SenhaForte#2026'});const at=adm.data.token;
  const photo='data:image/jpeg;base64,'+Buffer.from([255,216,255,224,...new Array(64).fill(0),255,217]).toString('base64');
- const shop={name:'Mercado Foto',category:'Mercado',street:'Rua A',number:'12',phone:'73999992233',lat:-17.165,lng:-40.33,enabled:true,fee_mode:null};
+ const shop={name:'Mercado Foto',category:'Mercado',street:'Rua A',number:'12',phone:'73999992233',lat:-17.165,lng:-40.33,enabled:true,fee_mode:null,schedule:{mode:'always'}};
  assert.equal((await call('POST',admin+'/stores',{...shop,photo},at)).status,200);
  const created=(await call('GET',admin,undefined,at)).data.stores[0];
  assert.match(created.photo,/^\/api\/public\/shopping-image\/[a-f0-9]{64}$/);
@@ -2717,4 +2723,25 @@ test('Modo Compra: fachadas inteiras, cartões com largura limitada e grade resp
  assert.doesNotMatch(css,/\.shop-store \.shop-photo\{[^}]*height:110px/);
  assert.match(css,/@media\(max-width:600px\)\{\.shop-grid\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(css,/#shop-catalog \.shop-photo\{object-fit:contain/);
+});
+
+
+test('Horários comerciais: almoço, fechamento, próxima abertura, madrugada e validação',async()=>{
+ const {normalizeHours,openingState}=await import('../public/js/shop-hours.js');
+ const days=Array.from({length:7},()=>[]);
+ days[5]=[{start:'07:00',end:'11:00'},{start:'13:00',end:'18:00'}];days[6]=[{start:'07:00',end:'11:00'}];
+ const schedule=normalizeHours({mode:'weekly',days});
+ const time=s=>Date.parse('2026-12-11T'+s+'-03:00');
+ assert.equal(openingState(schedule,time('07:00:00')).open,true);
+ assert.equal(openingState(schedule,time('11:00:00')).open,false);
+ assert.equal(openingState(schedule,time('12:00:00')).label,'Abre hoje às 13:00');
+ assert.equal(openingState(schedule,time('13:00:00')).open,true);
+ assert.equal(openingState(schedule,time('21:01:00')).label,'Abre amanhã às 07:00');
+ assert.equal(openingState('07:00 - 11:00',time('09:00:00')).open,false);
+ assert.equal(openingState({mode:'always'},time('21:01:00')).open,true);
+ const night=Array.from({length:7},()=>[]);night[6]=[{start:'22:00',end:'02:00'}];
+ assert.equal(openingState({mode:'weekly',days:night},Date.parse('2026-12-13T01:59:00-03:00')).open,true);
+ assert.equal(openingState({mode:'weekly',days:night},Date.parse('2026-12-13T02:00:00-03:00')).open,false);
+ night[0]=[{start:'01:00',end:'03:00'}];assert.throws(()=>normalizeHours({mode:'weekly',days:night}));
+ const css=fs.readFileSync(path.join(ROOT,'public/styles.css'),'utf8');assert.match(css,/\.shop-store-closed \.shop-photo\{filter:grayscale\(1\)/);
 });
