@@ -23,7 +23,7 @@ export async function resolveCredentials(db,env){
  const raw=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(row.iv),additionalData:aad},await encryptionKey(env),bytes(row.ciphertext));
  const data=JSON.parse(dec.decode(raw));
  if(!data.token||!data.secret||data.account!==row.account_id)throw Error('Credenciais protegidas indisponíveis.');
- return {DB:db,MERCADO_PAGO_ACCESS_TOKEN:data.token,MERCADO_PAGO_WEBHOOK_SECRET:data.secret};
+ return {DB:db,MERCADO_PAGO_ACCESS_TOKEN:data.token,MERCADO_PAGO_WEBHOOK_SECRET:data.secret,MERCADO_PAGO_ACCOUNT_ID:row.account_id};
 }
 export async function credentialStatus(db,env){
  const row=await stored(db);
