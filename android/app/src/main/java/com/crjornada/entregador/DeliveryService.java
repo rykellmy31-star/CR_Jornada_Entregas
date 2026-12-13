@@ -16,9 +16,9 @@ public class DeliveryService extends Service {
  final Runnable visibilityLoop=new Runnable(){public void run(){if(stopped)return;if((appVisible||permissionInProgress||(bubble!=null&&bubble.isDismissed()))&&display!=null)display.hide();boolean local=appVisible&&!permissionInProgress;boolean needs=local||(known&&online)||SystemClock.elapsedRealtime()<activeUntil;if(needs!=tracking)gps(needs);else if(tracking)maintainGps();if(tracking&&display!=null)display.refreshRoute();refreshBubble();main.postDelayed(this,1500);}};
  final Handler main=new Handler(Looper.getMainLooper());
  final ScheduledExecutorService worker=Executors.newSingleThreadScheduledExecutor();
- final ExecutorService routes=Executors.newSingleThreadExecutor(); final ExecutorService events=Executors.newSingleThreadExecutor(); final java.util.concurrent.atomic.AtomicBoolean eventQueued=new java.util.concurrent.atomic.AtomicBoolean();
+ final ExecutorService actions=Executors.newSingleThreadExecutor(); final java.util.concurrent.atomic.AtomicBoolean actionBusy=new java.util.concurrent.atomic.AtomicBoolean(); final ExecutorService routes=Executors.newSingleThreadExecutor(); final ExecutorService events=Executors.newSingleThreadExecutor(); final java.util.concurrent.atomic.AtomicBoolean eventQueued=new java.util.concurrent.atomic.AtomicBoolean();
  void requestRefresh(){if(stopped||!running||!eventQueued.compareAndSet(false,true))return;try{worker.execute(()->{try{refresh();}finally{eventQueued.set(false);}});}catch(Exception e){eventQueued.set(false);}}
- void listen(){String cursor="";while(!stopped){try{JSONObject signal=req("/api/courier/events?cursor="+java.net.URLEncoder.encode(cursor,"UTF-8"),"GET",null);String version=signal.optString("version");if(!version.isEmpty()&&!version.equals(cursor)){cursor=version;requestRefresh();}else if(version.isEmpty())Thread.sleep(5000);}catch(SecurityException e){main.post(this::stopSelf);return;}catch(Exception e){try{Thread.sleep(5000);}catch(InterruptedException end){return;}}}}
+ void listen(){String cursor="";while(!stopped){try{JSONObject signal=req("/api/courier/events?cursor="+java.net.URLEncoder.encode(cursor,"UTF-8"),"GET",null);String version=signal.optString("version");if(!version.isEmpty()&&!version.equals(cursor)){cursor=version;MainActivity.refreshVisible();requestRefresh();}else if(version.isEmpty())Thread.sleep(5000);}catch(SecurityException e){main.post(this::stopSelf);return;}catch(Exception e){try{Thread.sleep(5000);}catch(InterruptedException end){return;}}}}
  volatile String token=""; volatile boolean routePending; String routeKey=""; long routeAt; JSONObject routeInfo;  volatile Location latest; volatile boolean stopped; boolean tracking;
  Location sent; long sentAt; volatile long activeUntil; PowerManager.WakeLock deliveryWake; LocationManager lm; NotificationManager nm; OfferDisplay display;
  LocationListener listener=new LocationListener(){public void onLocationChanged(Location l){receiveFix(l);}public void onProviderEnabled(String s){gpsRetryAt=0;}public void onProviderDisabled(String s){gpsRetryAt=0;}public void onStatusChanged(String s,int i,Bundle b){}};
@@ -34,13 +34,13 @@ public class DeliveryService extends Service {
  JSONObject req(String p,String m,JSONObject b)throws Exception{return Api.request(token,p,m,b);}
  void updateWake(boolean active){if(deliveryWake==null)return;try{if(active)deliveryWake.acquire(120000L);else if(deliveryWake.isHeld())deliveryWake.release();}catch(RuntimeException ignored){}}
  void cycle(){if(stopped)return;int delay=refresh();if(!stopped)try{worker.schedule(this::cycle,delay,TimeUnit.SECONDS);}catch(Exception ignored){}}
- int refresh(){if(stopped)return 45;int delay=20;try{JSONObject state=req("/api/courier/native-state","GET",null);boolean online=state.optBoolean("available"),active=state.optInt("active_count")>0; JSONObject prefs=state.optJSONObject("native_config");if(prefs!=null)config=new RemoteConfig(prefs);
+ int refresh(){if(stopped)return 45;int delay=8;try{JSONObject state=req("/api/courier/native-state","GET",null);boolean online=state.optBoolean("available"),active=state.optInt("active_count")>0; JSONObject prefs=state.optJSONObject("native_config");if(prefs!=null)config=new RemoteConfig(prefs);
  activeUntil=active?SystemClock.elapsedRealtime()+120000L:0;updateWake(active);
  if(!online&&!active)delay=45;
  main.post(()->{this.online=online;known=true;gps(online||active||appVisible);nm.notify(1,ongoing(active?"Localização durante a entrega":online?"Online — aguardando entregas":"Offline — sem receber ofertas"));refreshBubble();});
  if(active){delay=Math.max(5,Math.min(10,config.moving));Location l=latest;long now=SystemClock.elapsedRealtime();if(fresh(l,45000)&&(sent==null||now-sentAt>=config.stopped*1000L||(now-sentAt>=config.moving*1000L&&sent.distanceTo(l)>=15))){req("/api/courier/location","POST",new JSONObject().put("lat",l.getLatitude()).put("lng",l.getLongitude()).put("accuracy",l.getAccuracy()));sent=l;sentAt=now;}}
  else if(sent!=null){req("/api/courier/location","DELETE",null);sent=null;}
- JSONArray offers=online&&state.optBoolean("alerts",true)?req("/api/courier/native-offers","GET",null).optJSONArray("offers"):null;main.post(()->{display.show(offers);refreshBubble();});
+ JSONArray offers=online&&state.optBoolean("alerts",true)?req("/api/courier/native-offers","GET",null).optJSONArray("offers"):null;main.post(()->{if(!actionBusy.get())display.show(offers);refreshBubble();});
  }catch(SecurityException e){main.post(this::stopSelf);return 45;}catch(Exception e){final boolean keep=SystemClock.elapsedRealtime()<activeUntil;if(!keep)updateWake(false);else delay=5;main.post(()->{display.clear();if(!keep&&!appVisible)gps(false);known=false;refreshBubble();});}return delay;}
  void gps(boolean on){
   on=on&&!stopped;
@@ -80,7 +80,15 @@ public class DeliveryService extends Service {
   if(key.equals(attemptKey)&&now-routeAttemptAt<5000)return;routeAttemptAt=now;attemptKey=key;routePending=true;
   try{routes.execute(()->{JSONObject result=null;try{result=req("/api/courier/deliveries/"+offer.optLong("id")+"/route-preview","POST",pos);}catch(Exception ignored){}final JSONObject r=result;main.post(()->{routePending=false;if(stopped)return;routeKey=key;routeAt=SystemClock.elapsedRealtime();routeInfo=r;routePosition=pos;display.routeDetails(key,r);if(!samePosition(pos,position())&&display!=null)display.refreshRoute();});});}catch(Exception e){routePending=false;}
  }
- void decline(JSONObject offer){try{worker.execute(()->{try{req("/api/courier/deliveries/"+offer.optLong("id")+"/decline","POST",new JSONObject());main.post(()->{display.clear();Toast.makeText(this,"Oferta recusada",1).show();});}catch(Exception e){main.post(()->{display.clear();Toast.makeText(this,"Oferta indisponível ou alterada",1).show();});}requestRefresh();});}catch(Exception ignored){}}
- void accept(JSONObject d){try{worker.execute(()->{try{req("/api/courier/deliveries/"+d.optLong("id")+"/accept","POST",new JSONObject().put("expected_pay",d.optDouble("courier_pay",0)));main.post(()->{display.clear();Toast.makeText(this,"Entrega aceita",1).show();});}catch(Exception e){main.post(()->{display.clear();Toast.makeText(this,"Oferta indisponível ou alterada",1).show();});}});}catch(Exception ignored){}}
- public void onDestroy(){stopped=true;running=false;updateWake(false);gps(false);display.clear();main.removeCallbacks(visibilityLoop);if(bubble!=null)bubble.hide();if(instance==this)instance=null;worker.shutdownNow();events.shutdownNow();routes.shutdownNow();super.onDestroy();}
+ void decline(JSONObject offer){performAction(offer,false);}
+ void accept(JSONObject offer){performAction(offer,true);}
+ void performAction(JSONObject offer,boolean accept){
+  if(stopped||!actionBusy.compareAndSet(false,true))return;
+  final String key=offer.optLong("id")+":"+offer.optDouble("courier_pay");display.dismissed=key;display.clear();
+  Toast.makeText(this,accept?"Confirmando aceite…":"Recusando oferta…",Toast.LENGTH_SHORT).show();
+  try{actions.execute(()->{boolean ok=false;try{JSONObject body=accept?new JSONObject().put("expected_pay",offer.optDouble("courier_pay",0)):new JSONObject();req("/api/courier/deliveries/"+offer.optLong("id")+(accept?"/accept":"/decline"),"POST",body);ok=true;}catch(Exception ignored){}
+   final boolean success=ok;main.post(()->{actionBusy.set(false);if(stopped)return;if(!success)display.dismissed="";display.clear();Toast.makeText(this,success?(accept?"Entrega aceita":"Oferta recusada"):"Não foi possível confirmar. Atualizando ofertas…",Toast.LENGTH_SHORT).show();MainActivity.refreshVisible();if(success&&accept)try{launch().send();}catch(Exception ignored){}requestRefresh();});
+  });}catch(Exception e){actionBusy.set(false);display.dismissed="";requestRefresh();}
+ }
+ public void onDestroy(){stopped=true;running=false;updateWake(false);gps(false);display.clear();main.removeCallbacks(visibilityLoop);if(bubble!=null)bubble.hide();if(instance==this)instance=null;worker.shutdownNow();events.shutdownNow();routes.shutdownNow();actions.shutdownNow();super.onDestroy();}
 }
