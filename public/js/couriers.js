@@ -1,7 +1,7 @@
-import {managedChargeMarkup,bindManagedCharges} from './courier-wallet.js?v=2.4.69';
-import {courierPurchaseButton,bindCourierShopping,bindShoppingPayment} from './shopping.js?v=2.4.69';
-import {mountCourierMap,updateCourierMap,updateCourierExtras,setCourierAvailability} from './courier-map.js?v=2.4.69';
-import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
+import {managedChargeMarkup,bindManagedCharges} from './courier-wallet.js?v=2.4.70';
+import {courierPurchaseButton,bindCourierShopping,bindShoppingPayment} from './shopping.js?v=2.4.70';
+import {mountCourierMap,updateCourierMap,updateCourierExtras,setCourierAvailability} from './courier-map.js?v=2.4.70';
+import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.70';
 import {api,esc,toast,state,money,modal,closeModal,confirmDialog,emptyState,statusBadge,playChime} from './core.js';
 import {enablePushNotifications,disablePushNotifications,getPushState,isIosWithoutInstall} from './push-client.js';
 let busy=false;export const isBusy=()=>busy;
@@ -159,6 +159,22 @@ async function confirmStop(d,status,refresh){
  r.querySelector('#stop-cancel').onclick=closeModal;r.querySelector('#stop-skip').onclick=()=>submit(false);const yes=r.querySelector('#stop-learn');if(yes)yes.onclick=()=>submit(true);
 }
 
+function flowTitle(d){return d.status==='ENTREGA_ACEITA'?(d.flow_stage==='PICKUP'?(d.purchase?'Realizando a compra':'Você chegou à coleta'):(d.purchase?'Siga para o estabelecimento':'Siga para a coleta')):d.status==='PEDIDO_COLETADO'?'Coleta concluída':d.flow_stage==='DESTINATION'?'Você chegou ao destino':'Siga para o destino'}
+function guidedCard(d){
+ const pickup=d.status==='ENTREGA_ACEITA',arrived=d.flow_stage===(pickup?'PICKUP':'DESTINATION'),kind=d.purchase?'Modo Compra':d.private_pickup?'Entrega particular':'Entrega de estabelecimento';
+ const address=pickup?(d.pickup_preview||[d.pharmacy_street,d.pharmacy_number].filter(Boolean).join(' ')):(d.dropoff_preview||[d.street,d.address_number,d.neighborhood].filter(Boolean).join(' '));
+ const contact=pickup?(d.purchase?.store?.name||d.private_pickup?.pickup_contact||d.pharmacy_name):d.customer_name;
+ const coords=pickup?[d.origin_lat,d.origin_lng]:[d.dest_lat,d.dest_lng],chat=chatButton(d).replace('Conversar ','Conversar com cliente ');
+ const btn=(label,attrs)=>'<button type="button" class="btn btn-accent cr-flow-main" '+attrs+'>'+label+'</button>';
+ let action='';
+ if(pickup&&!arrived)action=btn('Cheguei ao local','data-arrive="'+d.id+'" data-arrival-stage="PICKUP"');
+ else if(pickup&&d.purchase)action=courierPurchaseButton(d);
+ else if(pickup)action=btn('Confirmar coleta','data-status="'+d.id+'" data-next="PEDIDO_COLETADO"');
+ else if(d.status==='PEDIDO_COLETADO')action=btn('Iniciar entrega','data-status="'+d.id+'" data-next="SAIU_PARA_ENTREGA"');
+ else if(!arrived)action=btn('Cheguei ao destino','data-arrive="'+d.id+'" data-arrival-stage="DESTINATION"');
+ else{const paid=d.managed_payment?d.managed_charge?.status==='paid':d.purchase?.payment_flow==='COD'?!!d.purchase.payment:true;action=courierPurchaseButton(d)+managedChargeMarkup(d)+btn('Finalizar entrega','data-status="'+d.id+'" data-next="ENTREGUE" '+(paid?'':'disabled'));}
+ return '<article class="cr-flow-card" id="courier-delivery-'+d.id+'"><div class="cr-flow-kicker">'+esc(kind)+' · '+esc(d.order_code)+'</div><h3>'+esc(flowTitle(d))+'</h3><div class="cr-flow-address"><strong>'+esc(contact||'Endereço')+'</strong><p>'+esc(address)+'</p>'+(d.complement&&!pickup?'<p>'+esc(d.complement)+'</p>':'')+mapLink(coords[0],coords[1],address,'Abrir navegação')+'</div><div class="cr-flow-trip"><span>Seu ganho <strong>'+money(d.courier_pay)+'</strong></span><span data-active-route="'+d.id+'">Calculando trajeto…</span></div>'+(!pickup&&arrived?'<p>Pagamento: '+esc(paymentLabel(d.payment_method))+' · '+money(d.purchase?.total_cents!=null?d.purchase.total_cents/100:d.private_pickup?d.private_delivery_fee:d.merchandise_value)+'</p>':'')+chat+action+(pickup?'<button type="button" class="btn btn-outline btn-sm cr-flow-abandon" data-abandon="'+d.id+'">Abandonar corrida</button>':'')+'</article>';
+}
 async function courier(c){
  const seq=(courierReads.get(c)||0)+1;courierReads.set(c,seq);
  const shell=mountCourierMap(c);refreshExtras(c,shell);
@@ -170,8 +186,14 @@ async function courier(c){
  const activeDeliveries=data.deliveries.filter(d=>next[d.status]);
  if(!c.isConnected||!shell.isConnected)return;
  updateCourierMap(shell,{online,active:activeDeliveries,offers:data.offers,previewCache});
- const cards=(activeDeliveries.length?'<h3>Corridas em andamento</h3>'+activeDeliveries.map(d=>'<div class="card" id="courier-delivery-'+d.id+'"><div class="card-body"><strong>'+esc(d.order_code)+' • '+esc(d.pharmacy_name)+'</strong><p>'+esc(d.status)+' • '+money(d.courier_pay)+'</p>'+(next[d.status]?routePreview(d.pickup_preview||[d.pharmacy_street,d.pharmacy_number].filter(Boolean).join(' '),d.dropoff_preview||[d.street,d.address_number,d.neighborhood].filter(Boolean).join(' '))+(d.private_pickup?'<p>'+esc(d.private_pickup.pickup_contact)+(d.private_pickup.pickup_phone?' • '+esc(d.private_pickup.pickup_phone):'')+'</p>'+(d.private_pickup.pickup_phone?'<a class="btn btn-outline btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+encodeURIComponent(d.private_pickup.pickup_phone)+'">WhatsApp da coleta</a>':'')+'<p>'+d.private_pickup.package_count+' pacote(s)'+(d.private_pickup.weight_kg>0?' • '+d.private_pickup.weight_kg+' kg':'')+(d.private_pickup.package_description?' • '+esc(d.private_pickup.package_description):'')+'</p>':'')+mapLink(d.origin_lat,d.origin_lng,d.pickup_preview,'Mapa da coleta')+'<p>Cliente: '+esc(d.customer_name)+' • '+esc(d.customer_phone)+'</p>'+(d.private_pickup&&d.customer_phone?'<a class="btn btn-outline btn-sm" target="_blank" rel="noopener noreferrer" href="https://wa.me/'+encodeURIComponent(d.customer_phone)+'">WhatsApp da entrega</a>':'')+(d.complement||d.reference_point?'<p>Complemento: '+esc([d.complement,d.reference_point].filter(Boolean).join(' · '))+'</p>':'')+'<p>Pagamento: '+esc(paymentLabel(d.payment_method))+' • '+money(d.purchase?.payment_flow==='COD'?d.purchase.total_cents/100:d.private_pickup?d.private_delivery_fee:d.merchandise_value)+' • Troco '+money(d.change_needed)+'</p>'+mapLink(d.dest_lat,d.dest_lng,d.dropoff_preview,'Mapa da entrega')+chatButton(d)+courierPurchaseButton(d)+managedChargeMarkup(d)+'<button class="btn btn-accent" data-status="'+d.id+'" data-next="'+next[d.status][0]+'">'+next[d.status][1]+'</button>'+(d.status==='ENTREGA_ACEITA'?'<button class="btn btn-danger btn-sm" style="margin-top:10px;width:100%" data-abandon="'+d.id+'">Abandonar corrida</button>':''):'')+'</div></div>').join(''):'')+(data.offers.length?'<h3>Novas corridas</h3>'+data.offers.map(d=>offerCard(d,me)).join(''):'');
- const sheet=shell.querySelector('#cr-courier-cards');if(sheet.dataset.cards!==cards){const scroll=sheet.scrollTop;sheet.innerHTML=cards;sheet.dataset.cards=cards;sheet.scrollTop=scroll;}
+ const cards=(activeDeliveries.length?activeDeliveries.map(d=>guidedCard(d)).join(''):'')+(data.offers.length&&!activeDeliveries.length?'<h3>Novas corridas</h3>'+data.offers.map(d=>offerCard(d,me)).join(''):'');
+ const sheet=shell.querySelector('#cr-courier-cards');
+ const buying=activeDeliveries.some(d=>d.status==='ENTREGA_ACEITA'&&d.purchase&&d.flow_stage==='PICKUP');
+ shell.classList.toggle('cr-flow-active',activeDeliveries.length>0);shell.classList.toggle('cr-flow-buying',buying);
+ if(sheet.dataset.cards!==cards){const scroll=sheet.scrollTop;const kept=[...sheet.querySelectorAll('[data-flow-shopping]')];sheet.innerHTML=cards;for(const old of kept){const fresh=sheet.querySelector('[data-flow-shopping="'+old.dataset.flowShopping+'"]');if(fresh)fresh.replaceWith(old)}sheet.dataset.cards=cards;sheet.scrollTop=scroll;}
+ const first=activeDeliveries[0];const banner=shell.querySelector('#cr-flow-heading');if(banner){banner.hidden=!first;banner.textContent=first?flowTitle(first):'';}
+ c.querySelectorAll('[data-arrive]').forEach(b=>b.onclick=()=>act(()=>api('/api/courier/deliveries/'+b.dataset.arrive+'/arrival',{method:'POST',body:{stage:b.dataset.arrivalStage}}),refresh,b));
+
 
  bindChat(c,id=>'/api/courier/deliveries/'+id+'/chat',{},'courier');notifyChat(data.deliveries,'courier');
  c.querySelector('#c-available').onclick=async()=>{if(busy)return;busy=true;courierReads.set(c,(courierReads.get(c)||0)+1);setCourierAvailability(shell,online,true);let confirmed=online;try{const result=await api('/api/courier/availability',{method:'PUT',body:{available:!online}});confirmed=result.available===true;window.__crjNativeOnline=confirmed;setCourierAvailability(shell,confirmed,false);toast(confirmed?'Você está online.':'Você está offline.');}catch(e){toast(e.message,'error');setCourierAvailability(shell,null,false);}finally{try{await refresh()}catch(e){setCourierAvailability(shell,null,false);toast('Não foi possível confirmar a disponibilidade. Atualize a tela.','error')}busy=false;}};

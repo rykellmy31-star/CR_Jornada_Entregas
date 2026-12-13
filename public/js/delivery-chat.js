@@ -4,9 +4,10 @@ export function bindChat(root,endpoint,extra={},side='client'){root.querySelecto
 const seen=new Map();
 export function notifyChat(orders,side){for(const d of orders){if(!d.chat)continue;const k=side+':'+d.id,n=Number(d.chat.unread||0);if(n>(seen.get(k)||0)&&!document.querySelector('#cr-chat-form')){toast('Nova mensagem na entrega '+d.order_code);try{playChime(1)}catch{}}seen.set(k,n);}}
 function nonce(){return typeof crypto.randomUUID==='function'?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')}
-function openChat(endpoint,extra,side){
+export function openChat(endpoint,extra={},side='client',initialText=''){
  const r=modal({title:'Chat da entrega',body:'<p class="form-hint">Converse sobre a entrega. O chat encerra após a conclusão ou cancelamento.</p><div id="cr-chat-messages" class="cr-chat-messages" role="log" aria-live="polite">Carregando…</div><p class="form-hint" id="cr-chat-status">Conectando…</p><form id="cr-chat-form" class="cr-chat-form"><textarea class="form-input" id="cr-chat-text" maxlength="500" rows="2" placeholder="Digite sua mensagem"></textarea><button class="btn btn-outline" id="cr-chat-mic" type="button" aria-label="Gravar áudio">🎙️</button><button class="btn btn-accent" type="submit">Enviar</button></form><div id="cr-audio-draft" hidden></div>'});
  const form=r.querySelector('#cr-chat-form'),input=r.querySelector('#cr-chat-text'),list=r.querySelector('#cr-chat-messages'),status=r.querySelector('#cr-chat-status'),btn=form.querySelector('[type=submit]'),mic=r.querySelector('#cr-chat-mic'),draft=r.querySelector('#cr-audio-draft');
+ if(initialText)input.value=initialText.slice(0,500);
  let pending=false,timer=null,closed=false,queued=null,sendNonce=null,sendText='',rec=null,stream=null,recordTimer=null,recordStart=0,recordEpoch=0,preview=null,previewUrl=null,previewNonce=null,previewDuration=0,asking=false,recordDiscard=false;
  const urls=new Set(),items=new Map();
  const clock=ms=>Math.floor(ms/60000)+':'+String(Math.floor(ms/1000)%60).padStart(2,'0');
