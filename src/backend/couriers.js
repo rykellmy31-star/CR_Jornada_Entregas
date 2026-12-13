@@ -1,3 +1,4 @@
+import {courierHistory} from './courier-history.js';
 import {arrive,flowStages} from './courier-flow.js';
 import {courierWalletEnabled,managedCharges,managedPayment,managedPaid} from './courier-wallet.js';
 import {shoppingByDeliveries,courierShoppingUpdate,shoppingCanCollect,shoppingCanDeliver,courierShoppingPayment} from './shopping.js';
@@ -178,7 +179,7 @@ async function nativeConfig(db){
  try{return nativePreferences(JSON.parse(row?.config_json||'{}'))}catch{return {...NATIVE_DEFAULTS}}
 }
 
-export async function route(db,{path,method,body,user,origin,live=false}){
+export async function route(db,{path,method,body,user,origin,live=false,params}){
  if(path==='/api/admin/couriers/native-config'){
   if(user.role!=='admin')return err('Acesso negado.',403);
   if(method==='GET')return ok({config:await nativeConfig(db),defaults:NATIVE_DEFAULTS});
@@ -257,6 +258,7 @@ export async function route(db,{path,method,body,user,origin,live=false}){
  }
  if(user.role!=='courier')return err('Acesso negado.',403);
  const uid=user.id;
+ if(path==='/api/courier/history'&&method==='GET')return courierHistory(db,uid,params);
  const arrival=path.match(/^\/api\/courier\/deliveries\/(\d+)\/arrival$/);
  if(arrival&&method==='POST')return arrive(db,Number(arrival[1]),uid,body?.stage);
  const chat=path.match(/^\/api\/courier\/deliveries\/(\d+)\/chat$/);
