@@ -20,12 +20,12 @@ set +x
 if [[ -n "${CRJ_KEYSTORE_B64:-}" && -n "${CRJ_KEYSTORE_PASSWORD:-}" ]]; then
  printf '%s' "$CRJ_KEYSTORE_B64" | base64 -d > out/release.jks
  chmod 600 out/release.jks
- "$BT/apksigner" sign --ks out/release.jks --ks-key-alias crjornada --ks-pass env:CRJ_KEYSTORE_PASSWORD --key-pass env:CRJ_KEYSTORE_PASSWORD --out out/CR-Jornada-Entregador.apk out/aligned.apk
+ "$BT/apksigner" sign --ks out/release.jks --ks-key-alias crjornada --ks-pass env:CRJ_KEYSTORE_PASSWORD --key-pass env:CRJ_KEYSTORE_PASSWORD --out out/CR-Jornada-Motorista.apk out/aligned.apk
  rm -f out/release.jks
- python3 -c 'import hashlib,json; p="out/CR-Jornada-Entregador.apk"; print(json.dumps(dict(package="com.crjornada.entregador",version_code=int(open("version-code.txt").read().strip()),version_name=open("version-name.txt").read().strip(),sha256=hashlib.sha256(open(p,"rb").read()).hexdigest())))' > out/android-update.json
+ python3 -c 'import hashlib,json; p="out/CR-Jornada-Motorista.apk"; print(json.dumps(dict(package="com.crjornada.entregador",version_code=int(open("version-code.txt").read().strip()),version_name=open("version-name.txt").read().strip(),sha256=hashlib.sha256(open(p,"rb").read()).hexdigest())))' > out/android-update.json
 else
  keytool -genkeypair -keystore out/pilot.jks -storepass android -keypass android -alias pilot -dname "CN=CR Jornada Android Pilot" -keyalg RSA -keysize 2048 -validity 3650
- "$BT/apksigner" sign --ks out/pilot.jks --ks-pass pass:android --key-pass pass:android --out out/CR-Jornada-Entregador.apk out/aligned.apk
+ "$BT/apksigner" sign --ks out/pilot.jks --ks-pass pass:android --key-pass pass:android --out out/CR-Jornada-Motorista.apk out/aligned.apk
  rm -f out/pilot.jks
 fi
-"$BT/apksigner" verify --verbose out/CR-Jornada-Entregador.apk
+"$BT/apksigner" verify --verbose out/CR-Jornada-Motorista.apk
