@@ -706,3 +706,24 @@ export async function courierApproachRoute(db,lat,lng,toLat,toLng){
  if(cfg.maps_provider==='openrouteservice'||cfg.maps_provider==='openrouteservice_or_osrm'){const r=await fetchOpenRouteServiceRoute(db,cfg,lat,lng,toLat,toLng);if(r||cfg.maps_provider==='openrouteservice')return r;}
  return fetchOsrmRoute(db,cfg,lat,lng,toLat,toLng);
 }
+
+// City-only lookup. Transient, coarse cache separated from operational address records.
+const cityCache=new Map();let cityBusy=false,lastCityCall=0;
+export async function reverseCity(lat,lng){
+ if(![lat,lng].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lng)>180)return null;
+ const key=lat.toFixed(3)+':'+lng.toFixed(3),hit=cityCache.get(key);
+ if(hit&&Date.now()-hit.at<3600000)return hit.value;
+ if(cityBusy||Date.now()-lastCityCall<1100)return null;
+ cityBusy=true;lastCityCall=Date.now();
+ try{
+  await throttleNominatim();
+  const params=new URLSearchParams({format:'jsonv2',lat:lat.toFixed(3),lon:lng.toFixed(3),zoom:'10',addressdetails:'1','accept-language':'pt-BR'});
+  const res=await fetch(NOMINATIM_URL+'/reverse?'+params,{headers:{'User-Agent':USER_AGENT,'Accept-Language':'pt-BR'},signal:AbortSignal.timeout(7000)});
+  if(!res.ok)return null;
+  const d=await res.json(),a=d.address||{},city=a.city||a.town||a.municipality||a.village||'';
+  if(!city||!a.country_code)return null;
+  const value={city,state:a['ISO3166-2-lvl4']||a.state||'',country:a.country_code.toUpperCase()};
+  if(cityCache.size>=512)cityCache.delete(cityCache.keys().next().value);cityCache.set(key,{value,at:Date.now()});
+  return value;
+ }catch{return null;}finally{cityBusy=false;}
+}

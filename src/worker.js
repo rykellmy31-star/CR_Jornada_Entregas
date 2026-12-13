@@ -1,3 +1,4 @@
+import { publicRegion } from './backend/public-region.js';
 // =============================================================================
 // CR JORNADA ENTREGAS — CLOUDFLARE WORKER ENTRYPOINT (D1 + ASSETS + CRON)
 // -----------------------------------------------------------------------------
@@ -43,6 +44,7 @@ export default {
     const url = new URL(request.url);
 
     try {
+      if(url.pathname==='/api/public/region')return withSecurityHeaders(await publicRegion(request,env));
       if(url.pathname==='/api/web-version'&&['GET','HEAD'].includes(request.method)){
         if(!env.ASSETS)return new Response(null,{status:503});
         const asset=await env.ASSETS.fetch(new Request(new URL('/version.json',url),{cache:'no-store'}));
