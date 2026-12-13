@@ -43,6 +43,12 @@ export default {
     const url = new URL(request.url);
 
     try {
+      if(url.pathname==='/api/web-version'&&['GET','HEAD'].includes(request.method)){
+        if(!env.ASSETS)return new Response(null,{status:503});
+        const asset=await env.ASSETS.fetch(new Request(new URL('/version.json',url),{cache:'no-store'}));
+        if(!asset.ok)return new Response(null,{status:503});
+        const v=await asset.json();return withSecurityHeaders(new Response(request.method==='HEAD'?null:JSON.stringify({version:v.version}),{headers:{'Content-Type':'application/json','Cache-Control':'no-store, max-age=0'}}));
+      }
       // 1. API do back-end conectada ao Cloudflare D1 (env.DB)
       if (url.pathname.startsWith('/api/')) {
         const response = await handleApiRequest(request, env);

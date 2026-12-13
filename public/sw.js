@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.71';
+const SW_VERSION = '2.4.72';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,33 +19,33 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.71',
-  '/app.js?v=2.4.71',
-  '/js/performance.js?v=2.4.71',
+  '/styles.css?v=2.4.72',
+  '/app.js?v=2.4.72',
+  '/js/performance.js?v=2.4.72',
   '/js/core.js',
-  '/js/auth.js?v=2.4.71',
-  '/js/portals.js?v=2.4.71',
-  '/js/client-home.js?v=2.4.71',
-  '/js/portals.js?v=2.4.71',
-  '/js/storefront.js?v=2.4.71',
-  '/js/tracking-motion.js?v=2.4.71',
+  '/js/auth.js?v=2.4.72',
+  '/js/portals.js?v=2.4.72',
+  '/js/client-home.js?v=2.4.72',
+  '/js/portals.js?v=2.4.72',
+  '/js/storefront.js?v=2.4.72',
+  '/js/tracking-motion.js?v=2.4.72',
   '/icons/courier-motorcycle-3d.svg',
-  '/js/wallet.js?v=2.4.71',
-  '/js/courier-wallet.js?v=2.4.71',
-  '/js/shopping.js?v=2.4.71',
-  '/js/shop-hours.js?v=2.4.71',
-  '/js/client-addresses.js?v=2.4.71',
-  '/js/feedback.js?v=2.4.71',
-  '/js/feedback-form.js?v=2.4.71',
+  '/js/wallet.js?v=2.4.72',
+  '/js/courier-wallet.js?v=2.4.72',
+  '/js/shopping.js?v=2.4.72',
+  '/js/shop-hours.js?v=2.4.72',
+  '/js/client-addresses.js?v=2.4.72',
+  '/js/feedback.js?v=2.4.72',
+  '/js/feedback-form.js?v=2.4.72',
   '/icons/storefront-hero.svg',
   '/manifest-admin.webmanifest',
   '/manifest-entregador.webmanifest',
   '/manifest-empresa.webmanifest',
-  '/js/private-clients.js?v=2.4.71',
-  '/js/couriers.js?v=2.4.71',
-  '/js/courier-history.js?v=2.4.71',
-  '/js/courier-map.js?v=2.4.71',
-  '/js/delivery-chat.js?v=2.4.71',
+  '/js/private-clients.js?v=2.4.72',
+  '/js/couriers.js?v=2.4.72',
+  '/js/courier-history.js?v=2.4.72',
+  '/js/courier-map.js?v=2.4.72',
+  '/js/delivery-chat.js?v=2.4.72',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -53,16 +53,16 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
-  '/vendor/regional-map/renderer.js?v=2.4.71',
-  '/js/regional-basemap.js?v=2.4.71',
-  '/js/street-names.js?v=2.4.71',
-  '/js/street-overlay.js?v=2.4.71',
-  '/js/local-address.js?v=2.4.71',
-  '/js/address-search.js?v=2.4.71',
+  '/vendor/regional-map/renderer.js?v=2.4.72',
+  '/js/regional-basemap.js?v=2.4.72',
+  '/js/street-names.js?v=2.4.72',
+  '/js/street-overlay.js?v=2.4.72',
+  '/js/local-address.js?v=2.4.72',
+  '/js/address-search.js?v=2.4.72',
   '/maps/cnefe-itanhem.json?v=20240520',
-  '/js/maps-ui.js?v=2.4.71',
-  '/js/admin-streets.js?v=2.4.71',
-  '/js/admin-learned-addresses.js?v=2.4.71',
+  '/js/maps-ui.js?v=2.4.72',
+  '/js/admin-streets.js?v=2.4.72',
+  '/js/admin-learned-addresses.js?v=2.4.72',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];
@@ -106,6 +106,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Release metadata and worker scripts are never served from old caches.
+  if(url.pathname==='/version.json'||url.pathname==='/sw.js'){event.respondWith(fetch(request,{cache:'no-store'}));return;}
   // Dados privados / autenticados nunca são cacheados
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/webhooks/')) {
     return;

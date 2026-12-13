@@ -3,31 +3,31 @@
 // Painel Administrativo do Proprietário + Painel Operacional das Farmácias
 // =============================================================================
 
-import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight,shoppingNavLabel} from './js/performance.js?v=2.4.71';
-const renderAuth=(...args)=>import('./js/auth.js?v=2.4.71').then(m=>m.renderAuth(...args));
-import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.71';
+import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight,shoppingNavLabel} from './js/performance.js?v=2.4.72';
+const renderAuth=(...args)=>import('./js/auth.js?v=2.4.72').then(m=>m.renderAuth(...args));
+import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.72';
 import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR, dateBR } from './js/core.js';
 
-const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.71'));
-const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.71'),ensureMaps);
-const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.71'),ensureMaps);
-const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.71'));
-const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.71'));
-const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.71'));
-const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.71'));
-const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.71'));
-const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.71'));
-const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.71'),ensureQr);
-const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.71'),ensureMaps);
-const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.71'));
-const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.71'));
-const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.71'));
-const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.71'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
-const courierWallet=lazyFeature(()=>import('./js/courier-wallet.js?v=2.4.71'));
-const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.71'));
-const addresses=lazyFeature(()=>import('./js/client-addresses.js?v=2.4.71'));
-const shopping=lazyFeature(()=>import('./js/shopping.js?v=2.4.71'));
-const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.71'));
+const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.72'));
+const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.72'),ensureMaps);
+const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.72'),ensureMaps);
+const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.72'));
+const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.72'));
+const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.72'));
+const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.72'));
+const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.72'));
+const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.72'));
+const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.72'),ensureQr);
+const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.72'),ensureMaps);
+const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.72'));
+const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.72'));
+const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.72'));
+const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.72'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
+const courierWallet=lazyFeature(()=>import('./js/courier-wallet.js?v=2.4.72'));
+const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.72'));
+const addresses=lazyFeature(()=>import('./js/client-addresses.js?v=2.4.72'));
+const shopping=lazyFeature(()=>import('./js/shopping.js?v=2.4.72'));
+const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.72'));
 const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-shopping',label:'Modo Compra',icon:'🛒',module:shopping,hiddenFromNav:true},{id:'private-addresses',label:'Meus endereços',icon:'📍',module:addresses},{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
 const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-wallet',label:'Minha carteira',icon:'💳',module:courierWallet},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
@@ -60,7 +60,7 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.71';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.72';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
 
 const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
@@ -293,7 +293,7 @@ async function logout() {
 let lastAdminChime=0,refreshingRole=false;
 let lastWithdrawalCount=null;
 const refreshNotifications=singleFlight(refreshNotificationBadge);
-window.__crjRefreshCourier=()=>{if(state.user?.role==='courier'&&!document.hidden)void refreshNotifications();};
+window.__crjRefreshCourier=()=>{if(state.user?.role==='courier'&&!document.hidden){void refreshNotifications();void checkWebVersion();}};
 async function refreshNotificationBadge({ alertOnNew = true } = {}) {
   if(['private_client','courier'].includes(state.user?.role)){
    if(state.user.role==='private_client')void refreshShoppingNavigation();
@@ -443,7 +443,7 @@ async function boot() {
     if(tracking||params.get('solicitar')==='1'||params.get('acompanhar')==='1'){
       history.replaceState(null,'','/cliente'+location.search+location.hash);
     }else{
-      const {renderStorefront}=await import('./js/storefront.js?v=2.4.71');
+      const {renderStorefront}=await import('./js/storefront.js?v=2.4.72');
       const root=document.getElementById('app');
       document.title='CR Jornada Entregas — Sua entrega em Itanhém';
       document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1');
@@ -495,56 +495,56 @@ async function boot() {
  * antiga estava controlando a página, recarrega uma única vez para não servir
  * arquivos obsoletos após o deploy.
  */
-let serviceWorkerStarted=false;
-async function registerServiceWorker() {
-  if (serviceWorkerStarted||!('serviceWorker' in navigator)) return;
-  serviceWorkerStarted=true;
-
-  let refreshing = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing) return;
-    refreshing = true;
-    // Só recarrega se já havia um controlador (primeira instalação não recarrega)
-    if (window.__crjHadController) location.reload();
-  });
-
-  window.__crjHadController = Boolean(navigator.serviceWorker.controller);
-
-  navigator.serviceWorker.addEventListener('message', (event) => {
-    if (event.data?.type === 'SW_ACTIVATED' && window.__crjHadController) {
-      toast('Nova versão do aplicativo disponível. Atualizando…', 'success', 4000);
-      setTimeout(() => location.reload(), 1200);
-    }
-  });
-
-  try {
-    const registration = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache:'none' });
-
-    const notifyUpdate = (worker) => {
-      if (!worker) return;
-      toast('Nova versão disponível. Toque para atualizar.', 'success', 12000);
-      worker.postMessage('SKIP_WAITING');
-    };
-
-    if (registration.waiting && navigator.serviceWorker.controller) notifyUpdate(registration.waiting);
-
-    registration.addEventListener('updatefound', () => {
-      const newWorker = registration.installing;
-      if (!newWorker) return;
-      newWorker.addEventListener('statechange', () => {
-        if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-          notifyUpdate(newWorker);
-        }
-      });
-    });
-
-    // Verifica novamente ao voltar ao app e a cada dois minutos.
-    const checkUpdate=()=>registration.update().catch(()=>{});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
-    setInterval(()=>{if(!document.hidden)checkUpdate()},60000);
-  } catch {
-    /* PWA continua funcionando sem service worker */
-  }
+// Independent version probe also works in Android WebViews without ServiceWorker support.
+let serviceWorkerStarted=false,versionProbeStarted=false,versionChecking=false,pendingWebVersion='',versionReloading=false,lastVersionCheck=0;
+const webVersionKey='crj-web-update-attempt';
+const versionValid=v=>typeof v==='string'&&/^\d+\.\d+\.\d+$/.test(v);
+function newerVersion(v){if(!versionValid(v)||!versionValid(LOADED_WEB_VERSION))return false;const a=v.split('.').map(Number),b=LOADED_WEB_VERSION.split('.').map(Number);for(let i=0;i<3;i++){if(a[i]!==b[i])return a[i]>b[i]}return false;}
+function queueWebUpdate(v){if(!newerVersion(v))return;pendingWebVersion=v;void applyWebUpdate();}
+async function applyWebUpdate(){
+ if(!pendingWebVersion||versionReloading||document.hidden||document.querySelector('.modal-backdrop,[data-flow-shopping],#cr-chat-form')||state.user?.role==='courier'&&(couriers.isBusy()||window.__crjNativeActive===true))return;
+ // Before reloading a courier session, verify the active jobs on the server,
+ // including when the driver is viewing history instead of the map.
+ if(state.user?.role==='courier'){
+  if(applyWebUpdate.checking)return;applyWebUpdate.checking=true;
+  try{const d=await api('/api/courier/deliveries?live=1');if(d.deliveries?.length||d.offers?.length)return;}catch{return;}finally{applyWebUpdate.checking=false;}
+  if(document.hidden||state.user?.role!=='courier'||couriers.isBusy()||window.__crjNativeActive===true||document.querySelector('.modal-backdrop,[data-flow-shopping],#cr-chat-form'))return;
+ }
+ // Avoid reload loops if a CDN returns mismatched HTML and version metadata.
+ let last;try{last=JSON.parse(sessionStorage.getItem(webVersionKey)||'null')}catch{}
+ if(last?.version===pendingWebVersion&&Date.now()-last.at<90000)return;
+ versionReloading=true;
+ try{sessionStorage.setItem(webVersionKey,JSON.stringify({version:pendingWebVersion,at:Date.now()}))}catch{}
+ toast('Atualizando o sistema automaticamente…','success',1500);
+ const url=new URL(location.href);url.searchParams.set('_crjv',pendingWebVersion+'-'+Date.now());location.replace(url.href);
+}
+async function checkWebVersion(force=false){
+ if(document.hidden||versionChecking||versionReloading||(!force&&Date.now()-lastVersionCheck<12000))return;
+ versionChecking=true;lastVersionCheck=Date.now();
+ try{const response=await fetch('/api/web-version?check='+Date.now(),{cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(8000)});if(response.ok){const data=await response.json();if(newerVersion(data.version))queueWebUpdate(data.version);}}catch{}finally{versionChecking=false;}
+ if(pendingWebVersion)void applyWebUpdate();
+}
+function startVersionProbe(){
+ if(versionProbeStarted)return;versionProbeStarted=true;
+ void checkWebVersion(true);setInterval(()=>{void checkWebVersion()},15000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)void checkWebVersion(true)});
+ window.addEventListener('focus',()=>void checkWebVersion(true));window.addEventListener('online',()=>void checkWebVersion(true));
+ // Strip the reload nonce once the current release has loaded; preserve deep links.
+ const url=new URL(location.href);if(url.searchParams.has('_crjv')){url.searchParams.delete('_crjv');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}
+}
+async function registerServiceWorker(){
+ if(serviceWorkerStarted||!('serviceWorker' in navigator))return;serviceWorkerStarted=true;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>void checkWebVersion(true));
+ navigator.serviceWorker.addEventListener('message',e=>{if(e.data?.type==='SW_ACTIVATED')queueWebUpdate(e.data.version)});
+ try{
+  const registration=await navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'});
+  const activate=worker=>worker?.postMessage('SKIP_WAITING');
+  if(registration.waiting)activate(registration.waiting);
+  registration.addEventListener('updatefound',()=>{const worker=registration.installing;worker?.addEventListener('statechange',()=>{if(worker.state==='installed')activate(worker)})});
+  const check=()=>registration.update().catch(()=>{});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+  setInterval(()=>{if(!document.hidden)check()},30000);
+ }catch{}
 }
 
 async function start() {
@@ -584,6 +584,7 @@ async function start() {
 }
 
 boot();
+startVersionProbe();
 void registerServiceWorker();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.user){void refreshNotifications();void refreshShoppingNavigation({force:true});}});
 window.addEventListener('focus',()=>{void refreshShoppingNavigation({force:true})});

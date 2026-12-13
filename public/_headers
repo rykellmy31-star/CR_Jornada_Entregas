@@ -1,0 +1,6 @@
+/sw.js
+  Cache-Control: no-store, max-age=0
+/version.json
+  Cache-Control: no-store, max-age=0
+/index.html
+  Cache-Control: no-cache, max-age=0, must-revalidate
