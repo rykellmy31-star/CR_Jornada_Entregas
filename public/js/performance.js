@@ -26,9 +26,9 @@ export function ensureMaps(){
  if(!maps)maps=(async()=>{
   // Leaflet must execute before the regional renderer and map overlays.
   await script('/vendor/leaflet/leaflet.js');
-  await script('/vendor/regional-map/renderer.js?v=2.4.68');
-  await Promise.all([script('/js/street-overlay.js?v=2.4.68'),script('/js/street-names.js?v=2.4.68')]);
-  await script('/js/regional-basemap.js?v=2.4.68');
+  await script('/vendor/regional-map/renderer.js?v=2.4.69');
+  await Promise.all([script('/js/street-overlay.js?v=2.4.69'),script('/js/street-names.js?v=2.4.69')]);
+  await script('/js/regional-basemap.js?v=2.4.69');
   if(!window.L||!window.crjAddBasemap)throw Error('Mapa indisponível. Tente novamente.');
  })().catch(e=>{maps=null;throw e});
  return maps;

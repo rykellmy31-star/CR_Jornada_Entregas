@@ -177,7 +177,7 @@ async function nativeConfig(db){
  try{return nativePreferences(JSON.parse(row?.config_json||'{}'))}catch{return {...NATIVE_DEFAULTS}}
 }
 
-export async function route(db,{path,method,body,user,origin}){
+export async function route(db,{path,method,body,user,origin,live=false}){
  if(path==='/api/admin/couriers/native-config'){
   if(user.role!=='admin')return err('Acesso negado.',403);
   if(method==='GET')return ok({config:await nativeConfig(db),defaults:NATIVE_DEFAULTS});
@@ -318,9 +318,11 @@ export async function route(db,{path,method,body,user,origin}){
   const offers=await all(db,"SELECT d.id,d.order_code,d.neighborhood,d.payment_method,d.billed_distance_km,d.outbound_distance_meters,d.routing_provider,p.trade_name AS pharmacy_name,"+preview+",trim(coalesce(d.street,'')||' '||coalesce(d.address_number,'')||CASE WHEN coalesce(d.neighborhood,'')<>'' THEN ' - '||d.neighborhood ELSE '' END) AS dropoff_preview,"+pay+" AS courier_pay,"+meta+","+(hasPrivate?"CASE WHEN "+privateExists+" THEN d.final_delivery_fee ELSE NULL END":"NULL")+" AS customer_total,(SELECT CASE WHEN k.state='PENDING' AND (k.expires_at<=datetime('now') OR k.base_total<>round(d.final_delivery_fee,2) OR k.base_pay<>round(("+pay+"),2)) THEN 'EXPIRED' ELSE k.state END FROM courier_counteroffers k WHERE k.delivery_id=d.id AND k.courier_user_id=c.user_id) AS counter_state,o.expires_at FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id JOIN couriers c ON c.user_id=o.courier_user_id WHERE o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status=? AND d.courier_user_id IS NULL AND c.available=1 AND "+scopeEligible,uid,P);
   const offerPurchases=await shoppingByDeliveries(db,offers.map(d=>d.id));for(const d of offers){const p=offerPurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}}
   if(path==='/api/courier/native-offers')return ok({offers:offers.filter(o=>o.counter_state!=='PENDING')});
-  const deliveries=await all(db,"SELECT d.id,d.order_code,d.final_delivery_fee,d.status,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.complement,d.reference_point,d.payment_method,d.merchandise_value,d.change_needed,d.origin_lat,d.origin_lng,d.dest_lat,d.dest_lng,d.courier_pay,p.trade_name AS pharmacy_name,p.street AS pharmacy_street,p.address_number AS pharmacy_number,"+preview+",trim(coalesce(d.street,'')||' '||coalesce(d.address_number,'')||CASE WHEN coalesce(d.neighborhood,'')<>'' THEN ' - '||d.neighborhood ELSE '' END) AS dropoff_preview FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.courier_user_id=? ORDER BY CASE WHEN d.status IN "+active+" THEN 0 ELSE 1 END,d.id DESC LIMIT 100",uid);
-  if(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'")){
-   for(const d of deliveries){const p=await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',d.id);if(p){d.private_pickup=p;d.pharmacy_street=p.pickup_address;d.pharmacy_number='';d.private_delivery_fee=d.final_delivery_fee;}}
+  const deliveries=await all(db,"SELECT d.id,d.order_code,d.final_delivery_fee,d.status,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.complement,d.reference_point,d.payment_method,d.merchandise_value,d.change_needed,d.origin_lat,d.origin_lng,d.dest_lat,d.dest_lng,d.courier_pay,p.trade_name AS pharmacy_name,p.street AS pharmacy_street,p.address_number AS pharmacy_number,"+preview+",trim(coalesce(d.street,'')||' '||coalesce(d.address_number,'')||CASE WHEN coalesce(d.neighborhood,'')<>'' THEN ' - '||d.neighborhood ELSE '' END) AS dropoff_preview FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.courier_user_id=?"+(live?" AND d.status IN "+active:"")+" ORDER BY CASE WHEN d.status IN "+active+" THEN 0 ELSE 1 END,d.id DESC LIMIT 100",uid);
+  if(hasPrivate&&deliveries.length){
+   const pickups=await all(db,'SELECT delivery_id,pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id IN ('+deliveries.map(()=>'?').join(',')+')',...deliveries.map(d=>d.id));
+   const byDelivery=new Map(pickups.map(({delivery_id,...pickup})=>[delivery_id,pickup]));
+   for(const d of deliveries){const p=byDelivery.get(d.id);if(p){d.private_pickup=p;d.pharmacy_street=p.pickup_address;d.pharmacy_number='';d.private_delivery_fee=d.final_delivery_fee;}}
   }
   const activePurchases=await shoppingByDeliveries(db,deliveries.map(d=>d.id),{courier:true});
   const managed=await courierWalletEnabled(db),charges=await managedCharges(db,deliveries.map(d=>d.id));

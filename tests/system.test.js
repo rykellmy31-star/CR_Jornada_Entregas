@@ -2669,6 +2669,8 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  const paid=await call('POST',route+'/shopping/payment',{method:'DINHEIRO',amount_cents:11725,confirmed:true},mt);assert.equal(paid.status,200);assert.equal(paid.data.payment.method,'DINHEIRO');
  assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,200);
  assert.equal((await call('GET',base+'/orders',undefined,ct)).data.orders[0].payment.amount_cents,11725);
+ assert.ok((await call('GET','/api/courier/deliveries',undefined,mt)).data.deliveries.some(d=>d.id===did&&d.status==='ENTREGUE'));
+ assert.ok(!(await call('GET','/api/courier/deliveries?live=1',undefined,mt)).data.deliveries.some(d=>d.id===did));
  assert.equal((await call('PUT',admin+'/settings',{...cfg,enabled:false},at)).status,200);
  assert.equal((await call('GET',base+'/availability',undefined,ct)).data.has_orders,true);
  assert.deepEqual((await call('GET','/api/auth/me?portal=cliente',undefined,ct)).data.user.shopping_navigation,{enabled:false,has_orders:true});
