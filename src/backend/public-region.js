@@ -1,3 +1,4 @@
+import {recordAccess,refineAccess} from './storefront-accesses.js';
 import {reverseCity} from './maps.js';
 const norm=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
 const clean=v=>String(v||'').trim().slice(0,100);
@@ -19,7 +20,7 @@ const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Cont
 export async function publicRegion(request,env={}){
  if(request.method==='GET'){
   const cf=request.cf||{};
-  return json(assessRegion({city:cf.city,state:cf.regionCode||cf.region,country:cf.country,source:'network'},env));
+  const region=assessRegion({city:cf.city,state:cf.regionCode||cf.region,country:cf.country,source:'network'},env);let visit_id=null;if(new URL(request.url).searchParams.get('visit')==='1')try{visit_id=await recordAccess(env.DB,request,region)}catch{}return json({...region,visit_id});
  }
  if(request.method!=='POST')return json({error:'Método não permitido.'},405);
  if(Number(request.headers.get('Content-Length')||0)>1024)return json({error:'Solicitação inválida.'},413);
@@ -28,5 +29,5 @@ export async function publicRegion(request,env={}){
  if(b.source==='manual')return json(assessRegion({city:b.city,state:b.state,country:'BR',source:'manual'},env));
  if(b.source!=='browser'||![b.lat,b.lng].every(Number.isFinite)||Math.abs(b.lat)>90||Math.abs(b.lng)>180)return json({error:'Localização inválida.'},400);
  const loc=await reverseCity(b.lat,b.lng);
- return json(assessRegion(loc?{...loc,source:'browser'}:{source:'unknown'},env));
+ const region=assessRegion(loc?{...loc,source:'browser'}:{source:'unknown'},env);if(request.headers.get('Sec-GPC')!=='1'&&request.headers.get('DNT')!=='1')try{await refineAccess(env.DB,b.visit_id,region)}catch{}return json(region);
 }

@@ -1,3 +1,4 @@
+import {purgeAccesses} from './backend/storefront-accesses.js';
 import { publicRegion } from './backend/public-region.js';
 // =============================================================================
 // CR JORNADA ENTREGAS — CLOUDFLARE WORKER ENTRYPOINT (D1 + ASSETS + CRON)
@@ -98,6 +99,7 @@ export default {
       (async () => {
         try {
           try { await processOffers(env.DB,env.PUBLIC_BASE_URL||''); await signalOfferChange(env); } catch(e){console.error('[couriers]',e.message)}
+          if(new Date().getUTCMinutes()<2)try{await purgeAccesses(env.DB)}catch(e){console.error('[storefront-accesses]',e.message)}
           try{await purgeChatAudio(env.DB)}catch(e){console.error('[chat-audio]',e.message)}
           const result = await processNotificationQueue(env.DB);
           console.log(`[cron] fila processada: ${JSON.stringify(result)}`);
