@@ -1,3 +1,4 @@
+import {flowStages} from './courier-flow.js';
 import {managedPayment,managedPaid,managedCharges} from './courier-wallet.js';
 import {normalizeHours,decodeHours,openingState} from '../../public/js/shop-hours.js';
 import {prepareCatalogPhoto} from './catalog-images.js';
@@ -70,8 +71,8 @@ function orderPublic(r,admin=false){const {purchase}=JSON.parse(r.details_json);
 export async function shoppingByDeliveries(db,ids,{courier=false}={}){
  if(!ids.length||!await shoppingReady(db))return new Map();
  const rows=await all(db,'SELECT id,delivery_id,details_json,checklist_json,actual_cents,receipt_ref FROM shopping_orders WHERE delivery_id IN ('+ids.map(()=>'?').join(',')+')',...ids);
- const payments=await paymentRows(db,ids);
- return new Map(rows.map(r=>{const {purchase}=JSON.parse(r.details_json);return [r.delivery_id,{...purchase,id:r.id,payment:payments.get(r.delivery_id)||null,...(courier?{checklist:JSON.parse(r.checklist_json||'{}'),actual_cents:r.actual_cents,receipt_ref:r.receipt_ref}:{})}]}));
+ const payments=await paymentRows(db,ids),stages=await flowStages(db,ids);
+ return new Map(rows.map(r=>{const {purchase}=JSON.parse(r.details_json);return [r.delivery_id,{...purchase,id:r.id,flow_stage:stages.get(r.delivery_id)||null,payment:payments.get(r.delivery_id)||null,...(courier?{checklist:JSON.parse(r.checklist_json||'{}'),actual_cents:r.actual_cents,receipt_ref:r.receipt_ref}:{})}]}));
 }
 export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChange,privateRoute}){
  const admin=path.startsWith('/api/admin/'),base=admin?'/api/admin/shopping':'/api/private/shopping';

@@ -1,3 +1,4 @@
+import {payerEmail} from './courier-flow.js';
 import {resolveCredentials,checkAccount} from './wallet-credentials.js';
 import {orderPayload,orderSnapshot,orderId} from './wallet-orders.js';
 const q=(db,s,...p)=>db.prepare(s).bind(...p),one=(db,s,...p)=>q(db,s,...p).first(),all=async(db,s,...p)=>(await q(db,s,...p).all()).results||[];
@@ -72,8 +73,10 @@ export async function courierChargeRoute(db,{id,user,method,body,env}){
  if(c&&body.method&&body.method!==c.method)return err('Já existe cobrança nesta forma de pagamento. Não cobre novamente.',409);
  if(!c){
   if(!['PIX','DINHEIRO'].includes(body.method)||body.amount_cents!==amount)return err('Confirme o valor atual.');
-  const email=text(body.email,150).toLowerCase(),doc=String(body.document||'').replace(/\D/g,'');
-  if(body.method==='PIX'&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||![11,14].includes(doc.length)))return err('Informe e-mail e CPF/CNPJ do pagador.');
+  const owner=await one(db,'SELECT user_id FROM private_orders WHERE delivery_id=?',id);
+  const email=await payerEmail(db,owner?.user_id)||text(body.email,128).toLowerCase(),doc=String(body.document||'').replace(/\D/g,'');
+  if(body.method==='PIX'&&(!email||email.length>128||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))return err('O cliente precisa cadastrar o e-mail na área dele, em Acompanhar entrega. Depois gere o Pix novamente.',409);
+  if(body.method==='PIX'&&doc&&![11,14].includes(doc.length))return err('Documento inválido.');
   if(body.method==='DINHEIRO'&&body.confirmed!==true)return err('Confirme o recebimento em dinheiro.');
   if(body.method==='PIX')await account(env);
   const key=crypto.randomUUID();
@@ -83,7 +86,7 @@ export async function courierChargeRoute(db,{id,user,method,body,env}){
  if(c.method==='PIX'&&c.status!=='reversed'){
   try{const e=await account(env);let o;
    if(c.order_id)o=await mp(e,'/v1/orders/'+c.order_id);
-   else{const payload=orderPayload({id:c.key,amount_cents:c.amount_cents,email:c.email,document_type:c.document.length===11?'CPF':'CNPJ',document_number:c.document});payload.external_reference='CRJD_'+c.key;payload.description='CR Jornada Entregas';o=await mp(e,'/v1/orders',{method:'POST',headers:{'X-Idempotency-Key':c.key},body:JSON.stringify(payload)});if(!orderId(o.id))throw Error('Order inválida.');o=await mp(e,'/v1/orders/'+o.id)}
+   else{const payload=orderPayload({id:c.key,amount_cents:c.amount_cents,email:c.email,document_type:c.document?.length===11?'CPF':'CNPJ',document_number:c.document});if(!c.document)delete payload.payer.identification;payload.external_reference='CRJD_'+c.key;payload.description='CR Jornada Entregas';o=await mp(e,'/v1/orders',{method:'POST',headers:{'X-Idempotency-Key':c.key},body:JSON.stringify(payload)});if(!orderId(o.id))throw Error('Order inválida.');o=await mp(e,'/v1/orders/'+o.id)}
    if(!await reconcileDeliveryOrder(db,e,o))throw Error('Pagamento não conciliado.');
   }catch{return err('Não foi possível confirmar a cobrança. Use Verificar Pix para tentar novamente; não cobre por outro meio.',503)}
  }

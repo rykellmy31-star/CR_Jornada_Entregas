@@ -1,3 +1,4 @@
+import {arrive,flowStages} from './courier-flow.js';
 import {courierWalletEnabled,managedCharges,managedPayment,managedPaid} from './courier-wallet.js';
 import {shoppingByDeliveries,courierShoppingUpdate,shoppingCanCollect,shoppingCanDeliver,courierShoppingPayment} from './shopping.js';
 import {recordObservation} from './address-learning.js';
@@ -256,6 +257,8 @@ export async function route(db,{path,method,body,user,origin,live=false}){
  }
  if(user.role!=='courier')return err('Acesso negado.',403);
  const uid=user.id;
+ const arrival=path.match(/^\/api\/courier\/deliveries\/(\d+)\/arrival$/);
+ if(arrival&&method==='POST')return arrive(db,Number(arrival[1]),uid,body?.stage);
  const chat=path.match(/^\/api\/courier\/deliveries\/(\d+)\/chat$/);
  if(chat&&method==='POST'){
   if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'"))return err('Entrega não encontrada.',404);
@@ -327,6 +330,7 @@ export async function route(db,{path,method,body,user,origin,live=false}){
   const activePurchases=await shoppingByDeliveries(db,deliveries.map(d=>d.id),{courier:true});
   const managed=await courierWalletEnabled(db),charges=await managedCharges(db,deliveries.map(d=>d.id));
   for(const d of deliveries){d.managed_payment=!!(d.private_pickup&&(charges.has(d.id)||managed&&['PIX','DINHEIRO'].includes(d.payment_method)));d.managed_charge=charges.get(d.id)||null;if(d.private_pickup)d.chat=await chatSummary(db,d,'courier');const p=activePurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}delete d.final_delivery_fee;}
+  const stages=await flowStages(db,deliveries.map(d=>d.id));for(const d of deliveries)d.flow_stage=stages.get(d.id)||null;
   return ok({offers,deliveries,sound_seconds:policy.sound_seconds});
  }
  const shopping=path.match(/^\/api\/courier\/deliveries\/(\d+)\/shopping$/);

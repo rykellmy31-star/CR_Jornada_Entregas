@@ -1,3 +1,5 @@
+import {flowStages,payerEmail,savePayerEmail} from './courier-flow.js';
+import {courierWalletEnabled} from './courier-wallet.js';
 import {addressBookRoute} from './client-addresses.js';
 import {shoppingEnabled,shoppingTotals,shoppingByDeliveries,shoppingReady} from './shopping.js';
 import {submitDeliveryFeedback,reviewedDeliveryIds} from './feedback.js';
@@ -255,13 +257,19 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
  if(user.role!=='private_client')return err('Acesso negado.',403);
  const c=await cfg(db);if(!c)return err('Módulo indisponível.',503);
  const profile=guest?{approved:true}:await privateProfile(db,user.id);
+ if(path==='/api/private/payment-profile'){
+  if(guest||!profile?.approved)return err('Acesso negado.',403);
+  if(method==='GET')return json({email:await payerEmail(db,user.id),required:await courierWalletEnabled(db)});
+  if(method==='PUT'){const email=await savePayerEmail(db,user.id,body?.email);return email?json({ok:true,email}):err('Informe um e-mail válido.');}
+ }
  if(/^\/api\/private\/addresses(?:\/|$)/.test(path)){if(guest||!profile?.approved)return err('Acesso negado.',403);return addressBookRoute(db,{path,method,body,user});}
  if(path==='/api/private/me'&&method==='GET')return json({approved:!!profile.approved,enabled:!!c.enabled,pricing:JSON.parse(c.pricing_json),wallet:await walletInfo(db,user.id),shopping_enabled:await shoppingEnabled(db)});
  if(path==='/api/private/orders'&&method==='GET'){
   const list=await all(db,'SELECT d.id,d.order_code,d.status,d.street,d.address_number,d.neighborhood,d.customer_name,d.final_delivery_fee,d.billed_distance_km,d.created_at,d.updated_at,o.pickup_address,o.package_count,o.package_size FROM private_orders o JOIN deliveries d ON d.id=o.delivery_id WHERE o.user_id=? ORDER BY d.id DESC LIMIT 100',user.id);
   const reviewed=await reviewedDeliveryIds(db,list.filter(d=>d.status==='ENTREGUE').map(d=>d.id));
   const purchases=await shoppingByDeliveries(db,list.map(d=>d.id));
-  const policy=await dispatchPolicy(db);const enriched=await Promise.all(list.map(async d=>({...d,reviewed:reviewed.has(d.id),purchase:purchases.get(d.id)||null,...await boostInfo(db,d,policy),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d),chat:await chatSummary(db,d,'client')})));return json({orders:enriched});
+  const stages=await flowStages(db,list.map(d=>d.id));const emailReady=!!await payerEmail(db,user.id);const managed=await courierWalletEnabled(db);
+  const policy=await dispatchPolicy(db);const enriched=await Promise.all(list.map(async d=>({...d,flow_stage:stages.get(d.id)||null,payer_email_needed:managed&&!emailReady,reviewed:reviewed.has(d.id),purchase:purchases.get(d.id)||null,...await boostInfo(db,d,policy),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d),chat:await chatSummary(db,d,'client')})));return json({orders:enriched});
  }
  const feedback=path.match(/^\/api\/private\/orders\/(\d+)\/feedback$/);
  if(feedback&&method==='POST'){if(!profile?.approved)return err('Acesso negado.',403);return submitDeliveryFeedback(db,Number(feedback[1]),user.id,body)}
