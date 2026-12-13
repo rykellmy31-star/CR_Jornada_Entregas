@@ -33,7 +33,7 @@ async function admin(c){
       <div class="courier-list-details"><span>${x.establishments_enabled===0?'Somente aplicativo':money(x.pay_rate)+label(x)}</span><span>${Number(x.completed)} entregas concluídas</span></div><div class="form-hint">Particulares e Modo Compra: ${payoutLabels[x.private_pay_mode]||payoutLabels.CONTRACT}${x.private_pay_mode==='PERCENT'?' ('+Number(x.private_fee)+'%)':x.private_pay_mode==='FIXED_FEE'?' ('+money(x.private_fee)+')':''}</div>
      </div>
      <div class="courier-list-actions">
-      <button class="btn btn-outline btn-sm" data-edit="${x.user_id}">Editar</button>
+      <button class="btn btn-outline btn-sm" data-edit="${x.user_id}">Editar</button> <button class="btn btn-outline btn-sm" data-profile-photo="${x.user_id}">Foto do perfil</button>
       <button class="btn btn-accent btn-sm" data-payout="${x.user_id}">Configurar repasse</button>
       <button class="btn btn-outline btn-sm" data-toggle="${x.user_id}">${x.is_active?'Desativar':'Ativar'}</button>
       <button class="btn btn-danger btn-sm" data-delete="${x.user_id}">Excluir</button>
@@ -46,6 +46,7 @@ async function admin(c){
  const find=id=>list.find(x=>Number(x.user_id)===Number(id));
  c.querySelector('#new-courier').onclick=()=>courierModal(null,refresh);
  c.querySelectorAll('[data-payout]').forEach(el=>el.onclick=()=>payoutModal(find(el.dataset.payout),refresh));
+ c.querySelectorAll('[data-profile-photo]').forEach(el=>el.onclick=()=>profilePhotoModal(find(el.dataset.profilePhoto)));
  c.querySelectorAll('[data-edit]').forEach(el=>el.onclick=()=>courierModal(find(el.dataset.edit),refresh));
  c.querySelectorAll('[data-toggle]').forEach(el=>el.onclick=()=>{const x=find(el.dataset.toggle);confirmDialog((x.is_active?'Desativar ':'Ativar ')+x.name+'?',()=>act(()=>api('/api/admin/couriers/'+x.user_id,{method:'PUT',body:{is_active:!x.is_active}}),refresh),{danger:!!x.is_active,title:x.is_active?'Desativar entregador':'Ativar entregador'})});
  c.querySelectorAll('[data-delete]').forEach(el=>el.onclick=()=>{const x=find(el.dataset.delete);confirmDialog('Excluir '+x.name+'? Cadastros com histórico de entregas ou ofertas devem ser desativados para preservar os registros.',()=>act(()=>api('/api/admin/couriers/'+x.user_id,{method:'DELETE'}),refresh),{danger:true,title:'Excluir entregador'})});
@@ -213,4 +214,13 @@ async function courier(c){
  bindManagedCharges(c,refresh);
  bindShoppingPayment(c,activeDeliveries,refresh);
  c.querySelectorAll('[data-status]').forEach(b=>b.onclick=()=>confirmStop(activeDeliveries.find(d=>Number(d.id)===Number(b.dataset.status)),b.dataset.next,refresh));
+}
+
+async function profilePhotoModal(x){
+ try{const endpoint='/api/admin/couriers/'+x.user_id+'/photo',data=await api(endpoint);
+ const root=modal({title:'Foto do perfil — '+x.name,body:'<p>Esta foto será exibida aos clientes durante uma entrega. Use uma foto autorizada do próprio entregador.</p><div id="cr-profile-preview" class="cr-track-avatar">'+(data.photo?'<img alt="Foto atual" src="'+esc(data.photo)+'">':'Sem foto')+'</div><input type="file" id="cr-profile-file" accept="image/*" class="form-input"><p class="form-hint">A imagem será redimensionada automaticamente.</p>',footer:'<button class="btn btn-outline" id="cr-profile-remove">Remover foto</button> <button class="btn btn-accent" id="cr-profile-save">Salvar foto</button>'});
+ let photo=data.photo||null,loading=false;const file=root.querySelector('#cr-profile-file'),save=root.querySelector('#cr-profile-save'),remove=root.querySelector('#cr-profile-remove'),preview=root.querySelector('#cr-profile-preview');
+ file.onchange=async()=>{const f=file.files?.[0];if(!f)return;loading=true;save.disabled=true;let url;try{if(f.size>15000000)throw Error('Imagem muito grande.');url=URL.createObjectURL(f);const img=new Image();img.src=url;await img.decode();const canvas=document.createElement('canvas');canvas.width=canvas.height=320;const side=Math.min(img.width,img.height);canvas.getContext('2d').drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,0,0,320,320);photo=canvas.toDataURL('image/jpeg',.78);preview.innerHTML='<img alt="Prévia" src="'+photo+'">';}catch(e){toast(e.message||'Foto inválida.','error')}finally{if(url)URL.revokeObjectURL(url);loading=false;save.disabled=false}};
+ const persist=async v=>{if(loading||busy)return;await act(async()=>{await api(endpoint,{method:'PUT',body:{photo:v}});closeModal()},async()=>{})};save.onclick=()=>persist(photo);remove.onclick=()=>persist(null);
+ }catch(e){toast(e.message,'error')}
 }

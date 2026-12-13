@@ -141,7 +141,7 @@ export async function guestRoute(db,{path,method,body,origin,ip,onOfferChange}){
   if(!await guestLimit(db,'track',ip,3600)||!await guestLimit(db,'track-token',token,1000))return err('Muitas consultas. Tente mais tarde.',429);
   const u=await guestUser(db);if(!u)return err('Pedido não encontrado.',404);
   const d=await one(db,'SELECT d.id,d.order_code,d.status,d.final_delivery_fee,d.billed_distance_km,d.created_at,d.updated_at FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?','PRIVATE_'+token,u.id);
-  return d?json({delivery:{...d,...await boostInfo(db,d),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d),chat:await chatSummary(db,d,'client'),reviewed:d.status==='ENTREGUE'&&(await reviewedDeliveryIds(db,[d.id])).has(d.id)}}):err('Pedido não encontrado.',404);
+  return d?json({delivery:{...d,flow_stage:(await flowStages(db,[d.id])).get(d.id)||null,...await boostInfo(db,d),counteroffers:d.status==='AGUARDANDO_ATENDIMENTO'?await counterList(db,d.id):[],tracking:await liveTracking(db,d),chat:await chatSummary(db,d,'client'),reviewed:d.status==='ENTREGUE'&&(await reviewedDeliveryIds(db,[d.id])).has(d.id)}}):err('Pedido não encontrado.',404);
  }
  if(!await guestEnabled(db))return err('Pedidos sem cadastro indisponíveis.',403);
  if(path==='/api/guest/reverse'){

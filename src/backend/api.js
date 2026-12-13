@@ -1,3 +1,4 @@
+import {profilePhotoRoute} from './tracking-profile.js';
 import {accessReport} from './storefront-accesses.js';
 import {courierWalletRoute,courierChargeRoute,managedPayment,managedPaid} from './courier-wallet.js';
 import {catalogImageResponse} from './catalog-images.js';
@@ -877,6 +878,7 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ error: 'Sessão expirada ou não autenticada. Faça login novamente.' }, 401);
   }
 
+  const courierPhoto=path.match(/^\/api\/admin\/couriers\/(\d+)\/photo$/);if(courierPhoto){if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);return profilePhotoRoute(db,Number(courierPhoto[1]),method,body);}
   if(path==='/api/admin/storefront-accesses'){if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);if(method!=='GET')return jsonResponse({error:'Método inválido.'},405);return accessReport(db,url.searchParams);}
   if(path==='/api/admin/learned-addresses'){
     if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);

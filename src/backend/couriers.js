@@ -1,3 +1,4 @@
+import {trackingProfile,remainingRoute} from './tracking-profile.js';
 import {courierHistory} from './courier-history.js';
 import {arrive,flowStages} from './courier-flow.js';
 import {courierWalletEnabled,managedCharges,managedPayment,managedPaid} from './courier-wallet.js';
@@ -63,7 +64,9 @@ export async function liveTracking(db,d){
  await ensureLive(db);
  const row=await one(db,"SELECT d.origin_lat,d.origin_lng,d.dest_lat,d.dest_lng,d.route_geometry_json,d.routing_provider,l.lat,l.lng,l.accuracy,l.updated_at AS location_at FROM deliveries d LEFT JOIN courier_live_location l ON l.user_id=d.courier_user_id AND l.updated_at>=datetime('now','-90 seconds') AND l.updated_at>=d.accepted_at WHERE d.id=? AND d.status IN "+active+" AND d.courier_user_id IS NOT NULL",d.id);
  let geometry=[];if(row&&/^(osrm|openrouteservice)/.test(String(row.routing_provider||'')))try{const g=JSON.parse(row.route_geometry_json||'[]');if(Array.isArray(g)&&g.length<=20000)geometry=g.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180)}catch{}
- return row?{route_geometry:geometry,pickup:row.origin_lat==null||row.origin_lng==null?null:[row.origin_lat,row.origin_lng],dropoff:row.dest_lat==null||row.dest_lng==null?null:[row.dest_lat,row.dest_lng],courier:row.lat==null||row.lng==null?null:{lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.location_at}}:null;
+ const profile=row?await trackingProfile(db,d.id):null;
+ const remaining=row&&profile&&d.status==='SAIU_PARA_ENTREGA'&&row.lat!=null&&row.lng!=null?remainingRoute(geometry,[row.lat,row.lng],profile.route_minutes):null;
+ return row?{profile,remaining,route_geometry:geometry,pickup:row.origin_lat==null||row.origin_lng==null?null:[row.origin_lat,row.origin_lng],dropoff:row.dest_lat==null||row.dest_lng==null?null:[row.dest_lat,row.dest_lng],courier:row.lat==null||row.lng==null?null:{lat:row.lat,lng:row.lng,accuracy:row.accuracy,updated_at:row.location_at}}:null;
 }
 const counterSchema="CREATE TABLE IF NOT EXISTS courier_counteroffers (id INTEGER PRIMARY KEY AUTOINCREMENT, delivery_id INTEGER NOT NULL REFERENCES deliveries(id) ON DELETE CASCADE, courier_user_id INTEGER NOT NULL REFERENCES couriers(user_id), base_total REAL NOT NULL, base_pay REAL NOT NULL, desired_pay REAL NOT NULL, proposed_total REAL NOT NULL, state TEXT NOT NULL DEFAULT 'PENDING' CHECK(state IN ('PENDING','REJECTED','ACCEPTED')), created_at TEXT NOT NULL DEFAULT (datetime('now')), expires_at TEXT NOT NULL, UNIQUE(delivery_id,courier_user_id))";
 async function ensureCounter(db){if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='courier_counteroffers'"))await db.prepare(counterSchema).run()}
