@@ -264,7 +264,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
   if(method==='PUT'){const email=await savePayerEmail(db,user.id,body?.email);return email?json({ok:true,email}):err('Informe um e-mail válido.');}
  }
  if(/^\/api\/private\/addresses(?:\/|$)/.test(path)){if(guest||!profile?.approved)return err('Acesso negado.',403);return addressBookRoute(db,{path,method,body,user});}
- if(path==='/api/private/me'&&method==='GET')return json({approved:!!profile.approved,enabled:!!c.enabled,pricing:JSON.parse(c.pricing_json),wallet:await walletInfo(db,user.id),shopping_enabled:await shoppingEnabled(db)});
+ if(path==='/api/private/me'&&method==='GET'){const pricing=JSON.parse(c.pricing_json),service=await serviceStatus(db);return json({approved:!!profile.approved,enabled:!!c.enabled,pricing:service.enabled?pricing:{max_packages:pricing.max_packages,max_weight_kg:pricing.max_weight_kg,max_km:pricing.max_km},wallet:await walletInfo(db,user.id),shopping_enabled:await shoppingEnabled(db),deliveries_enabled:service.enabled});}
  if(path==='/api/private/orders'&&method==='GET'){
   const list=await all(db,'SELECT d.id,d.order_code,d.status,d.street,d.address_number,d.neighborhood,d.customer_name,d.final_delivery_fee,d.billed_distance_km,d.created_at,d.updated_at,o.pickup_address,o.package_count,o.package_size FROM private_orders o JOIN deliveries d ON d.id=o.delivery_id WHERE o.user_id=? ORDER BY d.id DESC LIMIT 100',user.id);
   const reviewed=await reviewedDeliveryIds(db,list.filter(d=>d.status==='ENTREGUE').map(d=>d.id));
