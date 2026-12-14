@@ -118,7 +118,7 @@ export async function walletRoute(db,{path,method,body,user,env,origin}){
    try{const account=await checkAccount(env.MERCADO_PAGO_ACCESS_TOKEN);if(status.account_id&&account!==status.account_id)return err('Conta recebedora divergente.',409);return json({ok:true,account_id:account,webhook_verified:false})}catch{return err('Não foi possível conectar ao Mercado Pago. Confira o Access Token.',409)}
   }
   if(path===base&&method==='GET'){
-   const clients=await all(db,"SELECT u.id,u.name,c.phone,coalesce((SELECT sum(amount_cents) FROM wallet_ledger WHERE user_id=u.id),0) AS balance_cents FROM private_clients c JOIN users u ON u.id=c.user_id ORDER BY u.name LIMIT 1000");
+   const clients=await all(db,"SELECT u.id,CASE WHEN substr(c.phone,1,12)='__deleted__:' THEN u.name||' (cadastro excluído)' ELSE u.name END AS name,CASE WHEN substr(c.phone,1,12)='__deleted__:' THEN '' ELSE c.phone END AS phone,coalesce((SELECT sum(amount_cents) FROM wallet_ledger WHERE user_id=u.id),0) AS balance_cents FROM private_clients c JOIN users u ON u.id=c.user_id ORDER BY u.name LIMIT 1000");
    const topups=await all(db,"SELECT t.id,t.user_id,u.name,t.amount_cents,t.status,t.payment_id,t.credited_cents,t.created_at FROM wallet_topups t JOIN users u ON u.id=t.user_id ORDER BY t.created_at DESC LIMIT 100");
    return json({initialized:true,...status,payment_api:'orders',last_order_webhook_at:await lastOrderHook(db),enabled:!!cfg.enabled,min_cents:cfg.min_cents,max_cents:cfg.max_cents,clients,topups});
   }

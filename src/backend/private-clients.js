@@ -29,7 +29,7 @@ export async function privateReady(db){return !!await one(db,"SELECT name FROM s
 async function cfg(db){return await privateReady(db)?await one(db,'SELECT * FROM private_settings WHERE id=1'):null}
 export async function publicEnabled(db){return !!(await cfg(db))?.enabled}
 export async function guestEnabled(db){const c=await cfg(db);return !!(c?.enabled&&c.group_id&&JSON.parse(c.pricing_json).allow_guest!==false)}
-export async function privateProfile(db,id){return await privateReady(db)?await one(db,'SELECT c.user_id,c.phone,c.created_at,u.is_active AS approved FROM private_clients c JOIN users u ON u.id=c.user_id WHERE c.user_id=?',id):null}
+export async function privateProfile(db,id){return await privateReady(db)?await one(db,"SELECT c.user_id,c.phone,c.created_at,u.is_active AS approved FROM private_clients c JOIN users u ON u.id=c.user_id WHERE c.user_id=? AND substr(c.phone,1,12)<>'__deleted__:'",id):null}
 export async function isInternalGroup(db,id){return Number((await cfg(db))?.group_id||0)===Number(id)&&Number(id)>0}
 export async function privatePickup(db,id){return await privateReady(db)?await one(db,'SELECT pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id=?',id):null}
 function checkNum(x,min,max){const v=n(x);if(!Number.isFinite(v)||v<min||v>max)throw Error('Valor numérico inválido.');return v}
@@ -240,28 +240,35 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
    await run(db,'UPDATE private_settings SET enabled=?,pricing_json=? WHERE id=1',body.enabled?1:0,JSON.stringify(pricing));
    return json({ok:true});
   }
-  if(path==='/api/admin/private/clients'&&method==='GET')return json({clients:await all(db,"SELECT c.user_id,c.phone,u.is_active AS approved,c.created_at,u.name,u.is_active,(SELECT count(*) FROM private_orders o WHERE o.user_id=c.user_id) AS orders FROM private_clients c JOIN users u ON u.id=c.user_id ORDER BY c.created_at DESC")});
+  if(path==='/api/admin/private/clients'&&method==='GET')return json({clients:await all(db,"SELECT c.user_id,c.phone,u.is_active AS approved,c.created_at,u.name,u.is_active,(SELECT count(*) FROM private_orders o WHERE o.user_id=c.user_id) AS orders FROM private_clients c JOIN users u ON u.id=c.user_id WHERE substr(c.phone,1,12)<>'__deleted__:' ORDER BY c.created_at DESC")});
   const edit=path.match(/^\/api\/admin\/private\/clients\/(\d+)$/);
   if(edit&&method==='DELETE'){
    const id=Number(edit[1]);if(!await privateProfile(db,id))return err('Cliente não encontrado.',404);
-   if(await one(db,'SELECT delivery_id FROM private_orders WHERE user_id=? LIMIT 1',id))return err('Este cliente possui histórico de entregas. Utilize Bloquear para preservar os registros.',409);
-   try{
-    const result=await run(db,"DELETE FROM users WHERE id=? AND EXISTS(SELECT 1 FROM private_clients WHERE user_id=users.id) AND NOT EXISTS(SELECT 1 FROM private_orders WHERE user_id=users.id) AND NOT EXISTS(SELECT 1 FROM deliveries WHERE requested_by_user_id=users.id) AND NOT EXISTS(SELECT 1 FROM delivery_status_history WHERE changed_by_user_id=users.id)",id);
-    if(!Number(result.meta?.changes||0))return err('Não foi possível excluir sem afetar o histórico. Utilize Bloquear.',409);
-   }catch(e){if(/foreign key|constraint/i.test(String(e.message)))return err('Este cadastro possui registros vinculados. Utilize Bloquear.',409);throw e;}
+   // Retain the technical identity referenced by deliveries, wallet and audit entries.
+   // Remove the account from client access and release the original login number.
+   const profile=await privateProfile(db,id);if(!profile)return err('Cliente não encontrado.',404);
+   const marker='__deleted__:'+id+':'+generateSalt(8),salt=generateSalt(),hash=await hashPassword(generateSessionToken(),salt);
+   const statements=[
+    q(db,"UPDATE users SET username=?,is_active=0,password_hash=?,password_salt=?,email=NULL WHERE id=? AND EXISTS(SELECT 1 FROM private_clients WHERE user_id=users.id AND phone=?)",marker,hash,salt,id,profile.phone),
+    q(db,"UPDATE private_clients SET phone=?,approved=0 WHERE user_id=? AND phone=?",marker,id,profile.phone),
+    q(db,'DELETE FROM sessions WHERE user_id=?',id),
+    q(db,"UPDATE notification_queue SET status='FAILED',attempts=max_attempts,last_error='Cadastro excluído',updated_at=datetime('now') WHERE idempotency_key=? AND status IN ('PENDING','FAILED')",'CLIENT_WELCOME_'+profile.phone)
+   ];
+   if(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='client_addresses'"))statements.push(q(db,'DELETE FROM client_addresses WHERE user_id=?',id));
+   await db.batch(statements);
    return json({ok:true});
   }
   if(edit&&method==='PUT'){
    const id=Number(edit[1]);if(!await privateProfile(db,id))return err('Cliente não encontrado.',404);
    if(typeof body.approved!=='boolean')return err('Informe a situação do cliente.');
-   await db.batch([q(db,'UPDATE private_clients SET approved=? WHERE user_id=?',body.approved?1:0,id),q(db,'UPDATE users SET is_active=? WHERE id=? AND EXISTS(SELECT 1 FROM private_clients WHERE user_id=users.id)',body.approved?1:0,id),...(!body.approved?[q(db,'DELETE FROM sessions WHERE user_id=?',id)]:[])]);
+   await db.batch([q(db,'UPDATE private_clients SET approved=? WHERE user_id=? AND substr(phone,1,12)<>\'__deleted__:\'',body.approved?1:0,id),q(db,'UPDATE users SET is_active=? WHERE id=? AND EXISTS(SELECT 1 FROM private_clients WHERE user_id=users.id AND substr(phone,1,12)<>\'__deleted__:\')',body.approved?1:0,id),...(!body.approved?[q(db,'DELETE FROM sessions WHERE user_id=?',id)]:[])]);
    return json({ok:true});
   }
   return err('Rota não encontrada.',404);
  }
  if(user.role!=='private_client')return err('Acesso negado.',403);
  const c=await cfg(db);if(!c)return err('Módulo indisponível.',503);
- const profile=guest?{approved:true}:await privateProfile(db,user.id);
+ const profile=guest?{approved:true}:await privateProfile(db,user.id);if(!profile)return err('Cadastro indisponível.',403);
  if(path==='/api/private/payment-profile'){
   if(guest||!profile?.approved)return err('Acesso negado.',403);
   if(method==='GET')return json({email:await payerEmail(db,user.id),required:await courierWalletEnabled(db)});

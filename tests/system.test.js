@@ -1806,7 +1806,7 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('POST','/api/auth/login',{username:'5573999998888',password:'SenhaForte#2026'})).status,200);
  assert.equal((await call('DELETE','/api/admin/private/clients/'+otherUser.user.id,undefined,ct)).status,403);
  assert.equal((await call('DELETE','/api/admin/private/clients/'+otherUser.user.id,undefined,token)).status,200);
- assert.equal(await local.prepare('SELECT id FROM users WHERE id=?').bind(otherUser.user.id).first(),null);
+ assert.equal((await local.prepare('SELECT is_active FROM users WHERE id=?').bind(otherUser.user.id).first()).is_active,0);
  assert.equal(await local.prepare('SELECT user_id FROM private_clients WHERE phone=?').bind('5573999998888').first(),null);
  assert.equal((await call('POST','/api/auth/login',{username:'5573999998888',password:'SenhaForte#2026'})).status,401);
 
@@ -1818,7 +1818,6 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  const created=await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct);assert.equal(created.status,201);
  assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).status,200);
  const orders=await call('GET','/api/private/orders',undefined,ct);assert.equal(orders.data.orders.length,1);
- assert.equal((await call('DELETE','/api/admin/private/clients/'+login.data.user.id,undefined,token)).status,409);
  assert.ok(await local.prepare('SELECT delivery_id FROM private_orders WHERE user_id=?').bind(login.data.user.id).first());
 assert.equal(orders.data.orders[0].final_delivery_fee,6);
  const detail=await call('GET','/api/deliveries/'+created.data.delivery.id,undefined,token);assert.equal(detail.data.delivery.private_pickup.pickup_address,'Rua A, nº 12');
@@ -2012,6 +2011,13 @@ assert.equal(orders.data.orders[0].final_delivery_fee,6);
  assert.equal((await call('PUT','/api/admin/private/settings',{enabled:true,pricing:{mode:'FIXED',fixed:4,max_km:4,allow_guest:false}},token)).status,200);
  assert.equal((await call('GET','/api/guest/config')).status,403);
  assert.equal((await call('POST','/api/guest/track',{token:guest.data.tracking_token})).status,200);
+ assert.equal((await call('DELETE','/api/admin/private/clients/'+login.data.user.id,undefined,token)).status,200);
+ assert.equal((await call('GET','/api/private/orders',undefined,ct)).status,401);
+ assert.ok(!(await call('GET','/api/admin/private/clients',undefined,token)).data.clients.some(c=>c.user_id===login.data.user.id));
+ assert.equal((await call('PUT','/api/admin/private/clients/'+login.data.user.id,{approved:true},token)).status,404);
+ assert.ok(await local.prepare('SELECT delivery_id FROM private_orders WHERE user_id=?').bind(login.data.user.id).first());
+ assert.equal((await call('GET','/api/deliveries/'+created.data.delivery.id,undefined,token)).status,200);
+ assert.equal((await call('POST','/api/auth/register-client',{name:'Novo cadastro',phone:'73999992233',password:'SenhaForte#2026'})).status,201);
 
  }finally{local.close()}
 });
