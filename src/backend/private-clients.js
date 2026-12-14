@@ -58,6 +58,11 @@ export function pricePrivate(p,meters,count,size){
  const extras=(p.mode==='PACKAGE'?0:(count-1)*p.extra_package)+count*(size==='MEDIUM'?p.medium_extra:size==='LARGE'?p.large_extra:0);
  return {base:currency(Math.max(base,p.minimum)),extras:currency(extras),total:currency(Math.max(base,p.minimum)+extras),km,mode:p.mode};
 }
+async function registrationBlocked(db,p){
+ if(!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_client_registration_blocks'"))return false;
+ return !!await one(db,'SELECT phone FROM private_client_registration_blocks WHERE phone=?',p);
+}
+const registrationDenied=()=>err('Não foi possível cadastrar este número. Entre em contato com a administração.',403);
 export async function registerPrivate(db,body,ip,ctx){
  if(!await publicEnabled(db))return err('Cadastro de clientes ainda indisponível.',403);
  const p=phone(body.phone),name=str(body.name,100),password=String(body.password||'');
@@ -66,10 +71,11 @@ export async function registerPrivate(db,body,ip,ctx){
  await run(db,"DELETE FROM private_registration_limits WHERE expires_at<=datetime('now')");
  const result=await q(db,"INSERT INTO private_registration_limits(bucket,attempts,expires_at) VALUES(?,1,datetime('now','+2 hours')) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1 RETURNING attempts",bucket).first();
  if(Number(result?.attempts)>5)return err('Muitas tentativas. Tente mais tarde.',429);
+ if(await registrationBlocked(db,p))return registrationDenied();
  if(await one(db,'SELECT id FROM users WHERE lower(username)=?',p)||await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p))return err('Este número já está cadastrado. Entre na sua conta.',409);
  const salt=generateSalt(),hash=await hashPassword(password,salt);
  try{await db.batch([q(db,"INSERT INTO users(role,name,username,password_hash,password_salt,permissions_json,is_active) VALUES('pharmacy',?,?,?,?, '{}',1)",name,p,hash,salt),q(db,'INSERT INTO private_clients(user_id,phone,approved) SELECT id,?,1 FROM users WHERE username=?',p,p)]);}
- catch(e){if(await one(db,'SELECT id FROM users WHERE lower(username)=?',p)||await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p))return err('Este número já está cadastrado. Entre na sua conta.',409);throw e;}
+ catch(e){if(String(e.message).includes('CLIENT_REGISTRATION_BLOCKED')||await registrationBlocked(db,p))return registrationDenied();if(await one(db,'SELECT id FROM users WHERE lower(username)=?',p)||await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p))return err('Este número já está cadastrado. Entre na sua conta.',409);throw e;}
  let preregistration=null;try{const client=await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p);preregistration=await reservePreregistration(db,client.user_id)}catch(e){console.error('preregistration failed',e.message)}
  try{await scheduleWelcome(db,p,name,body.welcome_notice,ctx)}catch(e){console.error('customer welcome queue failed',e.message)}
  return json({ok:true,pending_approval:false,preregistration},201);
@@ -241,14 +247,20 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
    return json({ok:true});
   }
   if(path==='/api/admin/private/clients'&&method==='GET')return json({clients:await all(db,"SELECT c.user_id,c.phone,u.is_active AS approved,c.created_at,u.name,u.is_active,(SELECT count(*) FROM private_orders o WHERE o.user_id=c.user_id) AS orders FROM private_clients c JOIN users u ON u.id=c.user_id WHERE substr(c.phone,1,12)<>'__deleted__:' ORDER BY c.created_at DESC")});
-  const edit=path.match(/^\/api\/admin\/private\/clients\/(\d+)$/);
+  const edit=path.match(/^\/api\/admin\/private\/clients\/(\d+)(\/permanent)?$/);
   if(edit&&method==='DELETE'){
    const id=Number(edit[1]);if(!await privateProfile(db,id))return err('Cliente não encontrado.',404);
    // Retain the technical identity referenced by deliveries, wallet and audit entries.
    // Remove the account from client access and release the original login number.
    const profile=await privateProfile(db,id);if(!profile)return err('Cliente não encontrado.',404);
    const marker='__deleted__:'+id+':'+generateSalt(8),salt=generateSalt(),hash=await hashPassword(generateSessionToken(),salt);
+   const permanent=!!edit[2];
    const statements=[
+    ...(permanent?[
+     db.prepare("CREATE TABLE IF NOT EXISTS private_client_registration_blocks(phone TEXT PRIMARY KEY,blocked_at TEXT NOT NULL DEFAULT(datetime('now')),blocked_by INTEGER NOT NULL)"),
+     db.prepare("CREATE TRIGGER IF NOT EXISTS private_client_registration_block_guard BEFORE INSERT ON private_clients WHEN EXISTS(SELECT 1 FROM private_client_registration_blocks WHERE phone=NEW.phone) BEGIN SELECT RAISE(ABORT,'CLIENT_REGISTRATION_BLOCKED'); END"),
+     q(db,"INSERT OR IGNORE INTO private_client_registration_blocks(phone,blocked_by) SELECT phone,? FROM private_clients WHERE user_id=? AND phone=?",user.id,id,profile.phone)
+    ]:[]),
     q(db,"UPDATE users SET username=?,is_active=0,password_hash=?,password_salt=?,email=NULL WHERE id=? AND EXISTS(SELECT 1 FROM private_clients WHERE user_id=users.id AND phone=?)",marker,hash,salt,id,profile.phone),
     q(db,"UPDATE private_clients SET phone=?,approved=0 WHERE user_id=? AND phone=?",marker,id,profile.phone),
     q(db,'DELETE FROM sessions WHERE user_id=?',id),
@@ -256,9 +268,9 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
    ];
    if(await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='client_addresses'"))statements.push(q(db,'DELETE FROM client_addresses WHERE user_id=?',id));
    await db.batch(statements);
-   return json({ok:true});
+   return json({ok:true,registration_blocked:permanent});
   }
-  if(edit&&method==='PUT'){
+  if(edit&&!edit[2]&&method==='PUT'){
    const id=Number(edit[1]);if(!await privateProfile(db,id))return err('Cliente não encontrado.',404);
    if(typeof body.approved!=='boolean')return err('Informe a situação do cliente.');
    await db.batch([q(db,'UPDATE private_clients SET approved=? WHERE user_id=? AND substr(phone,1,12)<>\'__deleted__:\'',body.approved?1:0,id),q(db,'UPDATE users SET is_active=? WHERE id=? AND EXISTS(SELECT 1 FROM private_clients WHERE user_id=users.id AND substr(phone,1,12)<>\'__deleted__:\')',body.approved?1:0,id),...(!body.approved?[q(db,'DELETE FROM sessions WHERE user_id=?',id)]:[])]);

@@ -2018,6 +2018,15 @@ assert.equal(orders.data.orders[0].final_delivery_fee,6);
  assert.ok(await local.prepare('SELECT delivery_id FROM private_orders WHERE user_id=?').bind(login.data.user.id).first());
  assert.equal((await call('GET','/api/deliveries/'+created.data.delivery.id,undefined,token)).status,200);
  assert.equal((await call('POST','/api/auth/register-client',{name:'Novo cadastro',phone:'73999992233',password:'SenhaForte#2026'})).status,201);
+ const newLogin=await call('POST','/api/auth/login/cliente',{username:'73999992233',password:'SenhaForte#2026'});assert.equal(newLogin.status,200);
+ const permanentPath='/api/admin/private/clients/'+newLogin.data.user.id+'/permanent';
+ assert.equal((await call('DELETE',permanentPath,undefined,newLogin.data.token)).status,403);
+ const permanentlyDeleted=await call('DELETE',permanentPath,undefined,token);assert.equal(permanentlyDeleted.status,200);assert.equal(permanentlyDeleted.data.registration_blocked,true);
+ assert.equal((await call('GET','/api/auth/me?portal=cliente',undefined,newLogin.data.token)).status,401);
+ await local.prepare('DELETE FROM private_registration_limits').run();
+ for(const phone of ['73999992233','+55 (73) 99999-2233','5573999992233'])assert.equal((await call('POST','/api/auth/register-client',{name:'Tentativa',phone,password:'SenhaForte#2026'})).status,403);
+ assert.equal((await call('POST','/api/auth/register-client',{name:'Outro número',phone:'73999994444',password:'SenhaForte#2026'})).status,201);
+ assert.ok(await local.prepare('SELECT delivery_id FROM private_orders WHERE user_id=?').bind(login.data.user.id).first());
 
  }finally{local.close()}
 });
