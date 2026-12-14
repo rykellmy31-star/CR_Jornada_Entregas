@@ -1,3 +1,4 @@
+import {scheduleWelcome} from './customer-welcome.js';
 import {serviceStatus,pausedResponse} from './service-control.js';
 import {flowStages,payerEmail,savePayerEmail} from './courier-flow.js';
 import {courierWalletEnabled} from './courier-wallet.js';
@@ -56,7 +57,7 @@ export function pricePrivate(p,meters,count,size){
  const extras=(p.mode==='PACKAGE'?0:(count-1)*p.extra_package)+count*(size==='MEDIUM'?p.medium_extra:size==='LARGE'?p.large_extra:0);
  return {base:currency(Math.max(base,p.minimum)),extras:currency(extras),total:currency(Math.max(base,p.minimum)+extras),km,mode:p.mode};
 }
-export async function registerPrivate(db,body,ip){
+export async function registerPrivate(db,body,ip,ctx){
  if(!await publicEnabled(db))return err('Cadastro de clientes ainda indisponível.',403);
  const p=phone(body.phone),name=str(body.name,100),password=String(body.password||'');
  if(!p||!name||password.length<10||password.length>128)return err('Informe nome, WhatsApp brasileiro e senha de 10 a 128 caracteres.');
@@ -68,6 +69,7 @@ export async function registerPrivate(db,body,ip){
  const salt=generateSalt(),hash=await hashPassword(password,salt);
  try{await db.batch([q(db,"INSERT INTO users(role,name,username,password_hash,password_salt,permissions_json,is_active) VALUES('pharmacy',?,?,?,?, '{}',1)",name,p,hash,salt),q(db,'INSERT INTO private_clients(user_id,phone,approved) SELECT id,?,1 FROM users WHERE username=?',p,p)]);}
  catch(e){if(await one(db,'SELECT id FROM users WHERE lower(username)=?',p)||await one(db,'SELECT user_id FROM private_clients WHERE phone=?',p))return err('Este número já está cadastrado. Entre na sua conta.',409);throw e;}
+ try{await scheduleWelcome(db,p,name,body.welcome_notice,ctx)}catch(e){console.error('customer welcome queue failed',e.message)}
  return json({ok:true,pending_approval:false},201);
 }
 const GUEST_USERNAME='__crj_guest_service__';

@@ -1,3 +1,4 @@
+import {welcomeAdmin} from './customer-welcome.js';
 import {serviceStatus,serviceControl,publicService,pausedResponse} from './service-control.js';
 import {profilePhotoRoute} from './tracking-profile.js';
 import {accessReport} from './storefront-accesses.js';
@@ -608,7 +609,7 @@ async function buildFinancialAndProfitabilitySummary(db, { startDate, endDate, p
   };
 }
 
-export async function handleApiRequest(request, env) {
+export async function handleApiRequest(request, env, ctx) {
   const db = env.DB;
   const onOfferChange=()=>signalOfferChange(env);
   const url = new URL(request.url);
@@ -670,7 +671,7 @@ export async function handleApiRequest(request, env) {
   if(path==='/api/public/feedback')return publicFeedbackRoute(db,{method,body,ip:clientIp});
   if(method==='POST'&&['/api/guest/quote','/api/guest/orders'].includes(path)&&!(await serviceStatus(db)).enabled)return pausedResponse();
   if(path.startsWith('/api/guest/'))return guestRoute(db,{path,method,body,origin:url.origin,ip:clientIp,onOfferChange});
-  if(path==='/api/auth/register-client' && method==='POST')return registerPrivate(db,body,clientIp);
+  if(path==='/api/auth/register-client' && method==='POST')return registerPrivate(db,body,clientIp,ctx);
   // Webhook da Evolution API (público, autenticado por token secreto da instância)
   if (path === '/api/webhooks/evolution' && method === 'POST') {
     const result = await handleEvolutionWebhook(db, body, url.searchParams.get('token') || '');
@@ -881,6 +882,7 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ error: 'Sessão expirada ou não autenticada. Faça login novamente.' }, 401);
   }
 
+  if(path==='/api/admin/customer-welcome')return welcomeAdmin(db,method,body,currentUser);
   if(path==='/api/admin/delivery-service')return serviceControl(db,method,body,currentUser);
   if(method==='POST'&&['/api/private/quote','/api/private/orders','/api/private/shopping/quote','/api/private/shopping/orders','/api/deliveries'].includes(path)&&!(await serviceStatus(db)).enabled)return pausedResponse();
   const courierPhoto=path.match(/^\/api\/admin\/couriers\/(\d+)\/photo$/);if(courierPhoto){if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);return profilePhotoRoute(db,Number(courierPhoto[1]),method,body);}

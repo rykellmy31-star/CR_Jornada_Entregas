@@ -54,7 +54,7 @@ export default {
       }
       // 1. API do back-end conectada ao Cloudflare D1 (env.DB)
       if (url.pathname.startsWith('/api/')) {
-        const response = await handleApiRequest(request, env);
+        const response = await handleApiRequest(request, env, ctx);
         if(response.ok&&['POST','PUT','PATCH','DELETE'].includes(request.method)&&/^\/api\/(?:deliveries|admin\/couriers|courier\/(?:availability|deliveries)|private\/orders|guest\/(?:orders|counter|cancel|boost))(?:\/|$)/.test(url.pathname)){
           const signal=signalOfferChange(env);if(ctx?.waitUntil)ctx.waitUntil(signal);else await signal;
         }
