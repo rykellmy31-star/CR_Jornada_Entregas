@@ -28,5 +28,5 @@ export function remainingRoute(route,point,minutes){
  const rad=Math.PI/180,cos=Math.cos(point[0]*rad),xy=p=>[(p[1]-point[1])*111195*cos,(p[0]-point[0])*111195];
  let best=Infinity,along=0,total=0;
  for(let i=1;i<route.length;i++){const a=xy(route[i-1]),b=xy(route[i]),dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(!len)continue;const t=Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dy)/(len*len))),dist=Math.hypot(a[0]+dx*t,a[1]+dy*t);if(dist<best){best=dist;along=total+t*len}total+=len}
- if(best>100||!total)return null;const meters=Math.max(0,Math.round(total-along));return {meters,minutes:Number.isFinite(minutes)&&minutes>0?Math.max(1,Math.ceil(minutes*meters/total)):null};
+ if(best>100||!total)return null;const meters=Math.max(0,Math.round(total-along));return {meters,minutes:Number.isFinite(minutes)&&minutes>0?Math.max(1,Math.ceil(minutes*(total-along)/total-1e-9)):null};
 }
