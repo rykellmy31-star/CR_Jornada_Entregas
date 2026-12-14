@@ -20,7 +20,7 @@ const json=(x,status=200)=>new Response(JSON.stringify(x),{status,headers:{'Cont
 export async function publicRegion(request,env={}){
  if(request.method==='GET'){
   const cf=request.cf||{};
-  const region=assessRegion({city:cf.city,state:cf.regionCode||cf.region,country:cf.country,source:'network'},env);let visit_id=null;if(new URL(request.url).searchParams.get('visit')==='1')try{visit_id=await recordAccess(env.DB,request,region)}catch{}return json({...region,visit_id});
+  const region=assessRegion({city:cf.city,state:cf.regionCode||cf.region,country:cf.country,source:'network'},env);let visit_id=null;if(new URL(request.url).searchParams.get('visit')==='1')try{visit_id=await recordAccess(env.DB,request,region,new URL(request.url).searchParams.get('page')==='preregistration'?'preregistration':'storefront')}catch{}return json({...region,visit_id});
  }
  if(request.method!=='POST')return json({error:'Método não permitido.'},405);
  if(Number(request.headers.get('Content-Length')||0)>1024)return json({error:'Solicitação inválida.'},413);
