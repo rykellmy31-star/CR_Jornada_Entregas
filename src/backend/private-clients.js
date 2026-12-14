@@ -1,3 +1,4 @@
+import {serviceStatus,pausedResponse} from './service-control.js';
 import {flowStages,payerEmail,savePayerEmail} from './courier-flow.js';
 import {courierWalletEnabled} from './courier-wallet.js';
 import {addressBookRoute} from './client-addresses.js';
@@ -290,6 +291,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
   const city=await one(db,'SELECT city_default,state_default FROM api_configurations WHERE id=1');const learned=await learnedSearch(db,query);if(body.learned_only===true)return json({results:learned});const external=await searchAddresses(db,query,city?.city_default||'Itanhém',city?.state_default||'BA',{strict:true});return json({...external,results:[...learned,...external.results]});
  }
  if(path==='/api/private/quote'&&method==='POST'){
+  if(!(await serviceStatus(db)).enabled)return pausedResponse();
   try{
    const p=JSON.parse(c.pricing_json),count=checkNum(body.count,1,p.max_packages),simple=body.size===undefined&&body.weight===undefined&&body.package_description===undefined,weight=simple?0:checkNum(body.weight,0.1,p.max_weight_kg),size=simple?'SMALL':body.size;
    if(!Number.isInteger(count)||!['SMALL','MEDIUM','LARGE'].includes(size))throw Error('Pacotes inválidos.');
@@ -318,6 +320,7 @@ export async function privateRoute(db,{path,method,body,user,origin,guest=false,
   const key=str(body.quote_id,100),idem='PRIVATE_'+key;
   const previous=await one(db,'SELECT d.id,d.order_code FROM deliveries d JOIN private_orders o ON o.delivery_id=d.id WHERE d.idempotency_key=? AND o.user_id=?',idem,user.id);
   if(previous)return json({ok:true,delivery:previous,deduplicated:true,...(guest?{tracking_token:key}:{})});
+  if(!(await serviceStatus(db)).enabled)return pausedResponse();
   const quote=shoppingRelease?await one(db,"SELECT details_json FROM shopping_orders WHERE id=? AND quote_id=? AND user_id=? AND state='pending' AND created_at>=datetime('now','-24 hours')",shoppingRelease.id,key,user.id):await one(db,"SELECT * FROM private_quotes WHERE id=? AND user_id=? AND expires_at>datetime('now')",key,user.id);
   if(!quote)return err('Cotação expirada ou compra já analisada.',409);
   const {d,route,price,pricing,purchase}=JSON.parse(quote.details_json);

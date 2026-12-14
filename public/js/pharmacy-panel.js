@@ -1,3 +1,4 @@
+import {getServiceStatus,serviceBanner} from './service-status.js?v=2.4.77';
 // =============================================================================
 // CR JORNADA ENTREGAS — PAINEL OPERACIONAL DA ESTABELECIMENTO
 // Solicitação rápida de entregas, acompanhamento e fechamentos da próprio estabelecimento
@@ -37,6 +38,7 @@ export async function render(root, ctx = {}) {
 }
 
 async function renderRequest(root) {
+  const service=await getServiceStatus();if(!root.isConnected)return;if(service.enabled===false){root.innerHTML='<div class="card"><div class="card-body">'+serviceBanner(service)+'<button id="pharm-service-refresh" class="btn btn-outline">Atualizar disponibilidade</button></div></div>';root.querySelector('#pharm-service-refresh').onclick=()=>renderRequest(root);return;}
   const pharm = state.user?.pharmacy;
   if (!pharm) {
     root.innerHTML = `<div class="card"><div class="card-body">Estabelecimento não identificada. Contate o administrador.</div></div>`;

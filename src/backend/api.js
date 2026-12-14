@@ -1,3 +1,4 @@
+import {serviceStatus,serviceControl,publicService,pausedResponse} from './service-control.js';
 import {profilePhotoRoute} from './tracking-profile.js';
 import {accessReport} from './storefront-accesses.js';
 import {courierWalletRoute,courierChargeRoute,managedPayment,managedPaid} from './courier-wallet.js';
@@ -663,9 +664,11 @@ export async function handleApiRequest(request, env) {
     });
   }
 
+  if(path==='/api/public/service-status'&&method==='GET')return publicService(db);
   if(path==='/api/maps/street-names'&&method==='GET')return jsonResponse(await streetNames(db));
   if(path==='/api/maps/street-edits'&&method==='GET')return jsonResponse(await streetFeatures(db));
   if(path==='/api/public/feedback')return publicFeedbackRoute(db,{method,body,ip:clientIp});
+  if(method==='POST'&&['/api/guest/quote','/api/guest/orders'].includes(path)&&!(await serviceStatus(db)).enabled)return pausedResponse();
   if(path.startsWith('/api/guest/'))return guestRoute(db,{path,method,body,origin:url.origin,ip:clientIp,onOfferChange});
   if(path==='/api/auth/register-client' && method==='POST')return registerPrivate(db,body,clientIp);
   // Webhook da Evolution API (público, autenticado por token secreto da instância)
@@ -878,6 +881,8 @@ export async function handleApiRequest(request, env) {
     return jsonResponse({ error: 'Sessão expirada ou não autenticada. Faça login novamente.' }, 401);
   }
 
+  if(path==='/api/admin/delivery-service')return serviceControl(db,method,body,currentUser);
+  if(method==='POST'&&['/api/private/quote','/api/private/orders','/api/private/shopping/quote','/api/private/shopping/orders','/api/deliveries'].includes(path)&&!(await serviceStatus(db)).enabled)return pausedResponse();
   const courierPhoto=path.match(/^\/api\/admin\/couriers\/(\d+)\/photo$/);if(courierPhoto){if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);return profilePhotoRoute(db,Number(courierPhoto[1]),method,body);}
   if(path==='/api/admin/storefront-accesses'){if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);if(method!=='GET')return jsonResponse({error:'Método inválido.'},405);return accessReport(db,url.searchParams);}
   if(path==='/api/admin/learned-addresses'){

@@ -1,3 +1,4 @@
+import {serviceStatus,pausedResponse} from './service-control.js';
 import {flowStages} from './courier-flow.js';
 import {managedPayment,managedPaid,managedCharges} from './courier-wallet.js';
 import {normalizeHours,decodeHours,openingState} from '../../public/js/shop-hours.js';
@@ -151,6 +152,7 @@ export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChan
   return json({store:storePublic(s),server_now:Date.now(),products:await all(db,'SELECT id,name,category,description,photo,price_cents FROM shopping_products WHERE store_id=? AND enabled=1 ORDER BY category,name',s.id)});
  }
  if(path===base+'/quote'&&method==='POST'){
+  if(!(await serviceStatus(db)).enabled)return pausedResponse();
   const s=await one(db,'SELECT * FROM shopping_stores WHERE id=? AND enabled=1',Number(body.store_id));if(!s)return err('Estabelecimento indisponível.',404);
   if(!openingState(s.hours).open)return err('Estabelecimento fechado. '+openingState(s.hours).label,409);
   if(!Array.isArray(body.items)||!body.items.length||body.items.length>50)return err('Carrinho inválido.');
@@ -163,6 +165,7 @@ export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChan
   return privateRoute(db,{path:'/api/private/quote',method:'POST',body:{...body,pickup_address:s.street,pickup_number:s.number,pickup_contact:s.name,pickup_phone:s.phone,originLat:s.lat,originLng:s.lng,count:1,size:undefined,weight:undefined,package_description:undefined},user,origin,shoppingQuote:purchase});
  }
  if(path===base+'/orders'&&method==='POST'){
+  if(!(await serviceStatus(db)).enabled)return pausedResponse();
   const key=str(body.quote_id,100);
   const previous=await one(db,'SELECT id FROM shopping_orders WHERE quote_id=? AND user_id=?',key,user.id);if(previous){const existing=await one(db,'SELECT delivery_id,state FROM shopping_orders WHERE id=?',previous.id);return existing?.delivery_id?json({ok:true,id:previous.id,delivery_id:existing.delivery_id}):err('Este é um pedido antigo. Consulte o suporte.',409);}
   const quote=await one(db,"SELECT details_json FROM private_quotes WHERE id=? AND user_id=? AND expires_at>datetime('now')",key,user.id);

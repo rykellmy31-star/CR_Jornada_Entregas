@@ -77,6 +77,7 @@ export default {
         headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS }
       });
     } catch (err) {
+      if(String(err?.message||err).includes('DELIVERIES_PAUSED'))return withSecurityHeaders(new Response(JSON.stringify({error:'Novas entregas estão temporariamente pausadas.',code:'DELIVERIES_PAUSED'}),{status:409,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}}));
       // Erro nunca vaza detalhes internos para o cliente
       console.error('Erro no worker:', err?.stack || err);
       return new Response(

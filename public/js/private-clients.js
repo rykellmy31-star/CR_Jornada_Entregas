@@ -1,10 +1,11 @@
+import {getServiceStatus,serviceBanner} from './service-status.js?v=2.4.77';
 import {trackingDetails} from './tracking-profile.js?v=2.4.76';
 import {addressSelectorMarkup,bindAddressSelector,getAddresses} from './client-addresses.js?v=2.4.69';
 import {purchaseSummary} from './shopping.js?v=2.4.69';
 import {guestTrackingInterval} from './performance.js?v=2.4.69';
 import {deliveryReviewButton,bindDeliveryReviews} from './feedback.js?v=2.4.69';
 import {validTrackingPoint,applyCourierFix,clearCourierMotion,courierMarkerHtml} from './tracking-motion.js?v=2.4.69';
-import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.69';
+import {renderClientHome,renderClientSupport} from './client-home.js?v=2.4.77';
 import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.38';
 import {api,esc,money,toast,state,modal,closeModal,emptyState,statusBadge,confirmDialog} from './core.js';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
@@ -60,6 +61,8 @@ function settingsModal(s,refresh){
 }
 async function request(root,{guest=false,onBack}={}){
  const endpoint=guest?'/api/guest':'/api/private';
+ const service=await getServiceStatus();if(!root.isConnected)return;
+ if(service.enabled===false){root.innerHTML='<div class="card"><div class="card-body"><h2>Solicitar entrega</h2>'+serviceBanner(service)+'<button id="p-refresh" class="btn btn-outline">Atualizar disponibilidade</button></div></div>';root.querySelector('#p-refresh').onclick=()=>request(root,{guest,onBack});return;}
  const me=await api(guest?endpoint+'/config':endpoint+'/me');if(!root.isConnected)return;
  if(!me.approved||!me.enabled){root.innerHTML='<div class="card"><div class="card-body"><h2>Nova encomenda</h2><p>'+(!me.approved?'Seu acesso está bloqueado. Contate o administrador.':'Novas solicitações estão temporariamente indisponíveis.')+'</p><button class="btn btn-outline" id="p-refresh">Atualizar</button></div></div>';root.querySelector('#p-refresh').onclick=()=>request(root,{guest,onBack});return}
  const address=(id,label,person)=>`<div class="simple-stop"><h3>${label}</h3>${guest?'':addressSelectorMarkup('saved-'+id,'Usar endereço salvo')}<label class="form-label" for="r-${id}">Endereço completo</label><div class="simple-address"><input class="form-input" id="r-${id}" required placeholder="Rua, número e bairro" autocomplete="off"><button class="btn btn-outline btn-sm" type="button" id="r-${id}-search">Buscar</button></div><div id="r-${id}-results"></div><div class="simple-location"><span id="r-${id}-status" class="form-hint"></span><button class="btn btn-outline btn-sm" type="button" id="r-${id}-map-toggle">Marcar no mapa</button></div>${id==='pickup'?'<button id="r-location" class="btn btn-outline cr-locate" type="button">◎ Usar minha localização atual</button>':''}<div hidden id="r-${id}-map-wrap"><div id="r-${id}-map" class="map-box private-map cr-picker"></div><p class="form-hint">Toque ou arraste o marcador para ajustar o local exato.</p><button type="button" class="btn btn-accent btn-sm" id="r-${id}-map-confirm">Confirmar este local</button></div><div class="form-group" id="r-${id}-number-wrap" hidden><label class="form-label" for="r-${id}-number">Número *</label><input class="form-input" id="r-${id}-number" placeholder="Ex.: 123" maxlength="30" disabled required pattern="[0-9][A-Za-z0-9 ]*" title="Informe o número do imóvel, por exemplo 123 ou 123 A"></div>${field('r-'+id+'-name',person)}${field('r-'+id+'-phone',id==='pickup'?'WhatsApp de quem entrega':'WhatsApp de quem recebe','tel')}</div>`;
