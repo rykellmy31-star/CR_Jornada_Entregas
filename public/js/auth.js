@@ -46,6 +46,7 @@ export async function renderAuth(onAuthenticated) {
     return;
   }
 
+  if(isClient&&bootstrap.private_signup_enabled&&new URLSearchParams(location.search).get('precadastro')==='1')return renderClientRegistration(onAuthenticated,true);
   app.innerHTML = shell(
     `<form id="login-form" autocomplete="on">
       <div class="form-group" style="margin-bottom:14px">
@@ -61,13 +62,13 @@ export async function renderAuth(onAuthenticated) {
         ${isClient?'Acesse sua conta para solicitar ou acompanhar entregas.':'Acesso exclusivo a usuários autorizados desta área.'}
       </p>
       ${isClient&&bootstrap.guest_order_enabled?'<button class="btn btn-accent" type="button" id="guest-order" style="width:100%;margin-top:12px">Solicitar entrega sem cadastro</button>':''}
-      ${isClient&&bootstrap.private_signup_enabled?'<button class="btn btn-outline" type="button" id="client-register" style="width:100%;margin-top:12px">Criar conta de cliente</button>':''}
+      ${isClient&&bootstrap.private_signup_enabled?'<button class="btn btn-outline" type="button" id="client-register" style="width:100%;margin-top:12px">Garantir meu pré-cadastro</button>':''}
     </form>`,
     `<span>Sistema seguro · LGPD</span><span>${esc(bootstrap.timezone || 'America/Sao_Paulo')}</span>`
   );
 
   document.getElementById('guest-order')?.addEventListener('click',()=>renderGuestRequest(()=>renderAuth(onAuthenticated)));
-  document.getElementById('client-register')?.addEventListener('click',()=>renderClientRegistration(onAuthenticated));
+  document.getElementById('client-register')?.addEventListener('click',()=>renderClientRegistration(onAuthenticated,true));
   document.getElementById('login-form').addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const btn = document.getElementById('login-btn');
@@ -151,9 +152,9 @@ function renderSetup(onAuthenticated) {
   });
 }
 
-function renderClientRegistration(onAuthenticated){
+function renderClientRegistration(onAuthenticated,pre=false){
  const app=document.getElementById('app');
- app.innerHTML=shell('<form id="client-signup"><div class="form-group"><label class="form-label" for="cs-name">Nome completo</label><input class="form-input" id="cs-name" required autocomplete="name"></div><div class="form-group"><label class="form-label" for="cs-phone">WhatsApp com DDD (Login)</label><input class="form-input" id="cs-phone" type="tel" required autocomplete="tel-national" placeholder="Ex.: 73999991234"></div><div class="form-group"><label class="form-label" for="cs-pass">Senha (mínimo 10 caracteres)</label><input class="form-input" id="cs-pass" type="password" minlength="10" required autocomplete="new-password"></div><p class="form-hint">Seu cadastro é liberado na hora. Cada WhatsApp pode ser usado em apenas uma conta. Para entrar, use apenas DDD + número, sem o 55. Ex.: 73999991234.</p><p class="form-hint">Ao escolher Criar conta e receber boas-vindas, você solicita uma única mensagem da CR Jornada pelo WhatsApp informado, com informações do pré-lançamento, benefícios elegíveis e convite opcional ao grupo.</p><button class="btn btn-accent" type="submit" value="welcome">Criar conta e receber boas-vindas</button> <button class="btn btn-outline" type="submit" value="silent">Criar conta sem mensagem</button> <button class="btn btn-outline" type="button" id="cs-back">Voltar</button></form>');
- document.getElementById('cs-back').onclick=()=>renderAuth(onAuthenticated);
- document.getElementById('client-signup').onsubmit=async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('button[type=submit]');btn.disabled=true;try{await api('/api/auth/register-client',{method:'POST',body:{name:document.getElementById('cs-name').value,phone:document.getElementById('cs-phone').value,password:document.getElementById('cs-pass').value,welcome_notice:e.submitter?.value==='welcome'?'welcome-2026-12-v1':null}});toast('Conta criada! Você já pode entrar.');await renderAuth(onAuthenticated)}catch(e){toast(e.message,'error')}finally{btn.disabled=false}};
+ app.innerHTML=shell((pre?'<div class="cr-prelaunch"><strong>Garanta sua vaga no pré-lançamento</strong><p>Vagas promocionais para os primeiros 30 clientes. Crie sua conta para participar.</p></div>':'')+'<form id="client-signup"><div class="form-group"><label class="form-label" for="cs-name">Nome completo</label><input class="form-input" id="cs-name" required autocomplete="name"></div><div class="form-group"><label class="form-label" for="cs-phone">WhatsApp com DDD (Login)</label><input class="form-input" id="cs-phone" type="tel" required autocomplete="tel-national" placeholder="Ex.: 73999991234"></div><div class="form-group"><label class="form-label" for="cs-pass">Senha (mínimo 10 caracteres)</label><input class="form-input" id="cs-pass" type="password" minlength="10" required autocomplete="new-password"></div><p class="form-hint">Seu cadastro é liberado na hora. Cada WhatsApp pode ser usado em apenas uma conta. Para entrar, use apenas DDD + número, sem o 55. Ex.: 73999991234.</p><p class="form-hint">Ao escolher Criar conta e receber boas-vindas, você solicita uma única mensagem da CR Jornada pelo WhatsApp informado, com informações do pré-lançamento, benefícios elegíveis e convite opcional ao grupo.</p><button class="btn btn-accent" type="submit" value="welcome">Criar conta e receber boas-vindas</button> <button class="btn btn-outline" type="submit" value="silent">Criar conta sem mensagem</button> <button class="btn btn-outline" type="button" id="cs-back">Voltar</button></form>');
+ document.getElementById('cs-back').onclick=()=>{if(pre)history.replaceState(null,'','/cliente');renderAuth(onAuthenticated)};
+ document.getElementById('client-signup').onsubmit=async e=>{e.preventDefault();const btn=e.currentTarget.querySelector('button[type=submit]');btn.disabled=true;try{const result=await api('/api/auth/register-client',{method:'POST',body:{name:document.getElementById('cs-name').value,phone:document.getElementById('cs-phone').value,password:document.getElementById('cs-pass').value,welcome_notice:e.submitter?.value==='welcome'?'welcome-2026-12-v1':null}});toast(result.preregistration?.reserved?'Conta criada! Sua vaga nº '+result.preregistration.slot+' está garantida.':'Conta criada! Você já pode entrar.');if(pre)history.replaceState(null,'','/cliente');await renderAuth(onAuthenticated)}catch(e){toast(e.message,'error')}finally{btn.disabled=false}};
 }

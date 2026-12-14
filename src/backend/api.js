@@ -1,3 +1,4 @@
+import {publicPreregistration,preregistrationRoute} from './preregistration.js';
 import {welcomeAdmin} from './customer-welcome.js';
 import {serviceStatus,serviceControl,publicService,pausedResponse} from './service-control.js';
 import {profilePhotoRoute} from './tracking-profile.js';
@@ -665,6 +666,7 @@ export async function handleApiRequest(request, env, ctx) {
     });
   }
 
+  if(path==='/api/public/preregistration'&&method==='GET')return publicPreregistration(db);
   if(path==='/api/public/service-status'&&method==='GET')return publicService(db);
   if(path==='/api/maps/street-names'&&method==='GET')return jsonResponse(await streetNames(db));
   if(path==='/api/maps/street-edits'&&method==='GET')return jsonResponse(await streetFeatures(db));
@@ -882,6 +884,7 @@ export async function handleApiRequest(request, env, ctx) {
     return jsonResponse({ error: 'Sessão expirada ou não autenticada. Faça login novamente.' }, 401);
   }
 
+  if(path==='/api/private/preregistration')return preregistrationRoute(db,method,currentUser);
   if(path==='/api/admin/customer-welcome')return welcomeAdmin(db,method,body,currentUser);
   if(path==='/api/admin/delivery-service')return serviceControl(db,method,body,currentUser);
   if(method==='POST'&&['/api/private/quote','/api/private/orders','/api/private/shopping/quote','/api/private/shopping/orders','/api/deliveries'].includes(path)&&!(await serviceStatus(db)).enabled)return pausedResponse();

@@ -1,3 +1,4 @@
+import {preregistrationStatus} from './preregistration.js';
 import {dispatchQueuedNotificationById} from './whatsapp.js';
 const q=(db,s,...p)=>db.prepare(s).bind(...p),one=(db,s,...p)=>q(db,s,...p).first();
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
@@ -17,7 +18,7 @@ export function welcomeMessage(cfg,name,eligible=false){
 }
 export async function welcomeAdmin(db,method,body,user){
  if(user?.role!=='admin')return json({error:'Acesso negado.'},403);
- if(method==='GET')return json(await welcomeSettings(db));
+ if(method==='GET')return json({...await welcomeSettings(db),preregistration:await preregistrationStatus(db)});
  if(method!=='PUT')return json({error:'Método inválido.'},405);
  const link=String(body?.group_url||'').trim(),message=String(body?.message||'').trim();
  if(typeof body?.enabled!=='boolean'||typeof body?.promotion_enabled!=='boolean'||!message||message.length>1800||link&&!/^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]{10,100}$/.test(link))return json({error:'Confira a mensagem e o link de convite do grupo.'},400);
@@ -28,8 +29,7 @@ export async function scheduleWelcome(db,phone,name,notice,ctx){
  if(notice!==NOTICE_VERSION||!/^55\d{10,11}$/.test(phone))return;
  const cfg=await welcomeSettings(db);if(!cfg.enabled)return;
  const user=await one(db,'SELECT user_id FROM private_clients WHERE phone=?',phone);if(!user)return;
- const count=await one(db,'SELECT count(*) AS n FROM private_clients WHERE user_id<=?',user.user_id);
- const eligible=Number(count?.n)>0&&Number(count.n)<=30;
+ const eligible=(await preregistrationStatus(db,user.user_id)).reserved;
  const key='CLIENT_WELCOME_'+phone;
  const message=welcomeMessage(cfg,name,eligible);
  await db.batch([db.prepare("CREATE TABLE IF NOT EXISTS customer_welcome_receipts(user_id INTEGER PRIMARY KEY,notice_version TEXT NOT NULL,accepted_at TEXT NOT NULL DEFAULT(datetime('now')),benefit_reserved INTEGER NOT NULL DEFAULT 0)"),q(db,'INSERT OR IGNORE INTO customer_welcome_receipts(user_id,notice_version,benefit_reserved) VALUES(?,?,?)',user.user_id,NOTICE_VERSION,Number(eligible&&cfg.promotion_enabled)),q(db,"INSERT INTO notification_queue(idempotency_key,delivery_id,notification_type,recipient_number,message_body,status,attempts,max_attempts,next_retry_at) VALUES(?,NULL,'BOAS_VINDAS_CLIENTE',?,?,'PENDING',0,6,datetime('now')) ON CONFLICT(idempotency_key) DO NOTHING",key,phone,message)]);
