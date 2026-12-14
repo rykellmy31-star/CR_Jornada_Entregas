@@ -1,12 +1,13 @@
 import {dispatchQueuedNotificationById} from './whatsapp.js';
 const q=(db,s,...p)=>db.prepare(s).bind(...p),one=(db,s,...p)=>q(db,s,...p).first();
 const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
+export const DEFAULT_GROUP_URL='https://chat.whatsapp.com/EdWjFi6C4nyAJbIfrv5Xpn';
 export const NOTICE_VERSION='welcome-2026-12-v1';
 export const DEFAULT_WELCOME='🎉 *Parabéns, {nome}!*\n\nSeu cadastro na *CR Jornada Entregas* foi realizado com sucesso! 🏍️💚\n\nVocê já faz parte do nosso pré-lançamento. Explore a plataforma e envie suas sugestões enquanto preparamos o início das entregas.\n\n{beneficio}{grupo}🌐 https://entregas.crjornada.com\n\n*CR Jornada Entregas*';
 export async function welcomeSettings(db){
  const table=await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='customer_welcome_settings'");
  const row=table?await one(db,'SELECT * FROM customer_welcome_settings WHERE id=1'):null;
- return {enabled:row?!!row.enabled:true,group_url:row?.group_url||'',message:row?.message||DEFAULT_WELCOME,promotion_enabled:!!row?.promotion_enabled};
+ return {enabled:row?!!row.enabled:true,group_url:row?.group_url??DEFAULT_GROUP_URL,message:row?.message||DEFAULT_WELCOME,promotion_enabled:!!row?.promotion_enabled};
 }
 export function welcomeMessage(cfg,name,eligible=false){
  const first=String(name||'cliente').trim().split(/\s+/)[0].replace(/[\r\n*_~]/g,'').slice(0,60);
