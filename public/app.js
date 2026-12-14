@@ -3,34 +3,34 @@
 // Painel Administrativo do Proprietário + Painel Operacional das Farmácias
 // =============================================================================
 
-import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight,shoppingNavLabel} from './js/performance.js?v=2.4.84';
-const renderAuth=(...args)=>import('./js/auth.js?v=2.4.84').then(m=>m.renderAuth(...args));
-import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.84';
+import {lazyFeature,ensureMaps,ensureQr,pollingInterval,singleFlight,shoppingNavLabel} from './js/performance.js?v=2.4.85';
+const renderAuth=(...args)=>import('./js/auth.js?v=2.4.85').then(m=>m.renderAuth(...args));
+import {currentPortal,acceptsRole} from './js/portals.js?v=2.4.85';
 import { api, esc, playChime, setToken, state, toast, modal, closeModal, dateTimeBR, dateBR } from './js/core.js';
 
-const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.84'));
-const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.84'),ensureMaps);
-const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.84'),ensureMaps);
-const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.84'));
-const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.84'));
-const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.84'));
-const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.84'));
-const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.84'));
-const accessReports=lazyFeature(()=>import('./js/admin-accesses.js?v=2.4.84'));
-const serviceControl=lazyFeature(()=>import('./js/admin-service-control.js?v=2.4.84'));
-const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.84'));
-const welcome=lazyFeature(()=>import('./js/admin-welcome.js?v=2.4.84'));
-const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.84'),ensureQr);
-const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.84'),ensureMaps);
-const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.84'));
-const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.84'));
-const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.84'));
-const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.84'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
-const courierWallet=lazyFeature(()=>import('./js/courier-wallet.js?v=2.4.84'));
-const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.84'));
-const addresses=lazyFeature(()=>import('./js/client-addresses.js?v=2.4.84'));
-const shopping=lazyFeature(()=>import('./js/shopping.js?v=2.4.84'));
-const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.84'));
+const dashboard=lazyFeature(()=>import('./js/admin-dashboard.js?v=2.4.85'));
+const deliveries=lazyFeature(()=>import('./js/admin-deliveries.js?v=2.4.85'),ensureMaps);
+const pharmacies=lazyFeature(()=>import('./js/admin-pharmacies.js?v=2.4.85'),ensureMaps);
+const contracts=lazyFeature(()=>import('./js/admin-contracts.js?v=2.4.85'));
+const financial=lazyFeature(()=>import('./js/admin-financial.js?v=2.4.85'));
+const closings=lazyFeature(()=>import('./js/admin-closings.js?v=2.4.85'));
+const motorcycle=lazyFeature(()=>import('./js/admin-motorcycle.js?v=2.4.85'));
+const maintenance=lazyFeature(()=>import('./js/admin-maintenance.js?v=2.4.85'));
+const accessReports=lazyFeature(()=>import('./js/admin-accesses.js?v=2.4.85'));
+const serviceControl=lazyFeature(()=>import('./js/admin-service-control.js?v=2.4.85'));
+const reports=lazyFeature(()=>import('./js/admin-reports.js?v=2.4.85'));
+const welcome=lazyFeature(()=>import('./js/admin-welcome.js?v=2.4.85'));
+const whatsapp=lazyFeature(()=>import('./js/admin-whatsapp.js?v=2.4.85'),ensureQr);
+const mapsConfig=lazyFeature(()=>import('./js/admin-maps.js?v=2.4.85'),ensureMaps);
+const settings=lazyFeature(()=>import('./js/admin-settings.js?v=2.4.85'));
+const pharmacyPanel=lazyFeature(()=>import('./js/pharmacy-panel.js?v=2.4.85'));
+const couriers=lazyFeature(()=>import('./js/couriers.js?v=2.4.85'));
+const privateClients=lazyFeature(()=>import('./js/private-clients.js?v=2.4.85'),options=>state.user?.role==='private_client'&&['request','orders','tracking'].includes(options?.view)?ensureMaps():Promise.resolve());
+const courierWallet=lazyFeature(()=>import('./js/courier-wallet.js?v=2.4.85'));
+const wallet=lazyFeature(()=>import('./js/wallet.js?v=2.4.85'));
+const addresses=lazyFeature(()=>import('./js/client-addresses.js?v=2.4.85'));
+const shopping=lazyFeature(()=>import('./js/shopping.js?v=2.4.85'));
+const feedback=lazyFeature(()=>import('./js/feedback.js?v=2.4.85'));
 const PRIVATE_TABS=[{id:'private-home',label:'Início',icon:'⌂',module:privateClients,view:'home'},{id:'private-request',label:'Solicitar entrega',icon:'📦',module:privateClients,view:'request'},{id:'private-tracking',label:'Acompanhar entrega',icon:'📍',module:privateClients,view:'tracking'},{id:'private-orders',label:'Minhas entregas',icon:'🧾',module:privateClients,view:'orders'},{id:'private-shopping',label:'Modo Compra',icon:'🛒',module:shopping,hiddenFromNav:true},{id:'private-addresses',label:'Meus endereços',icon:'📍',module:addresses},{id:'private-wallet',label:'Minha carteira',icon:'💳',module:wallet},{id:'private-support',label:'Suporte',icon:'💬',module:privateClients,view:'support'}];
 const COURIER_TABS=[{id:'courier',label:'Mapa',icon:'🏍️',module:couriers},{id:'courier-history',label:'Histórico e ganhos',icon:'🧾',module:couriers,view:'history'},{id:'courier-wallet',label:'Minha carteira',icon:'💳',module:courierWallet},{id:'courier-notifications',label:'Notificações',icon:'🔔',module:couriers,view:'notifications',sidebarOnly:true}];
 
@@ -66,7 +66,7 @@ const PHARMACY_TABS = [
 ];
 
 // Version of this loaded bundle, not the latest remote release.
-const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.84';
+const LOADED_WEB_VERSION = new URL(import.meta.url).searchParams.get('v') || '2.4.85';
 const versionLabel = '<span class="cr-loaded-version" aria-label="Versão do sistema carregada: '+esc(LOADED_WEB_VERSION)+'">v'+esc(LOADED_WEB_VERSION)+'</span>';
 
 const developerCredit = '<span class="cr-developer-credit">Desenvolvido por Carlos Rykellmy Santos Correia</span>';
@@ -382,54 +382,37 @@ export async function requestPushPermission() {
 function openNotificationCenter() {
   const list = state.notifications.list || [];
   const body = list.length
-    ? `<div style="display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow-y:auto">
-        ${list
-          .map(
-            (n, idx) => `<div class="card" style="margin:0;${n.is_read ? '' : 'border-left:4px solid var(--green-500)'}">
-            <div class="card-body" style="padding:12px 14px">
-              <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
-                <strong style="font-size:0.92rem">${esc(n.title)}</strong>
-                <small style="color:var(--text-light);white-space:nowrap">${esc(dateTimeBR(n.created_at))}</small>
-              </div>
-              <p class="form-hint" style="margin-top:4px">${esc(n.message)}</p>
-              ${n.delivery_id ? `<button class="btn btn-outline btn-sm" style="margin-top:8px" data-open-delivery="${n.delivery_id}">Abrir entrega</button>` : ''}
-              ${idx === 0 ? '' : ''}
-            </div></div>`
-          )
-          .join('')}
-      </div>`
+    ? '<div class="cr-notification-list" role="list">'+list.map(n=>{
+      const unread=!Number(n.is_read),id=Number(n.delivery_id);
+      return `<article role="listitem" class="cr-notification-item${unread?' is-unread':''}">
+        <div class="cr-notification-heading"><strong>${esc(n.title||'Notificação')}</strong><small>${esc(dateTimeBR(n.created_at))}</small></div>
+        <p class="cr-notification-message">${esc(n.message||'Sem detalhes adicionais.')}</p>
+        ${Number.isSafeInteger(id)&&id>0?`<button class="btn btn-outline btn-sm" data-open-delivery="${id}">Abrir entrega</button>`:''}
+      </article>`;
+    }).join('')+'</div>'
     : '<p class="form-hint">Nenhuma notificação registrada.</p>';
-
-  modal({
+  const root=modal({
     title: '🔔 Central de notificações',
     body,
     footer: `<button class="btn btn-outline" id="notif-read">Marcar todas como lidas</button>
              <button class="btn btn-accent" id="notif-test">Testar notificação</button>`
   });
-
-  document.querySelectorAll('[data-open-delivery]').forEach((btn) => {
-    btn.onclick = () => {
-      closeModal();
-      openDeliveryDetail(Number(btn.dataset.openDelivery));
-    };
+  root.querySelector('.modal-backdrop').classList.add('cr-notification-backdrop');
+  root.querySelector('.modal-content').classList.add('cr-notification-modal');
+  root.querySelectorAll('[data-open-delivery]').forEach(btn=>{
+    btn.onclick=()=>{closeModal();openDeliveryDetail(Number(btn.dataset.openDelivery));};
   });
-
-  document.getElementById('notif-read').onclick = async () => {
-    await api('/api/notifications/mark-read', { method: 'POST' });
-    closeModal();
-    refreshNotificationBadge({ alertOnNew: false });
+  const read=root.querySelector('#notif-read'),test=root.querySelector('#notif-test');
+  read.onclick=async()=>{
+    read.disabled=true;
+    try{await api('/api/notifications/mark-read',{method:'POST'});await refreshNotificationBadge({alertOnNew:false});if(read.isConnected)openNotificationCenter();}
+    catch(err){toast(err.message,'error');if(read.isConnected)read.disabled=false;}
   };
-  document.getElementById('notif-test').onclick = async () => {
-    try {
-      await api('/api/notifications/test', { method: 'POST' });
-      playChime(1);
-      await requestPushPermission();
-      await sendPushNotification();
-      toast('Notificação de teste enviada (som + push quando permitido).');
-      refreshNotificationBadge({ alertOnNew: false });
-    } catch (err) {
-      toast(err.message, 'error');
-    }
+  test.onclick=async()=>{
+    test.disabled=true;
+    try{await api('/api/notifications/test',{method:'POST'});playChime(1);await requestPushPermission();await sendPushNotification();toast('Notificação de teste enviada (som + push quando permitido).');await refreshNotificationBadge({alertOnNew:false});if(test.isConnected)openNotificationCenter();}
+    catch(err){toast(err.message,'error');}
+    finally{if(test.isConnected)test.disabled=false;}
   };
 }
 
@@ -462,7 +445,7 @@ async function boot() {
     if(tracking||params.get('solicitar')==='1'||params.get('acompanhar')==='1'){
       history.replaceState(null,'','/cliente'+location.search+location.hash);
     }else{
-      const {renderStorefront}=await import('./js/storefront.js?v=2.4.84');
+      const {renderStorefront}=await import('./js/storefront.js?v=2.4.85');
       const root=document.getElementById('app');
       document.title='CR Jornada Entregas — Sua entrega em Itanhém';
       document.querySelector('meta[name="viewport"]')?.setAttribute('content','width=device-width, initial-scale=1');
