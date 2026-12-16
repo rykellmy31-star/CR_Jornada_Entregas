@@ -23,7 +23,16 @@ public class DeliveryService extends Service {
  Location sent; long sentAt; volatile long activeUntil; PowerManager.WakeLock deliveryWake; LocationManager lm; NotificationManager nm; OfferDisplay display;
  LocationListener listener=new LocationListener(){public void onLocationChanged(Location l){receiveFix(l);}public void onProviderEnabled(String s){gpsRetryAt=0;}public void onProviderDisabled(String s){gpsRetryAt=0;}public void onStatusChanged(String s,int i,Bundle b){}};
  public IBinder onBind(Intent i){return null;}
- public void onCreate(){super.onCreate();PowerManager power=(PowerManager)getSystemService(POWER_SERVICE);deliveryWake=power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"CRJornada:activeDelivery");deliveryWake.setReferenceCounted(false);lm=(LocationManager)getSystemService(LOCATION_SERVICE);nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("online","Entregador online",2));NotificationChannel n=new NotificationChannel("offers_v3","Ofertas de entrega — som e vibração",NotificationManager.IMPORTANCE_HIGH);n.setDescription("Alertas recorrentes de entregas disponíveis");n.enableVibration(false);n.setSound(null,null);n.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);nm.createNotificationChannel(n);display=new OfferDisplay(this);bubble=new FloatingBubble(this);instance=this;main.post(visibilityLoop);}
+ final android.net.ConnectivityManager.NetworkCallback network=new android.net.ConnectivityManager.NetworkCallback(){
+  @Override public void onAvailable(android.net.Network n){
+   if(!running||stopped)return;
+   requestRefresh();
+   main.postDelayed(()->{if(!stopped){requestRefresh();MainActivity.refreshVisible();}},1500);
+  }
+ };
+ public void onCreate(){super.onCreate();
+  try{getSystemService(android.net.ConnectivityManager.class).registerDefaultNetworkCallback(network);}catch(RuntimeException ignored){}
+  PowerManager power=(PowerManager)getSystemService(POWER_SERVICE);deliveryWake=power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"CRJornada:activeDelivery");deliveryWake.setReferenceCounted(false);lm=(LocationManager)getSystemService(LOCATION_SERVICE);nm=getSystemService(NotificationManager.class);nm.createNotificationChannel(new NotificationChannel("online","Entregador online",2));NotificationChannel n=new NotificationChannel("offers_v3","Ofertas de entrega — som e vibração",NotificationManager.IMPORTANCE_HIGH);n.setDescription("Alertas recorrentes de entregas disponíveis");n.enableVibration(false);n.setSound(null,null);n.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);nm.createNotificationChannel(n);display=new OfferDisplay(this);bubble=new FloatingBubble(this);instance=this;main.post(visibilityLoop);}
  boolean fresh(Location l,long limit){if(l==null||!l.hasAccuracy()||l.getAccuracy()<0||l.getAccuracy()>200||!Double.isFinite(l.getLatitude())||!Double.isFinite(l.getLongitude())||Math.abs(l.getLatitude())>90||Math.abs(l.getLongitude())>180)return false;long age=SystemClock.elapsedRealtime()-l.getElapsedRealtimeNanos()/1000000L;return age>=0&&age<=limit;}
  void receiveFix(Location l){if(!tracking||stopped||!fresh(l,45000))return;Location old=latest;if(fresh(old,15000)&&l.getElapsedRealtimeNanos()<old.getElapsedRealtimeNanos())return;if(fresh(old,10000)&&l.getAccuracy()>old.getAccuracy()*2&&l.getAccuracy()-old.getAccuracy()>30)return;latest=l;if(display!=null)display.refreshRoute();}
  boolean permitted(){return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==0||checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==0;}
@@ -38,20 +47,26 @@ public class DeliveryService extends Service {
  activeUntil=active?SystemClock.elapsedRealtime()+120000L:0;updateWake(active);
  if(!online&&!active)delay=45;
  main.post(()->{this.online=online;known=true;gps(online||active||appVisible);nm.notify(1,ongoing(active?"Localização durante a entrega":online?"Online — aguardando entregas":"Offline — sem receber ofertas"));refreshBubble();});
- if(active){delay=Math.max(5,Math.min(10,config.moving));Location l=latest;long now=SystemClock.elapsedRealtime();if(fresh(l,45000)&&(sent==null||now-sentAt>=config.stopped*1000L||(now-sentAt>=config.moving*1000L&&sent.distanceTo(l)>=15))){req("/api/courier/location","POST",new JSONObject().put("lat",l.getLatitude()).put("lng",l.getLongitude()).put("accuracy",l.getAccuracy()));sent=l;sentAt=now;}}
+ if(active){delay=Math.max(5,Math.min(10,config.moving));Location l=latest;long now=SystemClock.elapsedRealtime();if(fresh(l,30000)&&(sent==null||l.getElapsedRealtimeNanos()>sent.getElapsedRealtimeNanos())&&(sent==null||now-sentAt>=config.stopped*1000L||(now-sentAt>=config.moving*1000L&&sent.distanceTo(l)>=15))){try{JSONObject ack=req("/api/courier/location","POST",new JSONObject().put("lat",l.getLatitude()).put("lng",l.getLongitude()).put("accuracy",l.getAccuracy()));if(ack.optBoolean("stored",true)){sent=l;sentAt=now;}}
+  catch(SecurityException denied){throw denied;}
+  catch(Exception transientFailure){delay=5;} // Keep only the newest fix. Offer alerts still run.
+ }}
  else if(sent!=null){req("/api/courier/location","DELETE",null);sent=null;}
  JSONArray offers=online&&state.optBoolean("alerts",true)?req("/api/courier/native-offers","GET",null).optJSONArray("offers"):null;main.post(()->{if(!actionBusy.get())display.show(offers);refreshBubble();});
  }catch(SecurityException e){main.post(this::stopSelf);return 45;}catch(Exception e){final boolean keep=SystemClock.elapsedRealtime()<activeUntil;if(!keep)updateWake(false);else delay=5;main.post(()->{display.clear();if(!keep&&!appVisible)gps(false);known=false;refreshBubble();});}return delay;}
  void gps(boolean on){
   on=on&&!stopped;
   if(!on){tracking=false;latest=null;gpsRetryAt=0;if(currentRequest!=null){currentRequest.cancel();currentRequest=null;}try{lm.removeUpdates(listener);}catch(Exception ignored){}return;}
-  if(!tracking||gpsCapture!=config.capture){tracking=true;gpsCapture=config.capture;gpsRetryAt=0;}
+  if(!tracking){tracking=true;gpsRetryAt=0;}
   maintainGps();
  }
  void maintainGps(){
   if(!tracking||stopped||!permitted())return;
   if(Build.VERSION.SDK_INT>=29&&!locationType){ensureLocationType();if(!locationType)return;}
   long now=SystemClock.elapsedRealtime();
+  boolean delivering=now<activeUntil;
+  int target=delivering?Math.min(config.capture,config.moving):appVisible?config.capture:30;
+  if(target!=gpsCapture){gpsCapture=target;gpsRetryAt=0;}
   if(gpsRetryAt==0||now-gpsRetryAt>=30000){
    gpsRetryAt=now;try{lm.removeUpdates(listener);}catch(Exception ignored){}
    for(String provider:new String[]{LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER,"fused"}){
@@ -62,7 +77,7 @@ public class DeliveryService extends Service {
     }catch(Exception ignored){}
    }
   }
-  if(Build.VERSION.SDK_INT>=30&&!fresh(latest,20000)&&now-currentRequestAt>=12000){
+  if(Build.VERSION.SDK_INT>=30&&!fresh(latest,Math.max(20000,gpsCapture*1500))&&now-currentRequestAt>=12000){
    currentRequestAt=now;if(currentRequest!=null)currentRequest.cancel();currentRequest=new CancellationSignal();final CancellationSignal signal=currentRequest;
    for(String provider:new String[]{"fused",LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER}){
     try{if(!lm.isProviderEnabled(provider))continue;if(provider.equals(LocationManager.GPS_PROVIDER)&&checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)!=0)continue;
@@ -90,5 +105,5 @@ public class DeliveryService extends Service {
    final boolean success=ok;main.post(()->{actionBusy.set(false);if(stopped)return;if(!success)display.dismissed="";display.clear();Toast.makeText(this,success?(accept?"Entrega aceita":"Oferta recusada"):"Não foi possível confirmar. Atualizando ofertas…",Toast.LENGTH_SHORT).show();MainActivity.refreshVisible();if(success&&accept)try{launch().send();}catch(Exception ignored){}requestRefresh();});
   });}catch(Exception e){actionBusy.set(false);display.dismissed="";requestRefresh();}
  }
- public void onDestroy(){stopped=true;running=false;updateWake(false);gps(false);display.clear();main.removeCallbacks(visibilityLoop);if(bubble!=null)bubble.hide();if(instance==this)instance=null;worker.shutdownNow();events.shutdownNow();routes.shutdownNow();actions.shutdownNow();super.onDestroy();}
+ public void onDestroy(){stopped=true;try{getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(network);}catch(RuntimeException ignored){}running=false;updateWake(false);gps(false);display.clear();main.removeCallbacks(visibilityLoop);if(bubble!=null)bubble.hide();if(instance==this)instance=null;worker.shutdownNow();events.shutdownNow();routes.shutdownNow();actions.shutdownNow();super.onDestroy();}
 }
