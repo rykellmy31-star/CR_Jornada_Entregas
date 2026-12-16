@@ -595,7 +595,7 @@ export async function enqueueWhatsAppNotification(
  * "SENT" = a API aceitou a mensagem. "DELIVERED" só é gravado quando o webhook
  * de confirmação (MESSAGES_UPDATE) informa entrega/leitura.
  */
-export async function dispatchQueuedNotificationById(db, queueId) {
+export async function dispatchQueuedNotificationById(db, queueId, {force=false,manual=false}={}) {
   const item = await db.prepare('SELECT * FROM notification_queue WHERE id = ?').bind(queueId).first();
   if (!item) return { ok: false, error: 'Item da fila não encontrado' };
   if(item.notification_type==='OFERTA_ENTREGA' && !['SENT','DELIVERED'].includes(item.status)) {
@@ -612,10 +612,25 @@ export async function dispatchQueuedNotificationById(db, queueId) {
   const recipient = normalizeWhatsAppNumber(
     item.recipient_number !== 'NAO_CONFIGURADO' ? item.recipient_number : item.notification_type==='OFERTA_ENTREGA'?'':cfg?.admin_whatsapp_number
   );
-  const newAttempts = (Number(item.attempts) || 0) + 1;
+  const welcome = item.notification_type === 'BOAS_VINDAS_CLIENTE';
+  if (welcome) {
+    // One conditional write across Workers, including cron and the manual retry button.
+    // Do not hold a DB transaction open across the provider request.
+    const claimed = await db.prepare(`
+      UPDATE notification_queue SET status='SENDING',last_attempt_at=datetime('now'),updated_at=datetime('now')
+      WHERE id=? AND status IN ('PENDING','FAILED') AND attempts=?
+        AND coalesce(api_message_id,'')='' AND sent_at IS NULL AND delivered_at IS NULL
+        AND coalesce(last_error,'')!='Cadastro excluído'
+        AND ((status='PENDING' AND attempts<max_attempts) OR ?=1)
+        AND (next_retry_at IS NULL OR next_retry_at<=datetime('now') OR ?=1)
+        AND EXISTS(SELECT 1 FROM private_clients WHERE phone=notification_queue.recipient_number)
+    `).bind(queueId,item.attempts,Number(manual),Number(force||manual)).run();
+    if (!claimed.meta.changes) return {ok:false,skipped:true,error:'Boas-vindas já processadas, em envio ou indisponíveis.'};
+  }
+  const newAttempts = (welcome && manual && item.attempts>=item.max_attempts ? 0 : Number(item.attempts)||0)+1;
 
   const fail = async (errMsg, { retryable = true } = {}) => {
-    const exhausted = newAttempts >= Number(item.max_attempts || 6);
+    const exhausted = (welcome && !retryable) || newAttempts >= Number(item.max_attempts || 6);
     const finalStatus = exhausted ? 'FAILED' : 'PENDING';
     const backoffMinutes = Math.min(30, 2 ** Math.min(newAttempts, 5));
 
@@ -671,11 +686,15 @@ export async function dispatchQueuedNotificationById(db, queueId) {
   );
 
   if (!sendResp.ok) {
+    if(welcome && (sendResp.network_error||sendResp.status>=500||sendResp.status===408)){
+      return fail('Envio incerto. Confira a conversa antes de reenviar manualmente.',{retryable:false});
+    }
     return fail(`Evolution API recusou o envio: ${sendResp.error}`);
   }
 
   const msgId = sendResp.data?.key?.id || sendResp.data?.id || '';
   if (!msgId) {
+    if(welcome)return fail('Envio sem confirmação. Confira a conversa antes de reenviar manualmente.',{retryable:false});
     return fail('Evolution API respondeu sem identificador de mensagem — envio não confirmado.');
   }
 
@@ -711,6 +730,7 @@ export async function dispatchQueuedNotificationById(db, queueId) {
 export async function retryQueueItem(db, queueId) {
   const item = await db.prepare('SELECT * FROM notification_queue WHERE id = ?').bind(queueId).first();
   if (!item) return { ok: false, error: 'Item não encontrado.' };
+  if(item.notification_type==='BOAS_VINDAS_CLIENTE')return dispatchQueuedNotificationById(db,queueId,{manual:true});
   if (item.status === 'DELIVERED') return { ok: true, already_delivered: true, status: 'DELIVERED' };
 
   await db
@@ -725,11 +745,17 @@ export async function retryQueueItem(db, queueId) {
 
 /** Processa a fila respeitando next_retry_at e o estado real de conexão. */
 export async function processNotificationQueue(db, { force = false } = {}) {
+  // An interrupted POST might already have reached WhatsApp. Require review.
+  await db.prepare(`UPDATE notification_queue SET status='FAILED',attempts=max_attempts,
+    last_error='Envio interrompido. Confira a conversa antes de reenviar manualmente.',updated_at=datetime('now')
+    WHERE notification_type='BOAS_VINDAS_CLIENTE' AND status='SENDING'
+    AND last_attempt_at<datetime('now','-5 minutes')`).run();
   const pendingRows = await db
     .prepare(
       `SELECT id FROM notification_queue
        WHERE status IN ('PENDING', 'FAILED')
          AND attempts < max_attempts
+         AND NOT (notification_type='BOAS_VINDAS_CLIENTE' AND status='FAILED')
          AND (next_retry_at IS NULL OR next_retry_at <= datetime('now') OR ? = 1)
        ORDER BY created_at ASC LIMIT 20`
     )
@@ -740,7 +766,8 @@ export async function processNotificationQueue(db, { force = false } = {}) {
   let sent = 0;
   let failed = 0;
   for (const row of items) {
-    const res = await dispatchQueuedNotificationById(db, row.id);
+    const res = await dispatchQueuedNotificationById(db, row.id,{force});
+    if(res.skipped)continue;
     if (res.ok) sent++;
     else failed++;
   }

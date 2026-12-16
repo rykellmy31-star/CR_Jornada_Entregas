@@ -32,7 +32,8 @@ export async function scheduleWelcome(db,phone,name,notice,ctx){
  const eligible=(await preregistrationStatus(db,user.user_id)).reserved;
  const key='CLIENT_WELCOME_'+phone;
  const message=welcomeMessage(cfg,name,eligible);
- await db.batch([db.prepare("CREATE TABLE IF NOT EXISTS customer_welcome_receipts(user_id INTEGER PRIMARY KEY,notice_version TEXT NOT NULL,accepted_at TEXT NOT NULL DEFAULT(datetime('now')),benefit_reserved INTEGER NOT NULL DEFAULT 0)"),q(db,'INSERT OR IGNORE INTO customer_welcome_receipts(user_id,notice_version,benefit_reserved) VALUES(?,?,?)',user.user_id,NOTICE_VERSION,Number(eligible&&cfg.promotion_enabled)),q(db,"INSERT INTO notification_queue(idempotency_key,delivery_id,notification_type,recipient_number,message_body,status,attempts,max_attempts,next_retry_at) VALUES(?,NULL,'BOAS_VINDAS_CLIENTE',?,?,'PENDING',0,6,datetime('now')) ON CONFLICT(idempotency_key) DO NOTHING",key,phone,message)]);
+ const results=await db.batch([db.prepare("CREATE TABLE IF NOT EXISTS customer_welcome_receipts(user_id INTEGER PRIMARY KEY,notice_version TEXT NOT NULL,accepted_at TEXT NOT NULL DEFAULT(datetime('now')),benefit_reserved INTEGER NOT NULL DEFAULT 0)"),q(db,'INSERT OR IGNORE INTO customer_welcome_receipts(user_id,notice_version,benefit_reserved) VALUES(?,?,?)',user.user_id,NOTICE_VERSION,Number(eligible&&cfg.promotion_enabled)),q(db,"INSERT INTO notification_queue(idempotency_key,delivery_id,notification_type,recipient_number,message_body,status,attempts,max_attempts,next_retry_at) VALUES(?,NULL,'BOAS_VINDAS_CLIENTE',?,?,'PENDING',0,6,datetime('now')) ON CONFLICT(idempotency_key) DO NOTHING",key,phone,message)]);
+ if(!results[2]?.meta?.changes||!ctx?.waitUntil)return;
  const job=await one(db,'SELECT id FROM notification_queue WHERE idempotency_key=?',key);
  if(job&&ctx?.waitUntil)ctx.waitUntil(dispatchQueuedNotificationById(db,job.id).catch(()=>{}));
 }

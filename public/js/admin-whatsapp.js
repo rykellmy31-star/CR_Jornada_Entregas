@@ -32,6 +32,7 @@ const STATUS_LABELS = {
 
 const QUEUE_LABELS = {
   PENDING: 'Na fila',
+  SENDING: 'Enviando',
   SENT: 'Aceita pela API',
   DELIVERED: 'Entregue (confirmada)',
   FAILED: 'Falhou'
@@ -254,7 +255,7 @@ export async function render(root) {
                   <td><small>${esc(String(q.message_body).slice(0, 90))}${String(q.message_body).length > 90 ? '…' : ''}</small></td>
                   <td>${esc(dateTimeBR(q.created_at))}</td><td><small style="color:#b91c1c">${esc(q.last_error || '')}</small></td>
                   <td>${
-                    ['PENDING', 'FAILED', 'SENT'].includes(q.status)
+                    q.notification_type==='BOAS_VINDAS_CLIENTE' ? (['PENDING','FAILED'].includes(q.status)&&q.last_error!=='Cadastro excluído' ? `<button class="btn btn-outline btn-sm" data-review-welcome data-retry="${q.id}">Reenviar</button>` : '—') : ['PENDING', 'FAILED', 'SENT'].includes(q.status)
                       ? `<button class="btn btn-outline btn-sm" data-retry="${q.id}">Reenviar</button>`
                       : '—'
                   }</td></tr>`
@@ -382,6 +383,7 @@ export async function render(root) {
 
   root.querySelectorAll('[data-retry]').forEach((b) => {
     b.onclick = async () => {
+      if(b.hasAttribute('data-review-welcome')&&!confirm('Confira a conversa no WhatsApp. Confirma que as boas-vindas ainda não chegaram e deseja reenviar?'))return;
       b.disabled = true;
       try {
         const res = await api(`/api/whatsapp/queue/${b.dataset.retry}/retry`, { method: 'POST', body: {} });

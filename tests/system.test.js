@@ -3044,3 +3044,55 @@ test('Canal ao vivo só envia invalidação e rejeita ticket desconhecido',async
  await req('signal','POST');
  assert.deepEqual(sent,['refresh']);
 });
+
+test('Boas-vindas: cadastro, cron e reenvio concorrentes só fazem um POST por telefone',async()=>{
+ const {scheduleWelcome,NOTICE_VERSION}=await import('../src/backend/customer-welcome.js');
+ const {processNotificationQueue,retryQueueItem,dispatchQueuedNotificationById}=await import('../src/backend/whatsapp.js');
+ const db=new LocalD1Database(':memory:'),provider=await startMockEvolution({state:'open'});
+ try{
+  await initializeDatabase(db,path.join(ROOT,'migrations'),{});
+  provider.instance.created=true;
+  await db.prepare("UPDATE api_configurations SET evolution_api_url=?,evolution_api_key='test-evolution-key' WHERE id=1").bind(provider.url).run();
+  db.sqlite.exec(`INSERT INTO users(id,name,role,username,password_hash,password_salt) VALUES(1,'A','pharmacy','aa','x','x'),(2,'B','pharmacy','bb','x','x');
+   INSERT INTO private_clients(user_id,phone) VALUES(1,'5573999990001'),(2,'5573999990002')`);
+  const jobs=[],ctx={waitUntil:p=>jobs.push(p)};
+  const schedule=()=>scheduleWelcome(db,'5573999990001','A',NOTICE_VERSION,ctx);
+  await schedule();
+  const {id}=await db.prepare("SELECT id FROM notification_queue WHERE notification_type='BOAS_VINDAS_CLIENTE'").first();
+  await Promise.all([...jobs,processNotificationQueue(db,{force:true}),dispatchQueuedNotificationById(db,id),retryQueueItem(db,id)]);
+  assert.equal(provider.instance.sent.length,1);
+  await schedule();
+  await Promise.all(jobs);
+  await retryQueueItem(db,id);
+  assert.equal(provider.instance.sent.length,1);
+  assert.equal((await db.prepare("SELECT count(*) n FROM notification_logs WHERE queue_id=? AND status='SENT'").bind(id).first()).n,1);
+  provider.setState('close');
+  await scheduleWelcome(db,'5573999990002','B',NOTICE_VERSION,ctx);
+  await Promise.all(jobs);
+  assert.equal(provider.instance.sent.length,1);
+  provider.setState('open');
+  await processNotificationQueue(db,{force:true});
+  assert.equal(provider.instance.sent.length,2);
+  assert.equal(provider.instance.sent[1].number,'5573999990002');
+ }finally{db.close();await provider.close()}
+});
+
+test('Boas-vindas sem confirmação ou interrompidas não são reenviadas pelo cron forçado',async()=>{
+ const {processNotificationQueue}=await import('../src/backend/whatsapp.js');
+ const db=new LocalD1Database(':memory:'),provider=await startMockEvolution({state:'open',failSend:true});
+ try{
+  await initializeDatabase(db,path.join(ROOT,'migrations'),{});
+  await db.prepare("UPDATE api_configurations SET evolution_api_url=?,evolution_api_key='test-evolution-key' WHERE id=1").bind(provider.url).run();
+  db.sqlite.exec(`INSERT INTO users(id,name,role,username,password_hash,password_salt) VALUES(1,'A','pharmacy','aa','x','x');
+   INSERT INTO private_clients(user_id,phone) VALUES(1,'5573999990001');
+   INSERT INTO notification_queue(idempotency_key,notification_type,recipient_number,message_body) VALUES('CLIENT_WELCOME_5573999990001','BOAS_VINDAS_CLIENTE','5573999990001','Olá')`);
+  await processNotificationQueue(db);
+  const row=await db.prepare("SELECT status,last_error FROM notification_queue").first();
+  assert.equal(row.status,'FAILED');
+  assert.match(row.last_error,/Confira a conversa/);
+  assert.equal((await processNotificationQueue(db,{force:true})).processed,0);
+  db.sqlite.exec("UPDATE notification_queue SET status='SENDING',last_attempt_at=datetime('now','-6 minutes')");
+  assert.equal((await processNotificationQueue(db,{force:true})).processed,0);
+  assert.equal((await db.prepare("SELECT status FROM notification_queue").first()).status,'FAILED');
+ }finally{db.close();await provider.close()}
+});
