@@ -1715,6 +1715,12 @@ test('Entregadores: cadastro, isolamento e aceite atômico de oferta concorrente
  await local.prepare("INSERT INTO pharmacies(id,trade_name) VALUES(1,'Teste')").run();
  await local.prepare("UPDATE pharmacies SET latitude=-17.16,longitude=-40.33 WHERE id=1").run();
  await local.prepare("INSERT INTO pharmacies(id,trade_name,document,latitude,longitude,is_active) VALUES(90,'Grupo interno','CRJ_INTERNAL_PRIVATE',-17.16,-40.33,1),(91,'Desativado','TEST91',-17.16,-40.33,0)").run();
+ assert.equal((await call('GET','/api/admin/operations',undefined,logins[0].data.token)).status,403);
+ assert.equal((await call('GET','/api/admin/operations',undefined,token)).status,200);
+ assert.equal((await call('POST','/api/courier/live-ticket',{},token)).status,403);
+ const livePanel=await call('GET','/api/courier/deliveries?live=1',undefined,logins[0].data.token);
+ assert.equal(livePanel.data.courier.pay_mode,'FIXED');
+ assert.deepEqual(Object.keys(livePanel.data.courier).sort(),['available','pay_mode']);
  const partners=await call('GET','/api/courier/establishments',undefined,logins[0].data.token);assert.equal(partners.status,200);assert.deepEqual(partners.data.establishments.map(p=>p.id),[1]);assert.equal(partners.data.establishments[0].name,'Teste');assert.equal(partners.data.establishments[0].document,undefined);
  assert.equal((await call('GET','/api/courier/establishments',undefined,token)).status,403);
  assert.equal((await call('PUT','/api/courier/availability',{available:'false'},logins[0].data.token)).status,400);
@@ -2966,3 +2972,75 @@ test('Acessos: link de pré-cadastro conta no total e aparece separado sem dupli
 test('Central de notificações: itens sem flex-shrink e rolagem restrita ao corpo do modal',()=>{const app=fs.readFileSync(path.join(ROOT,'public/app.js'),'utf8'),css=fs.readFileSync(path.join(ROOT,'public/styles.css'),'utf8');assert.ok(app.includes('class="cr-notification-list"'));assert.ok(app.includes('class="cr-notification-item'));assert.ok(app.includes("classList.add('cr-notification-modal')"));assert.match(css,/\.cr-notification-list\{display:grid/);assert.match(css,/\.cr-notification-modal>\.card-body\{[^}]*min-height:0;overflow-y:auto/);assert.match(css,/\.cr-notification-modal\{[^}]*100dvh/);});
 
 test('Nova prévia social: modelo 1 horizontal com metadados e JPEG válidos',()=>{const html=fs.readFileSync(path.join(ROOT,'public/index.html'),'utf8'),jpg=fs.readFileSync(path.join(ROOT,'public/icons/social-preview-model1.jpg'));assert.ok(html.includes('https://entregas.crjornada.com/icons/social-preview-model1.jpg'));assert.ok(html.includes('property="og:image:width" content="600"'));assert.ok(html.includes('property="og:image:height" content="315"'));assert.equal(jpg.length,9490);assert.equal(jpg.readUInt16BE(0),0xffd8);assert.equal(jpg.readUInt16BE(jpg.length-2),0xffd9);const i=jpg.indexOf(Buffer.from([0xff,0xc0]));assert.ok(i>0);assert.equal(jpg.readUInt16BE(i+5),315);assert.equal(jpg.readUInt16BE(i+7),600);});
+
+test('Operações: histórico idempotente, indicadores e privacidade',async()=>{
+ const {operations,sampleHealth,faults}=await import('../src/backend/operations.js');
+ const DB=new LocalD1Database(':memory:');
+ try{
+  await initializeDatabase(DB,path.join(ROOT,'migrations'),{});
+  const env={DB};
+  const r=await handleApiRequest(new Request('https://example.org/api/admin/operations'),env);
+  assert.equal(r.status,401);
+  await sampleHealth(env);await sampleHealth(env);
+  const data=await operations(env);
+  assert.equal(data.history.length,1);
+  assert.equal(data.history[0].wa,'NAO_CONFIGURADO');
+  assert.equal(data.telegram,false);
+  assert.equal(data.heat.length,0);
+  assert.match(faults({db_ms:1200,route_ms:-1,wa:'DESCONECTADO'}),/banco lento, rotas indisponíveis, WhatsApp/);
+  assert.equal((await DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='index' AND name LIKE 'ops_%'").first()).n,5);
+ }finally{DB.close()}
+});
+test('Distribuição AUTO usa distância no empate, ignora área antiga e respeita disponibilidade',async()=>{
+ const {area,rank,expireAreas}=await import('../src/backend/proximity.js');
+ const {distribute}=await import('../src/backend/couriers.js');
+ const db=new LocalD1Database(':memory:');
+ try{
+  await initializeDatabase(db,path.join(ROOT,'migrations'),{});
+  db.sqlite.exec(`INSERT INTO pharmacies(id,trade_name) VALUES(1,'Teste');
+   INSERT INTO users(id,name,role,username,password_hash,password_salt) VALUES(1,'A','admin','aa','x','x'),(2,'B','admin','bb','x','x');
+   INSERT INTO couriers(user_id,available) VALUES(1,1),(2,1);
+   UPDATE courier_settings SET mode='AUTO';
+   INSERT INTO deliveries(id,order_code,pharmacy_id,customer_name,street,origin_lat,origin_lng,dest_lat,dest_lng,billing_mode,billed_distance_km) VALUES(1,'T1',1,'Cliente','Rua',1,1,2,2,'PER_KM',2)`);
+  assert.equal(await area(db,1,{lat:95,lng:1}),false);
+  await area(db,1,{lat:1.02,lng:1});await area(db,2,{lat:1.0012,lng:1});
+  const list=[{user_id:1,workload:0},{user_id:2,workload:1}];
+  assert.deepEqual(await rank(db,1,list),list);
+  await distribute(db,1);
+  assert.equal((await db.prepare('SELECT courier_user_id FROM courier_offers').first()).courier_user_id,2);
+  db.sqlite.exec("UPDATE dispatch_area SET seen=datetime('now','-2 minutes');UPDATE couriers SET available=0");
+  await expireAreas(db);
+  assert.equal((await db.prepare('SELECT count(*) n FROM dispatch_area').first()).n,0);
+ }finally{db.close()}
+});
+test('Paradas próximas agrupadas, chegada confirmada primeiro e lista original intacta',async()=>{
+ const {plan}=await import('../public/js/stop-plan.js');
+ const input=[1,2,1.001].map((lng,id)=>({id,dest_lat:1,dest_lng:lng}));
+ input[2].flow_stage='DESTINATION';
+ const {ordered,groups}=plan(input);
+ assert.deepEqual(ordered.map(r=>r.id),[2,0,1]);
+ assert.equal(groups.length,2);assert.equal(input[0].id,0);
+});
+test('Catálogo público valida contêiner WebP e retorna MIME e ETag corretos',async()=>{
+ const {prepareCatalogPhoto,catalogImageResponse}=await import('../src/backend/catalog-images.js');
+ const db=new LocalD1Database(':memory:');
+ try{
+  const data='data:image/webp;base64,UklGRjwAAABXRUJQVlA4IDAAAADQAQCdASoMAAoAAgA0JaACdLoB+AADsAD+8MQL/yC5YXXI1/8gP+QH/ID/+PIAAAA=';
+  assert.equal(await prepareCatalogPhoto(db,data.slice(0,-4)),null);
+  const photo=await prepareCatalogPhoto(db,data);
+  await photo.statement.run();
+  const response=await catalogImageResponse(db,photo.ref,'GET');
+  assert.equal(response.headers.get('Content-Type'),'image/webp');
+  assert.equal((await catalogImageResponse(db,photo.ref,'GET',response.headers.get('ETag'))).status,304);
+ }finally{db.close()}
+});
+test('Canal ao vivo só envia invalidação e rejeita ticket desconhecido',async()=>{
+ const {CourierEvents}=await import('../src/backend/courier-events.js');
+ const sent=[],events=new CourierEvents({getWebSockets:()=>[{send:m=>sent.push(m)}]});
+ const req=(p,method='GET')=>events.fetch(new Request('https://internal/'+p,{method}));
+ assert.equal((await req('live')).status,403);
+ const {ticket}=await (await req('ticket','POST')).json();
+ assert.equal(ticket.length,36);
+ await req('signal','POST');
+ assert.deepEqual(sent,['refresh']);
+});

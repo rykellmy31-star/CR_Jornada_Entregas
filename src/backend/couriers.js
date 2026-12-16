@@ -1,3 +1,4 @@
+import {area,rank} from './proximity.js';
 import {trackingProfile,remainingRoute} from './tracking-profile.js';
 import {courierHistory} from './courier-history.js';
 import {arrive,flowStages} from './courier-flow.js';
@@ -114,7 +115,8 @@ export async function distribute(db,id){
  if(!await ready(db))return;
  const cfg=await settings(db);if(!cfg||cfg.mode==='MANUAL')return;await ensureScope(db);await ensureDeclines(db);
  if(cfg.mode==='AUTO'&&await one(db,"SELECT id FROM courier_offers WHERE delivery_id=? AND state='OPEN' AND expires_at>datetime('now')",id))return;
- const list=await all(db,"SELECT c.user_id,(SELECT count(*) FROM deliveries d WHERE d.courier_user_id=c.user_id AND d.status IN "+active+")+(SELECT count(*) FROM courier_offers o WHERE o.courier_user_id=c.user_id AND o.state='OPEN') AS workload FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.available=1 AND u.is_active=1 AND EXISTS(SELECT 1 FROM deliveries d WHERE d.id=? AND "+scopeEligible+") AND NOT EXISTS(SELECT 1 FROM courier_offers o WHERE o.delivery_id=? AND o.courier_user_id=c.user_id AND o.state IN ('OPEN','ACCEPTED')) AND NOT EXISTS(SELECT 1 FROM courier_offer_declines r WHERE r.delivery_id=? AND r.user_id=c.user_id) ORDER BY "+(cfg.mode==='AUTO'?"coalesce((SELECT expires_at FROM courier_offers prev WHERE prev.delivery_id=? AND prev.courier_user_id=c.user_id),''),workload,c.user_id":"workload,c.user_id"),...(cfg.mode==='AUTO'?[id,id,id,id]:[id,id,id]));
+ let list=await all(db,"SELECT c.user_id,EXISTS(SELECT 1 FROM courier_offers prev WHERE prev.delivery_id=? AND prev.courier_user_id=c.user_id) AS tried,(SELECT count(*) FROM deliveries d WHERE d.courier_user_id=c.user_id AND d.status IN "+active+")+(SELECT count(*) FROM courier_offers o WHERE o.courier_user_id=c.user_id AND o.state='OPEN') AS workload FROM couriers c JOIN users u ON u.id=c.user_id WHERE c.available=1 AND u.is_active=1 AND EXISTS(SELECT 1 FROM deliveries d WHERE d.id=? AND "+scopeEligible+") AND NOT EXISTS(SELECT 1 FROM courier_offers o WHERE o.delivery_id=? AND o.courier_user_id=c.user_id AND o.state IN ('OPEN','ACCEPTED')) AND NOT EXISTS(SELECT 1 FROM courier_offer_declines r WHERE r.delivery_id=? AND r.user_id=c.user_id) ORDER BY "+(cfg.mode==='AUTO'?"coalesce((SELECT expires_at FROM courier_offers prev WHERE prev.delivery_id=? AND prev.courier_user_id=c.user_id),''),workload,c.user_id":"workload,c.user_id"),id,...(cfg.mode==='AUTO'?[id,id,id,id]:[id,id,id]));
+ if(cfg.mode==='AUTO')list=await rank(db,id,list).catch(()=>list);
  for(const c of (cfg.mode==='AUTO'?list.slice(0,1):list))await offer(db,id,c.user_id,cfg);
 }
 export async function processOffers(db,origin){
@@ -261,6 +263,9 @@ export async function route(db,{path,method,body,user,origin,live=false,params})
  }
  if(user.role!=='courier')return err('Acesso negado.',403);
  const uid=user.id;
+ if(path==='/api/courier/area'&&method==='PUT'){
+  return await area(db,uid,body)?ok({ok:true}):err('Área inválida.');
+ }
  if(path==='/api/courier/history'&&method==='GET')return courierHistory(db,uid,params);
  const arrival=path.match(/^\/api\/courier\/deliveries\/(\d+)\/arrival$/);
  if(arrival&&method==='POST')return arrive(db,Number(arrival[1]),uid,body?.stage);
@@ -318,15 +323,17 @@ export async function route(db,{path,method,body,user,origin,live=false,params})
  if(path==='/api/courier/earnings'&&method==='GET'){
  const earnings=await one(db,"SELECT coalesce(sum(CASE WHEN date(delivered_at,'-3 hours')=date('now','-3 hours') THEN courier_pay ELSE 0 END),0) AS today,coalesce(sum(CASE WHEN date(delivered_at,'-3 hours')>=date('now','-3 hours','-6 days') THEN courier_pay ELSE 0 END),0) AS week,coalesce(sum(CASE WHEN strftime('%Y-%m',delivered_at,'-3 hours')=strftime('%Y-%m','now','-3 hours') THEN courier_pay ELSE 0 END),0) AS month,count(CASE WHEN date(delivered_at,'-3 hours')=date('now','-3 hours') THEN 1 END) AS completed_today FROM deliveries WHERE courier_user_id=? AND status='ENTREGUE' AND delivered_at IS NOT NULL",uid);return ok({earnings});
  }
- if(path==='/api/courier/availability'&&method==='PUT'){if(typeof body.available!=='boolean')return err('Disponibilidade inválida.');await run(db,'UPDATE couriers SET available=? WHERE user_id=?',body.available?1:0,uid);if(!body.available)await run(db,"UPDATE courier_offers SET state='EXPIRED',expires_at=datetime('now') WHERE courier_user_id=? AND state='OPEN'",uid);else {const cfg=await settings(db);if(cfg.mode!=='MANUAL')try{await processOffers(db,origin)}catch(e){console.error('availability dispatch',e.message)}}return ok({ok:true,available:body.available})}
+ if(path==='/api/courier/availability'&&method==='PUT'){if(typeof body.available!=='boolean')return err('Disponibilidade inválida.');if(!body.available)await area(db,uid,{clear:true}).catch(()=>{});await run(db,'UPDATE couriers SET available=? WHERE user_id=?',body.available?1:0,uid);if(!body.available)await run(db,"UPDATE courier_offers SET state='EXPIRED',expires_at=datetime('now') WHERE courier_user_id=? AND state='OPEN'",uid);else {const cfg=await settings(db);if(cfg.mode!=='MANUAL')try{await processOffers(db,origin)}catch(e){console.error('availability dispatch',e.message)}}return ok({ok:true,available:body.available})}
  if(['/api/courier/deliveries','/api/courier/native-offers'].includes(path)&&method==='GET'){
   await ensureCounter(db);
   const hasPrivate=!!await one(db,"SELECT name FROM sqlite_master WHERE type='table' AND name='private_orders'");
   const preview=hasPrivate?"coalesce(nullif(trim((SELECT po.pickup_address FROM private_orders po WHERE po.delivery_id=d.id)),''),nullif(trim(coalesce(p.street,'')||' '||coalesce(p.address_number,'')||' '||coalesce(p.neighborhood,'')),''),p.trade_name) AS pickup_preview,(SELECT po.package_count FROM private_orders po WHERE po.delivery_id=d.id) AS package_count":"trim(coalesce(p.street,'')||' '||coalesce(p.address_number,'')||' '||coalesce(p.neighborhood,'')) AS pickup_preview,NULL AS package_count";
   const offers=await all(db,"SELECT d.id,d.order_code,d.neighborhood,d.payment_method,d.billed_distance_km,d.outbound_distance_meters,d.routing_provider,p.trade_name AS pharmacy_name,"+preview+",trim(coalesce(d.street,'')||' '||coalesce(d.address_number,'')||CASE WHEN coalesce(d.neighborhood,'')<>'' THEN ' - '||d.neighborhood ELSE '' END) AS dropoff_preview,"+pay+" AS courier_pay,"+meta+","+(hasPrivate?"CASE WHEN "+privateExists+" THEN d.final_delivery_fee ELSE NULL END":"NULL")+" AS customer_total,(SELECT CASE WHEN k.state='PENDING' AND (k.expires_at<=datetime('now') OR k.base_total<>round(d.final_delivery_fee,2) OR k.base_pay<>round(("+pay+"),2)) THEN 'EXPIRED' ELSE k.state END FROM courier_counteroffers k WHERE k.delivery_id=d.id AND k.courier_user_id=c.user_id) AS counter_state,o.expires_at FROM courier_offers o JOIN deliveries d ON d.id=o.delivery_id JOIN pharmacies p ON p.id=d.pharmacy_id JOIN couriers c ON c.user_id=o.courier_user_id WHERE o.courier_user_id=? AND o.state='OPEN' AND o.expires_at>datetime('now') AND d.status=? AND d.courier_user_id IS NULL AND c.available=1 AND "+scopeEligible,uid,P);
-  const offerPurchases=await shoppingByDeliveries(db,offers.map(d=>d.id));for(const d of offers){const p=offerPurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}}
+  const offerPurchases=offers.length?await shoppingByDeliveries(db,offers.map(d=>d.id)):new Map();for(const d of offers){const p=offerPurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}}
   if(path==='/api/courier/native-offers')return ok({offers:offers.filter(o=>o.counter_state!=='PENDING')});
   const deliveries=await all(db,"SELECT d.id,d.order_code,d.final_delivery_fee,d.status,d.customer_name,d.customer_phone,d.street,d.address_number,d.neighborhood,d.complement,d.reference_point,d.payment_method,d.merchandise_value,d.change_needed,d.origin_lat,d.origin_lng,d.dest_lat,d.dest_lng,d.courier_pay,p.trade_name AS pharmacy_name,p.street AS pharmacy_street,p.address_number AS pharmacy_number,"+preview+",trim(coalesce(d.street,'')||' '||coalesce(d.address_number,'')||CASE WHEN coalesce(d.neighborhood,'')<>'' THEN ' - '||d.neighborhood ELSE '' END) AS dropoff_preview FROM deliveries d JOIN pharmacies p ON p.id=d.pharmacy_id WHERE d.courier_user_id=?"+(live?" AND d.status IN "+active:"")+" ORDER BY CASE WHEN d.status IN "+active+" THEN 0 ELSE 1 END,d.id DESC LIMIT 100",uid);
+  const courier=live?await one(db,'SELECT available,pay_mode FROM couriers WHERE user_id=?',uid):undefined;
+  if(!deliveries.length)return ok({offers,deliveries,courier,sound_seconds:policy.sound_seconds});
   if(hasPrivate&&deliveries.length){
    const pickups=await all(db,'SELECT delivery_id,pickup_address,pickup_contact,pickup_phone,package_count,package_size,weight_kg,package_description FROM private_orders WHERE delivery_id IN ('+deliveries.map(()=>'?').join(',')+')',...deliveries.map(d=>d.id));
    const byDelivery=new Map(pickups.map(({delivery_id,...pickup})=>[delivery_id,pickup]));
@@ -336,7 +343,7 @@ export async function route(db,{path,method,body,user,origin,live=false,params})
   const managed=await courierWalletEnabled(db),charges=await managedCharges(db,deliveries.map(d=>d.id));
   for(const d of deliveries){d.managed_payment=!!(d.private_pickup&&(charges.has(d.id)||managed&&['PIX','DINHEIRO'].includes(d.payment_method)));d.managed_charge=charges.get(d.id)||null;if(d.private_pickup)d.chat=await chatSummary(db,d,'courier');const p=activePurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}delete d.final_delivery_fee;}
   const stages=await flowStages(db,deliveries.map(d=>d.id));for(const d of deliveries)d.flow_stage=stages.get(d.id)||null;
-  return ok({offers,deliveries,sound_seconds:policy.sound_seconds});
+  return ok({offers,deliveries,courier,sound_seconds:policy.sound_seconds});
  }
  const shopping=path.match(/^\/api\/courier\/deliveries\/(\d+)\/shopping$/);
  if(shopping&&method==='PUT')return courierShoppingUpdate(db,Number(shopping[1]),uid,body);

@@ -3,7 +3,7 @@ import {openChat} from './delivery-chat.js?v=2.4.70';
 import {WEEKDAYS,decodeHours,normalizeHours,openingState} from './shop-hours.js?v=2.4.69';
 import {addressSelectorMarkup,bindAddressSelector} from './client-addresses.js?v=2.4.69';
 import {api,esc,money,state,toast,modal,closeModal} from './core.js';
-import {ensureMaps,ensureQr} from './performance.js?v=2.4.69';
+import {ensureMaps,ensureQr} from './performance.js?v=2.4.87';
 import {createPickerMap} from './maps-ui.js?v=2.4.38';
 const base='/api/private/shopping',admin='/api/admin/shopping';
 const cash=n=>money(Number(n)/100);
@@ -34,6 +34,11 @@ async function compressCatalogPhoto(file,maxSide){
    canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(source,0,0,canvas.width,canvas.height);
    for(const quality of [.84,.72,.60,.48]){
+    const webp=canvas.toDataURL('image/webp',quality);
+    if(webp.startsWith('data:image/webp;base64,')&&webp.length<=160023){
+     const header=atob(webp.split(',')[1].slice(0,24));
+     if(header.slice(12,16)==='VP8 ')return webp;
+    }
     const encoded=canvas.toDataURL('image/jpeg',quality);
     if(encoded.startsWith('data:image/jpeg;base64,')&&encoded.length<=160023)return encoded;
    }
@@ -174,15 +179,26 @@ export function courierPurchaseButton(d){
 export function bindCourierShopping(root,deliveries,refresh){
  root.querySelectorAll('[data-flow-shopping]').forEach(box=>{
   if(box.dataset.bound)return;box.dataset.bound='1';const d=deliveries.find(x=>Number(x.id)===Number(box.dataset.flowShopping)),p=d?.purchase;if(!p)return;const f=box.querySelector('form');let receipt='',pending=null;
+  const draft='cr-list-'+state.user.id+'-'+d.id;
+  try{
+   const saved=JSON.parse(sessionStorage.getItem(draft)||'null');
+   if(saved&&Date.now()-saved.at<86400000)for(const item of p.items){
+    const v=saved.items[item.id];
+    if(['found','missing'].includes(v))f.elements['item_'+item.id].value=v;
+   }
+  }catch{}
   const choose=()=>box.querySelectorAll('[data-item-state]').forEach(b=>{const selected=f.elements['item_'+b.dataset.item].value===b.dataset.itemState;b.classList.toggle('cr-flow-selected',selected);b.setAttribute('aria-pressed',String(selected));});
-  choose();box.querySelectorAll('[data-item-state]').forEach(b=>b.onclick=()=>{f.elements['item_'+b.dataset.item].value=b.dataset.itemState;choose()});
+  choose();box.querySelectorAll('[data-item-state]').forEach(b=>b.onclick=()=>{f.elements['item_'+b.dataset.item].value=b.dataset.itemState;choose();
+   try{sessionStorage.setItem(draft,JSON.stringify({at:Date.now(),items:Object.fromEntries(p.items.map(i=>[i.id,f.elements['item_'+i.id].value]))}))}catch{}
+   if(!navigator.onLine)toast('Lista local. Reconecte para confirmar a compra.');
+  });
   box.querySelectorAll('[data-negotiate]').forEach(b=>b.onclick=()=>{const i=p.items.find(x=>Number(x.id)===Number(b.dataset.negotiate));openChat('/api/courier/deliveries/'+d.id+'/chat',{},'courier','Sobre '+(i?.name||'este item')+': ')});
   const items=box.querySelector('[data-shop-step="items"]'),proof=box.querySelector('[data-shop-step="receipt"]');const setStep=isReceipt=>{items.hidden=isReceipt;proof.hidden=!isReceipt;box.closest('#cr-courier-cards')?.scrollTo(0,0)};
   box.querySelector('[data-receipt-step]').onclick=()=>{if(!p.items.every(i=>['found','missing'].includes(f.elements['item_'+i.id].value))||!p.items.some(i=>f.elements['item_'+i.id].value==='found')){toast('Confira todos os itens e mantenha pelo menos um encontrado.','error');return}if(!f.elements.actual.reportValidity())return;const changed=cents(f.elements.actual.value)!==p.quoted_subtotal_cents||p.items.some(i=>f.elements['item_'+i.id].value==='missing');if(changed&&!f.elements.customer_agreed.checked){toast('Confirme o acordo com o cliente.','error');return}setStep(true)};
   box.querySelector('[data-items-step]').onclick=()=>setStep(false);
   box.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>f.elements[b.dataset.pick].click());
   for(const name of ['camera','gallery'])f.elements[name].onchange=()=>{const file=f.elements[name].files?.[0];if(!file)return;const preview=box.querySelector('[data-receipt-preview]');preview.textContent='Preparando imagem…';const task=compressCatalogPhoto(file,1100).then(v=>{if(pending!==task)return;receipt=v;preview.innerHTML='<img alt="Foto do comprovante" src="'+v+'">' }).catch(e=>{if(pending===task){receipt='';preview.textContent=e.message}});pending=task;};
-  f.onsubmit=e=>{e.preventDefault();save(f,async fd=>{if(pending)await pending;const checklist={};p.items.forEach(i=>checklist[i.id]=fd.get('item_'+i.id));if(!receipt&&!p.receipt_ref)throw Error('Adicione a foto do comprovante.');await api('/api/courier/deliveries/'+d.id+'/shopping',{method:'PUT',body:{checklist,actual_cents:cents(fd.get('actual')),customer_agreed:fd.has('customer_agreed'),receipt_ref:fd.get('receipt_ref'),receipt}});await api('/api/courier/deliveries/'+d.id+'/status',{method:'PATCH',body:{status:'PEDIDO_COLETADO'}});try{await api('/api/courier/deliveries/'+d.id+'/status',{method:'PATCH',body:{status:'SAIU_PARA_ENTREGA'}})}catch(e){toast('Compra coletada. Toque em iniciar entrega para continuar.','error')}},refresh)};
+  f.onsubmit=e=>{e.preventDefault();save(f,async fd=>{if(pending)await pending;const checklist={};p.items.forEach(i=>checklist[i.id]=fd.get('item_'+i.id));if(!receipt&&!p.receipt_ref)throw Error('Adicione a foto do comprovante.');await api('/api/courier/deliveries/'+d.id+'/shopping',{method:'PUT',body:{checklist,actual_cents:cents(fd.get('actual')),customer_agreed:fd.has('customer_agreed'),receipt_ref:fd.get('receipt_ref'),receipt}});try{sessionStorage.removeItem(draft)}catch{}await api('/api/courier/deliveries/'+d.id+'/status',{method:'PATCH',body:{status:'PEDIDO_COLETADO'}});try{await api('/api/courier/deliveries/'+d.id+'/status',{method:'PATCH',body:{status:'SAIU_PARA_ENTREGA'}})}catch(e){toast('Compra coletada. Toque em iniciar entrega para continuar.','error')}},refresh)};
  })
 }
 

@@ -1,3 +1,4 @@
+import {operations} from './operations.js';
 import {publicPreregistration,preregistrationRoute} from './preregistration.js';
 import {welcomeAdmin} from './customer-welcome.js';
 import {serviceStatus,serviceControl,publicService,pausedResponse} from './service-control.js';
@@ -55,7 +56,7 @@ import { streetFeatures, mutateStreet, streetNames, saveStreetName, resetStreetN
 import { generateVapidKeys, sendPushToAudience } from './push.js';
 import { buildPdf, buildCsv } from './pdf.js';
 import { isCourier, route as courierRoute, distribute, processOffers } from './couriers.js';
-import { signalOfferChange,waitForOfferChange } from './courier-events.js';
+import { liveStub,signalOfferChange,waitForOfferChange } from './courier-events.js';
 import {privateProfile,privateRoute,registerPrivate,publicEnabled,isInternalGroup,privatePickup,guestEnabled,guestRoute} from './private-clients.js';
 
 // Termos bloqueados pela LGPD no campo de observações/endereço (Seção 11 e 23: proibido armazenar dados de medicamentos/prescrições)
@@ -884,6 +885,15 @@ export async function handleApiRequest(request, env, ctx) {
     return jsonResponse({ error: 'Sessão expirada ou não autenticada. Faça login novamente.' }, 401);
   }
 
+  if(path==='/api/courier/live-ticket'&&method==='POST'){
+    if(currentUser.role!=='courier')return jsonResponse({error:'Acesso negado.'},403);
+    const stub=liveStub(env);
+    return stub?stub.fetch('https://events.internal/ticket',{method:'POST'}):jsonResponse({error:'Indisponível'},503);
+  }
+  if(path==='/api/admin/operations'&&method==='GET'){
+    if(currentUser.role!=='admin')return jsonResponse({error:'Acesso negado.'},403);
+    return jsonResponse(await operations(env));
+  }
   if(path==='/api/private/preregistration')return preregistrationRoute(db,method,currentUser);
   if(path==='/api/admin/customer-welcome')return welcomeAdmin(db,method,body,currentUser);
   if(path==='/api/admin/delivery-service')return serviceControl(db,method,body,currentUser);

@@ -1,6 +1,7 @@
+import {plan} from './stop-plan.js?v=2.4.87';
 import {managedChargeMarkup,bindManagedCharges} from './courier-wallet.js?v=2.4.70';
-import {courierPurchaseButton,bindCourierShopping,bindShoppingPayment} from './shopping.js?v=2.4.70';
-import {mountCourierMap,updateCourierMap,updateCourierExtras,setCourierAvailability} from './courier-map.js?v=2.4.70';
+import {courierPurchaseButton,bindCourierShopping,bindShoppingPayment} from './shopping.js?v=2.4.87';
+import {mountCourierMap,updateCourierMap,updateCourierExtras,setCourierAvailability} from './courier-map.js?v=2.4.87';
 import {chatButton,bindChat,notifyChat} from './delivery-chat.js?v=2.4.70';
 import {api,esc,toast,state,money,modal,closeModal,confirmDialog,emptyState,statusBadge,playChime} from './core.js';
 import {enablePushNotifications,disablePushNotifications,getPushState,isIosWithoutInstall} from './push-client.js';
@@ -101,6 +102,16 @@ async function notificationSettings(c){
  const ready=config.enabled&&config.has_keys&&device.supported&&device.permission==='granted'&&device.subscribed;
  const status=!config.enabled||!config.has_keys?'Serviço ainda não ativado pelo administrador':!device.supported||isIosWithoutInstall()?'Instale o aplicativo na tela de início':device.permission==='denied'?'Permissão bloqueada no aparelho':ready?'Notificações ativadas neste aparelho':'Notificações ainda não ativadas neste aparelho';
  c.innerHTML='<div class="card"><div class="card-body"><h2>Notificações</h2><p class="form-hint">'+esc(status)+'</p><div class="courier-settings-actions"><button class="btn btn-accent" id="c-push">'+(ready?'Reativar notificações':'Ativar notificações')+'</button><button class="btn btn-outline" id="c-test">Testar Push</button>'+(device.subscribed?'<button class="btn btn-outline" id="c-push-off">Desativar neste aparelho</button>':'')+'<button class="btn btn-outline" id="c-sound-on">Ativar som</button></div><p class="form-hint">No iPhone, instale o aplicativo na tela de início e abra pelo ícone. O som funciona com o app aberto; Push depende das permissões do aparelho.</p><p class="form-hint">Avisos de ofertas por Push: '+(me.courier.push_enabled?'Habilitados pelo administrador':'Desativados pelo administrador')+' · WhatsApp: '+(me.courier.whatsapp_enabled?'Habilitado':'Desativado')+'</p></div></div>';
+ const option=document.createElement('label');
+ option.className='card card-body';
+ option.innerHTML='<span><input type="checkbox"> Priorizar coletas próximas</span><small>Enquanto estiver online com o mapa aberto, compartilhar minha região aproximada para desempate na distribuição automática. A posição vale por 90 segundos.</small>';
+ c.append(option);
+ const key='cr-area-'+state.user.id,box=option.querySelector('input');
+ box.checked=localStorage.getItem(key)==='1';
+ box.onchange=()=>{
+  localStorage.setItem(key,box.checked?'1':'0');
+  if(!box.checked)api('/api/courier/area',{method:'PUT',body:{clear:true}}).catch(()=>toast('Posição anterior expira em 90 segundos.'));
+ };
  c.querySelector('#c-push').onclick=()=>act(()=>enablePushNotifications(),refresh);
  c.querySelector('#c-push-off')?.addEventListener('click',()=>act(()=>disablePushNotifications(),refresh));
  c.querySelector('#c-test').onclick=async()=>{if(busy)return;busy=true;try{const r=await api('/api/push/test',{method:'POST'});if(!r.ok)throw Error(r.note||'Push não entregue ao provedor.');toast('Envio aceito. Confira se a notificação chegou ao celular.')}catch(e){toast(e.message,'error',10000)}finally{busy=false}};
@@ -179,15 +190,16 @@ function guidedCard(d){
 async function courier(c){
  const seq=(courierReads.get(c)||0)+1;courierReads.set(c,seq);
  const shell=mountCourierMap(c);refreshExtras(c,shell);
- const [me,data]=await Promise.all([api('/api/courier/me'),api('/api/courier/deliveries?live=1')]);if(!c.isConnected||courierReads.get(c)!==seq)return;const online=Number(me.courier.available)===1;window.__crjNativeOnline=online;window.__crjNativeActive=data.deliveries.some(d=>['ENTREGA_ACEITA','PEDIDO_COLETADO','SAIU_PARA_ENTREGA'].includes(d.status));const refresh=()=>courier(c);
+ const data=await api('/api/courier/deliveries?live=1'),me=data.courier?data:await api('/api/courier/me');if(!c.isConnected||courierReads.get(c)!==seq)return;const online=Number(me.courier.available)===1;window.__crjNativeOnline=online;window.__crjNativeActive=data.deliveries.some(d=>['ENTREGA_ACEITA','PEDIDO_COLETADO','SAIU_PARA_ENTREGA'].includes(d.status));const refresh=()=>courier(c);
  const key=data.offers.filter(o=>o.counter_state!=='PENDING').map(o=>o.id+':'+o.courier_pay).sort().join(',');if(!window.__crjNativeApp&&key&&!document.hidden&&(key!==lastOfferKey||Date.now()-lastSound>=Number(data.sound_seconds||30)*1000)){playChime(2);lastSound=Date.now()}lastOfferKey=key;
  for(const [id,previous] of pendingProposals){const accepted=data.deliveries.find(d=>d.id===id&&['ENTREGA_ACEITA','PEDIDO_COLETADO','SAIU_PARA_ENTREGA'].includes(d.status));const offer=data.offers.find(o=>o.id===id);if(accepted){toast('Contraproposta aceita! Confira a corrida em andamento.');pendingProposals.delete(id);}else if(offer?.counter_state==='REJECTED'||offer?.counter_state==='EXPIRED'){toast(offer.counter_state==='REJECTED'?'O cliente recusou a contraproposta.':'Prazo da contraproposta encerrado.');pendingProposals.delete(id);}else if(!offer){pendingProposals.delete(id);}}
  for(const o of data.offers)if(o.counter_state==='PENDING')pendingProposals.set(o.id,true);
  const next={ENTREGA_ACEITA:['PEDIDO_COLETADO','Confirmar coleta'],PEDIDO_COLETADO:['SAIU_PARA_ENTREGA','Iniciar entrega'],SAIU_PARA_ENTREGA:['ENTREGUE','Confirmar entrega']};
- const activeDeliveries=data.deliveries.filter(d=>next[d.status]);
+ const {ordered:activeDeliveries,groups}=plan(data.deliveries.filter(d=>next[d.status]));
+ const sequence=activeDeliveries.length>1?'<p class="form-hint">Sequência sugerida por proximidade · '+groups.map(g=>g.map(d=>esc(d.order_code)).join(' + ')).join(' → ')+'</p>':'';
  if(!c.isConnected||!shell.isConnected)return;
  updateCourierMap(shell,{online,active:activeDeliveries,offers:data.offers,previewCache});
- const cards=(activeDeliveries.length?activeDeliveries.map(d=>guidedCard(d)).join(''):'')+(data.offers.length&&!activeDeliveries.length?'<h3>Novas corridas</h3>'+data.offers.map(d=>offerCard(d,me)).join(''):'');
+ const cards=sequence+(activeDeliveries.length?activeDeliveries.map(d=>guidedCard(d)).join(''):'')+(data.offers.length&&!activeDeliveries.length?'<h3>Novas corridas</h3>'+data.offers.map(d=>offerCard(d,me)).join(''):'');
  const sheet=shell.querySelector('#cr-courier-cards');
  const buying=activeDeliveries.some(d=>d.status==='ENTREGA_ACEITA'&&d.purchase&&d.flow_stage==='PICKUP');
  shell.classList.toggle('cr-flow-active',activeDeliveries.length>0);shell.classList.toggle('cr-flow-buying',buying);

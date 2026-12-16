@@ -24,7 +24,12 @@ function script(src){
 let maps,qr;
 export function ensureMaps(){
  if(!maps)maps=(async()=>{
-  // Leaflet must execute before the regional renderer and map overlays.
+  // Fetch dependencies concurrently, preserving the original execution order.
+  for(const href of ['/vendor/regional-map/renderer.js?v=2.4.69','/js/street-overlay.js?v=2.4.69','/js/street-names.js?v=2.4.69','/js/regional-basemap.js?v=2.4.69']){
+   if(document.querySelector('link[rel="preload"][href="'+href+'"]'))continue;
+   const link=document.createElement('link');
+   link.rel='preload';link.as='script';link.href=href;document.head.appendChild(link);
+  }
   await script('/vendor/leaflet/leaflet.js');
   await script('/vendor/regional-map/renderer.js?v=2.4.69');
   await Promise.all([script('/js/street-overlay.js?v=2.4.69'),script('/js/street-names.js?v=2.4.69')]);

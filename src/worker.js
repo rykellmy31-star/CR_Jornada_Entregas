@@ -1,3 +1,4 @@
+import {sampleHealth} from './backend/operations.js';
 import {purgeAccesses} from './backend/storefront-accesses.js';
 import { publicRegion } from './backend/public-region.js';
 // =============================================================================
@@ -14,7 +15,7 @@ import { handleApiRequest } from './backend/api.js';
 import { processNotificationQueue } from './backend/whatsapp.js';
 import { purgeChatAudio } from './backend/delivery-chat.js';
 import { processOffers } from './backend/couriers.js';
-import { signalOfferChange } from './backend/courier-events.js';
+import { liveStub,signalOfferChange } from './backend/courier-events.js';
 export { CourierEvents } from './backend/courier-events.js';
 
 const SECURITY_HEADERS = {
@@ -24,7 +25,7 @@ const SECURITY_HEADERS = {
   'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(self)',
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
-    "img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https:; " +
+    "img-src 'self' data: blob: https:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https: wss://entregas.crjornada.com; " +
     "frame-ancestors 'self'; base-uri 'self'; form-action 'self'"
 };
 
@@ -46,6 +47,10 @@ export default {
 
     try {
       if(url.pathname==='/api/public/region')return withSecurityHeaders(await publicRegion(request,env));
+      if(url.pathname==='/api/courier/live'){
+        if(request.headers.get('Origin')!==url.origin||request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response(null,{status:403});
+        return liveStub(env)?.fetch(new Request('https://events.internal/live',request))||new Response(null,{status:503});
+      }
       if(url.pathname==='/api/web-version'&&['GET','HEAD'].includes(request.method)){
         if(!env.ASSETS)return new Response(null,{status:503});
         const asset=await env.ASSETS.fetch(new Request(new URL('/version.json',url),{cache:'no-store'}));
@@ -96,6 +101,7 @@ export default {
    */
   async scheduled(event, env, ctx) {
     if (!env.DB) return;
+    ctx.waitUntil(sampleHealth(env).catch(()=>console.error("Falha na amostragem operacional")));
     ctx.waitUntil(
       (async () => {
         try {

@@ -1,5 +1,6 @@
-import {ensureMaps} from './performance.js?v=2.4.69';
-import {api,money,modal,toast} from './core.js';
+import {meters} from './stop-plan.js?v=2.4.87';
+import {ensureMaps} from './performance.js?v=2.4.87';
+import {api,state,money,modal,toast} from './core.js';
 const controllers=new WeakMap();
 const valid=p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lng)&&Math.abs(p.lat)<=90&&Math.abs(p.lng)<=180&&Number.isFinite(p.accuracy)&&p.accuracy>=0&&p.accuracy<=200;
 const line=g=>Array.isArray(g)?g.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180):[];
@@ -32,7 +33,21 @@ function fix(c,p,at){if(!c.shell.isConnected||!valid(p)||!Number.isFinite(at)||D
 function tick(c){if(!c.shell.isConnected)return dispose(c);if(document.hidden){if(c.watch!==null){navigator.geolocation?.clearWatch(c.watch);c.watch=null}return;}
  if(window.__crjNativeApp){if(c.watch!==null){navigator.geolocation?.clearWatch(c.watch);c.watch=null}const p=window.__crjNativePosition;if(p?.at)fix(c,p,p.at);}else startWatch(c);
  const fresh=c.fix&&Date.now()-c.lastFixAt<60000;if(!fresh){if(c.marker){c.marker.remove();c.marker=null;c.accuracy?.remove();c.accuracy=null;c.first=true}c.status.textContent='Aguardando localização GPS';}
- if(fresh&&c.active.length&&!window.__crjNativeApp&&Date.now()-c.lastSent>=10000){c.lastSent=Date.now();const {lat,lng,accuracy}=c.fix;api('/api/courier/location',{method:'POST',body:{lat,lng,accuracy}}).catch(()=>{});}
+ if(fresh&&Date.now()-c.lastFixAt<30000&&navigator.onLine&&state.user?.role==='courier'){
+  const {lat,lng,accuracy}=c.fix,at=c.lastFixAt;
+  if(c.online&&Date.now()-(c.areaAt||0)>45000&&pref('cr-area-'+state.user.id,'0')==='1'){
+   c.areaAt=Date.now();
+   api('/api/courier/area',{method:'PUT',body:{lat:+lat.toFixed(3),lng:+lng.toFixed(3)}}).catch(()=>{});
+  }
+  const moved=!c.lastPoint||meters([lat,lng],c.lastPoint)>=15;
+  if(c.active.length&&!window.__crjNativeApp&&!c.sending&&at!==c.sentFix&&Date.now()-c.lastSent>=(moved?10000:30000)&&Date.now()-(c.attempt||0)>5000){
+   c.attempt=Date.now();c.sending=true;
+   api('/api/courier/location',{method:'POST',body:{lat,lng,accuracy}}).then(r=>{
+    if(r.stored){c.lastSent=Date.now();c.sentFix=at;c.lastPoint=[lat,lng]}
+   }).catch(()=>{}).finally(()=>{c.sending=false});
+  }
+ }
+ if(!navigator.onLine)c.status.textContent='Sem internet · GPS local. Aguardando reconexão.';
  if(c.map)refreshRoute(c);
 }
 function refreshRoute(c){const d=c.active[0]||c.offers[0];if(!d){if(c.routeKey){c.route.clearLayers();c.routeKey='';c.routeToken++;c.routePending=false;}return}const key=d.id+':'+(d.status||'offer');if(c.routeKey!==key){c.routeKey=key;c.routeToken++;c.routeAt=0;c.routePending=false;c.route.clearLayers();}

@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.86';
+const SW_VERSION = '2.4.87';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,39 +19,40 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.86',
-  '/app.js?v=2.4.86',
-  '/js/performance.js?v=2.4.86',
+  '/styles.css?v=2.4.87',
+  '/js/live-offers.js?v=2.4.87',
+  '/app.js?v=2.4.87',
+  '/js/performance.js?v=2.4.87',
   '/js/core.js',
-  '/js/auth.js?v=2.4.86',
-  '/js/portals.js?v=2.4.86',
-  '/js/client-home.js?v=2.4.86',
-  '/js/preregistration.js?v=2.4.86',
-  '/js/portals.js?v=2.4.86',
-  '/js/storefront.js?v=2.4.86',
-  '/js/service-status.js?v=2.4.86',
-  '/js/admin-service-control.js?v=2.4.86',
-  '/js/store-region.js?v=2.4.86',
-  '/js/admin-accesses.js?v=2.4.86',
-  '/js/tracking-motion.js?v=2.4.86',
+  '/js/auth.js?v=2.4.87',
+  '/js/portals.js?v=2.4.87',
+  '/js/client-home.js?v=2.4.87',
+  '/js/preregistration.js?v=2.4.87',
+  '/js/portals.js?v=2.4.87',
+  '/js/storefront.js?v=2.4.87',
+  '/js/service-status.js?v=2.4.87',
+  '/js/admin-service-control.js?v=2.4.87',
+  '/js/store-region.js?v=2.4.87',
+  '/js/admin-accesses.js?v=2.4.87',
+  '/js/tracking-motion.js?v=2.4.87',
   '/icons/courier-motorcycle-3d.svg',
-  '/js/wallet.js?v=2.4.86',
-  '/js/courier-wallet.js?v=2.4.86',
-  '/js/shopping.js?v=2.4.86',
-  '/js/shop-hours.js?v=2.4.86',
-  '/js/client-addresses.js?v=2.4.86',
-  '/js/feedback.js?v=2.4.86',
-  '/js/feedback-form.js?v=2.4.86',
+  '/js/wallet.js?v=2.4.87',
+  '/js/courier-wallet.js?v=2.4.87',
+  '/js/shopping.js?v=2.4.87',
+  '/js/shop-hours.js?v=2.4.87',
+  '/js/client-addresses.js?v=2.4.87',
+  '/js/feedback.js?v=2.4.87',
+  '/js/feedback-form.js?v=2.4.87',
   '/icons/storefront-hero.svg',
   '/manifest-admin.webmanifest',
   '/manifest-entregador.webmanifest',
   '/manifest-empresa.webmanifest',
-  '/js/private-clients.js?v=2.4.86',
-  '/js/tracking-profile.js?v=2.4.86',
-  '/js/couriers.js?v=2.4.86',
-  '/js/courier-history.js?v=2.4.86',
-  '/js/courier-map.js?v=2.4.86',
-  '/js/delivery-chat.js?v=2.4.86',
+  '/js/private-clients.js?v=2.4.87',
+  '/js/tracking-profile.js?v=2.4.87',
+  '/js/couriers.js?v=2.4.87',
+  '/js/courier-history.js?v=2.4.87',
+  '/js/courier-map.js?v=2.4.87',
+  '/js/delivery-chat.js?v=2.4.87',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -59,16 +60,16 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
-  '/vendor/regional-map/renderer.js?v=2.4.86',
-  '/js/regional-basemap.js?v=2.4.86',
-  '/js/street-names.js?v=2.4.86',
-  '/js/street-overlay.js?v=2.4.86',
-  '/js/local-address.js?v=2.4.86',
-  '/js/address-search.js?v=2.4.86',
+  '/vendor/regional-map/renderer.js?v=2.4.87',
+  '/js/regional-basemap.js?v=2.4.87',
+  '/js/street-names.js?v=2.4.87',
+  '/js/street-overlay.js?v=2.4.87',
+  '/js/local-address.js?v=2.4.87',
+  '/js/address-search.js?v=2.4.87',
   '/maps/cnefe-itanhem.json?v=20240520',
-  '/js/maps-ui.js?v=2.4.86',
-  '/js/admin-streets.js?v=2.4.86',
-  '/js/admin-learned-addresses.js?v=2.4.86',
+  '/js/maps-ui.js?v=2.4.87',
+  '/js/admin-streets.js?v=2.4.87',
+  '/js/admin-learned-addresses.js?v=2.4.87',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];
@@ -77,7 +78,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => Promise.allSettled(STATIC_ASSETS.filter(path=>['/','/index.html',OFFLINE_URL,'/icons/icon.svg','/js/core.js','/js/auth.js?v='+SW_VERSION,'/js/portals.js?v='+SW_VERSION,'/js/client-home.js?v='+SW_VERSION,'/js/storefront.js?v='+SW_VERSION,'/js/feedback-form.js?v='+SW_VERSION,'/js/performance.js?v='+SW_VERSION,'/styles.css?v='+SW_VERSION,'/app.js?v='+SW_VERSION].includes(path)).map(path=>cache.add(path))))
+      .then((cache) => Promise.allSettled(STATIC_ASSETS.filter(path=>['/','/index.html',OFFLINE_URL,'/js/live-offers.js?v='+SW_VERSION,'/icons/icon.svg','/js/core.js','/js/auth.js?v='+SW_VERSION,'/js/portals.js?v='+SW_VERSION,'/js/client-home.js?v='+SW_VERSION,'/js/storefront.js?v='+SW_VERSION,'/js/feedback-form.js?v='+SW_VERSION,'/js/performance.js?v='+SW_VERSION,'/styles.css?v='+SW_VERSION,'/app.js?v='+SW_VERSION].includes(path)).map(path=>cache.add(path))))
       .then(() => self.skipWaiting())
   );
 });
@@ -114,6 +115,20 @@ self.addEventListener('fetch', (event) => {
 
   // Release metadata and worker scripts are never served from old caches.
   if(url.pathname==='/version.json'||url.pathname==='/sw.js'){event.respondWith(fetch(request,{cache:'no-store'}));return;}
+  // Only immutable, content-addressed public catalog photos, never receipts.
+  if(/^\/api\/public\/shopping-image\/[a-f0-9]{64}$/.test(url.pathname)&&!url.search&&!request.headers.has('Authorization')){
+    event.respondWith((async()=>{
+      const cache=await caches.open(CACHE_NAME);
+      const hit=await cache.match(request);
+      if(hit)return hit;
+      const response=await fetch(request);
+      if(response.status===200&&/^image\/(jpeg|webp)$/.test(response.headers.get('Content-Type'))){
+        try{await cache.put(request,response.clone())}catch{}
+      }
+      return response;
+    })());
+    return;
+  }
   // Dados privados / autenticados nunca são cacheados
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/webhooks/')) {
     return;

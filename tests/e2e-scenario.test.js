@@ -423,10 +423,10 @@ test('E2E 13. Painel de cada farmácia reflete o status atualizado', async () =>
 // ETAPAS 14, 15 e 16 — fechamentos, pagamentos e relatórios
 // ---------------------------------------------------------------------------
 test('E2E 14-16. Fechamentos por modalidade, pagamentos parciais e relatórios', async () => {
-  const today = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const periodStart = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`;
-  const periodEnd = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+  // Use the dates actually persisted by the fixture, independent of the host timezone.
+  const {first,last} = await db.prepare("SELECT min(substr(created_at,1,10)) AS first,max(substr(created_at,1,10)) AS last FROM deliveries").first();
+  const periodStart = first.slice(0,7)+'-01';
+  const periodEnd = last;
 
   const generate = (pharmacyId) =>
     req('POST', '/api/closings/generate', {
