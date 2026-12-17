@@ -2985,7 +2985,8 @@ test('Operações: histórico idempotente, indicadores e privacidade',async()=>{
   const data=await operations(env);
   assert.equal(data.history.length,1);
   assert.equal(data.history[0].wa,'NAO_CONFIGURADO');
-  assert.equal(data.telegram,false);
+  assert.equal('telegram' in data,false);
+  assert.equal('notified' in data.history[0],false);
   assert.equal(data.heat.length,0);
   assert.match(faults({db_ms:1200,route_ms:-1,wa:'DESCONECTADO'}),/banco lento, rotas indisponíveis, WhatsApp/);
   assert.equal((await DB.prepare("SELECT count(*) AS n FROM sqlite_master WHERE type='index' AND name LIKE 'ops_%'").first()).n,5);

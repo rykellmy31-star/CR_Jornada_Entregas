@@ -18,7 +18,7 @@ export async function render(root){
    if(!status.isConnected)return;
    const elapsed=Math.round(performance.now()-t),s=d.history[0];
    status.textContent='Resposta do painel em '+elapsed+' ms'+(elapsed>2000?' · Conexão lenta':'')+' · '+(!s?'Aguardando primeira leitura':Date.now()-s.slot*120000>420000?'Monitoramento desatualizado':'Leitura de '+clock(s.slot));
-   q('health').innerHTML='<p><strong>'+esc(s?.incident||'')+'</strong></p><p>Banco D1 · '+ms(s?.db_ms)+'<br>VPS de rotas · '+ms(s?.route_ms)+'<br>WhatsApp · '+esc(s?.wa||'Aguardando')+' · '+ms(s?.wa_ms)+'<br>Telegram · '+(d.telegram?'Configurado':'Não configurado')+'</p><p>Push nas últimas 24 h · '+summary(d.push)+'<br>Fila do WhatsApp · '+summary(d.queue)+'</p>';
+   q('health').innerHTML='<p><strong>'+esc(s?.incident||'')+'</strong></p><p>Banco D1 · '+ms(s?.db_ms)+'<br>VPS de rotas · '+ms(s?.route_ms)+'<br>WhatsApp · '+esc(s?.wa||'Aguardando')+' · '+ms(s?.wa_ms)+'</p><p>Push nas últimas 24 h · '+summary(d.push)+'<br>Fila do WhatsApp · '+summary(d.queue)+'</p>';
    q('log').innerHTML='<table class="table"><thead><tr><th>Bahia</th><th>D1</th><th>Rotas</th><th>WhatsApp</th></tr></thead><tbody>'+d.history.map(x=>'<tr><td>'+clock(x.slot)+'</td><td>'+ms(x.db_ms)+'</td><td>'+ms(x.route_ms)+'</td><td>'+esc(x.wa)+' · '+ms(x.wa_ms)+'</td></tr>').join('')+'</tbody></table>';
    q('hours').textContent='Horários de pico · '+(d.hours.map(h=>h.hour+'h ('+h.n+')').join(' · ')||'Sem pedidos');
    layer.clearLayers();
