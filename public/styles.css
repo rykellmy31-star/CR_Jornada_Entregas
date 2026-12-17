@@ -1119,3 +1119,13 @@ html, body {
 .cr-notification-item .btn{margin-top:8px;max-width:100%}
 .cr-notification-modal>.card-header:last-child:not(:first-child) .btn{white-space:normal;min-height:44px;max-width:100%}
 @media(max-width:520px){.cr-notification-modal>.card-header:last-child:not(:first-child){display:grid;grid-template-columns:minmax(0,1fr);padding-bottom:max(12px,env(safe-area-inset-bottom))}.cr-notification-modal>.card-header:last-child:not(:first-child) .btn{width:100%}.cr-notification-heading strong{flex-basis:100%}}
+
+.cr-password{position:relative;width:100%;min-width:0}
+.cr-password input.form-input,.cr-password input{padding-right:50px;width:100%;min-height:44px}
+.cr-password button{display:grid;place-items:center;position:absolute;right:1px;top:50%;transform:translateY(-50%);width:44px;height:44px;color:#42615a;background:transparent;border:0;cursor:pointer;border-radius:10px}
+.cr-password button[aria-pressed=false] .slash{display:none}
+.cr-password button:focus-visible{outline:2px solid #08785b}
+.cr-delivery-code{margin:12px 0;padding:12px 16px;border-radius:14px;background:#e9f8f2;color:#075541;line-height:1.4}
+.cr-delivery-code strong{display:block;font:700 28px/1.5 system-ui;letter-spacing:.22em;font-variant-numeric:tabular-nums}
+.cr-delivery-code small{display:block;font-size:13px}
+input.cr-pin-input{font-size:24px;letter-spacing:.35em;text-align:center;margin:6px 0 12px}

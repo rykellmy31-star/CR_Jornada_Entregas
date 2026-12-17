@@ -1825,6 +1825,9 @@ test('Clientes particulares: tarifas por faixa, pacote, limites e isolamento',as
  assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).status,200);
  const orders=await call('GET','/api/private/orders',undefined,ct);assert.equal(orders.data.orders.length,1);
  assert.ok(await local.prepare('SELECT delivery_id FROM private_orders WHERE user_id=?').bind(login.data.user.id).first());
+ assert.match(created.data.delivery.delivery_code,/^\d{4}$/);
+ assert.equal(orders.data.orders[0].delivery_code,created.data.delivery.delivery_code);
+ assert.equal((await call('POST','/api/private/orders',{quote_id:quote.data.quote_id},ct)).data.delivery.delivery_code,created.data.delivery.delivery_code);
 assert.equal(orders.data.orders[0].final_delivery_fee,6);
  const detail=await call('GET','/api/deliveries/'+created.data.delivery.id,undefined,token);assert.equal(detail.data.delivery.private_pickup.pickup_address,'Rua A, nº 12');
  const guestConfig=await call('GET','/api/guest/config');assert.equal(guestConfig.status,200);
@@ -1850,6 +1853,8 @@ assert.equal(orders.data.orders[0].final_delivery_fee,6);
  const guest=await call('POST','/api/guest/orders',{quote_id:guestQuote.data.quote_id});assert.equal(guest.status,201,JSON.stringify(guest.data));assert.ok(guest.data.tracking_token);
  assert.equal((await call('POST','/api/guest/orders',{quote_id:guestQuote.data.quote_id})).status,200);
  const tracked=await call('POST','/api/guest/track',{token:guest.data.tracking_token});assert.equal(tracked.status,200);assert.equal(tracked.data.delivery.final_delivery_fee,4);assert.equal(tracked.data.delivery.customer_name,undefined);
+ assert.match(guest.data.delivery.delivery_code,/^\d{4}$/);
+ assert.equal(tracked.data.delivery.delivery_code,guest.data.delivery.delivery_code);
  assert.equal((await call('POST','/api/guest/track',{token:quote.data.quote_id})).status,404);
  assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders.length,1);
  assert.equal((await call('POST','/api/guest/boost',{token:guest.data.tracking_token,extra:0.5,expected_total:4})).status,409);
@@ -2688,7 +2693,18 @@ test('Modo Compra: desligado por padrão, despacho imediato, valor real e recebi
  const charge=await call('GET',route+'/shopping/payment',undefined,mt);assert.equal(charge.status,200);assert.equal(charge.data.total_cents,11725);assert.equal(charge.data.pix,pixPayload(pixCfg,11725,did));assert.match(charge.data.pix,/5406117\.25/);
  assert.equal((await call('POST',route+'/shopping/payment',{method:'PIX',amount_cents:11200,confirmed:true},mt)).status,400);
  const paid=await call('POST',route+'/shopping/payment',{method:'DINHEIRO',amount_cents:11725,confirmed:true},mt);assert.equal(paid.status,200);assert.equal(paid.data.payment.method,'DINHEIRO');
- assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,200);
+ const pin=requested.data.delivery_code;
+ assert.match(pin,/^\d{4}$/);
+ const live=(await call('GET','/api/courier/deliveries?live=1',undefined,mt)).data.deliveries.find(d=>d.id===did);
+ assert.equal(live.code_required,true);
+ assert.equal('delivery_code' in live,false);
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,428);
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE',delivery_code:'12AB'},mt)).status,428);
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE',delivery_code:pin==='0000'?'0001':'0000'},mt)).status,409);
+ assert.equal((await call('PATCH','/api/deliveries/'+did+'/status',{status:'ENTREGUE'},at)).status,428);
+ assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders[0].delivery_code,pin);
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE',delivery_code:requested.data.delivery_code},mt)).status,200);
+ assert.equal((await call('GET','/api/private/orders',undefined,ct)).data.orders[0].delivery_code,undefined);
  assert.equal((await call('GET',base+'/orders',undefined,ct)).data.orders[0].payment.amount_cents,11725);
  assert.ok((await call('GET','/api/courier/deliveries',undefined,mt)).data.deliveries.some(d=>d.id===did&&d.status==='ENTREGUE'));
  assert.ok(!(await call('GET','/api/courier/deliveries?live=1',undefined,mt)).data.deliveries.some(d=>d.id===did));
@@ -2883,7 +2899,7 @@ test('Carteira entregador: compra Pix ao proprietário, repasse, saque reservado
   assert.equal((await call('PUT',route+'/shopping',{checklist:{[product]:'found'},actual_cents:10000},mt)).status,200);
   assert.equal((await call('PATCH',route+'/status',{status:'PEDIDO_COLETADO'},mt)).status,200);
   assert.equal((await call('PATCH',route+'/status',{status:'SAIU_PARA_ENTREGA'},mt)).status,200);
-  return {id,route,total:quote.data.purchase.total_cents};
+  return {id,route,total:quote.data.purchase.total_cents,pin:order.data.delivery_code};
  };
  const delivery=await newDelivery(),{route,total}=delivery;
  assert.equal(total,11400);
@@ -2912,7 +2928,7 @@ test('Carteira entregador: compra Pix ao proprietário, repasse, saque reservado
  assert.equal((await call('POST','/api/admin/wallet/initialize',{},at)).status,200);
  assert.equal((await hook()).status,200);assert.equal((await hook()).status,200);
  assert.equal((await call('GET',route+'/payment',undefined,mt)).data.charge.status,'paid');
- assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,200);
+ assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE',delivery_code:delivery.pin},mt)).status,200);
  assert.equal((await call('GET',cw,undefined,mt)).data.balance_cents,11400);
  assert.equal((await call('PATCH',route+'/status',{status:'ENTREGUE'},mt)).status,409);
  assert.equal((await call('GET',cw,undefined,mt)).data.balance_cents,11400);
@@ -2934,7 +2950,7 @@ test('Carteira entregador: compra Pix ao proprietário, repasse, saque reservado
  wallet=(await call('GET',cw,undefined,mt)).data;assert.equal(wallet.balance_cents,9400);assert.equal(wallet.reserved_cents,0);
  const cashOrder=await newDelivery();
  assert.equal((await call('POST',cashOrder.route+'/payment',{method:'DINHEIRO',amount_cents:cashOrder.total,confirmed:true},mt)).status,200);
- assert.equal((await call('PATCH',cashOrder.route+'/status',{status:'ENTREGUE'},mt)).status,200);
+ assert.equal((await call('PATCH',cashOrder.route+'/status',{status:'ENTREGUE',delivery_code:cashOrder.pin},mt)).status,200);
  assert.equal((await call('GET',cw,undefined,mt)).data.balance_cents,9400);
  const rejected=crypto.randomUUID();assert.equal((await call('POST',cw+'/withdrawals',{amount_cents:3000,key:rejected},mt)).status,201);
  assert.equal((await call('GET',cw,undefined,mt)).data.available_cents,6400);
@@ -3096,4 +3112,25 @@ test('Boas-vindas sem confirmação ou interrompidas não são reenviadas pelo c
   assert.equal((await processNotificationQueue(db,{force:true})).processed,0);
   assert.equal((await db.prepare("SELECT status FROM notification_queue").first()).status,'FAILED');
  }finally{db.close();await provider.close()}
+});
+
+test('Código de entrega mantém zeros iniciais, limita tentativas e preserva pedidos antigos',async()=>{
+ const {pinInsert,pinError}=await import('../src/backend/delivery-pin.js');
+ const db=new LocalD1Database(':memory:');
+ try{
+  await initializeDatabase(db,path.join(ROOT,'migrations'),{});
+  assert.equal(await pinError(db,1),null);
+  db.sqlite.exec(`INSERT INTO pharmacies(id,trade_name) VALUES(1,'Loja');
+   INSERT INTO deliveries(id,order_code,idempotency_key,pharmacy_id,customer_name,street,origin_lat,origin_lng,dest_lat,dest_lng,billing_mode,billed_distance_km) VALUES(1,'P1','key1',1,'Cliente','Rua',1,1,2,2,'PER_KM',2)`);
+  await (await pinInsert(db,'P1','key1')).run();
+  db.sqlite.exec("UPDATE delivery_pins SET pin='0027'");
+  await (await pinInsert(db,'P1','key1')).run();
+  assert.equal(await pinError(db,1,'0027'),null);
+  assert.equal((await pinError(db,1,'27')).status,428);
+  for(let i=0;i<5;i++)assert.equal((await pinError(db,1,'1111')).status,409);
+  assert.equal((await pinError(db,1,'0027')).status,429);
+  db.sqlite.exec("UPDATE delivery_pins SET last_failure=last_failure-301");
+  assert.equal(await pinError(db,1,'0027'),null);
+  assert.equal(await pinError(db,2),null);
+ }finally{db.close()}
 });

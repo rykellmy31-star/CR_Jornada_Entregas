@@ -1,3 +1,4 @@
+import {clientPins} from './delivery-pin.js';
 import {serviceStatus,pausedResponse} from './service-control.js';
 import {flowStages} from './courier-flow.js';
 import {managedPayment,managedPaid,managedCharges} from './courier-wallet.js';
@@ -167,7 +168,7 @@ export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChan
  if(path===base+'/orders'&&method==='POST'){
   if(!(await serviceStatus(db)).enabled)return pausedResponse();
   const key=str(body.quote_id,100);
-  const previous=await one(db,'SELECT id FROM shopping_orders WHERE quote_id=? AND user_id=?',key,user.id);if(previous){const existing=await one(db,'SELECT delivery_id,state FROM shopping_orders WHERE id=?',previous.id);return existing?.delivery_id?json({ok:true,id:previous.id,delivery_id:existing.delivery_id}):err('Este é um pedido antigo. Consulte o suporte.',409);}
+  const previous=await one(db,'SELECT id FROM shopping_orders WHERE quote_id=? AND user_id=?',key,user.id);if(previous){const existing=await one(db,'SELECT delivery_id,state FROM shopping_orders WHERE id=?',previous.id);const delivery={id:existing?.delivery_id};if(delivery.id)await clientPins(db,[delivery]);return existing?.delivery_id?json({ok:true,id:previous.id,delivery_id:existing.delivery_id,delivery_code:delivery.delivery_code}):err('Este é um pedido antigo. Consulte o suporte.',409);}
   const quote=await one(db,"SELECT details_json FROM private_quotes WHERE id=? AND user_id=? AND expires_at>datetime('now')",key,user.id);
   if(!quote)return err('Cotação expirada.',409);
   const details=JSON.parse(quote.details_json),p=details.purchase;if(!p)return err('Cotação inválida.',409);
@@ -177,7 +178,7 @@ export async function shoppingRoute(db,{path,method,body,user,origin,onOfferChan
   const result=await privateRoute(db,{path:'/api/private/orders',method:'POST',body:{quote_id:key},user,origin,onOfferChange,shoppingDirect:true,shoppingWindow:{hours:store.hours,close_at:opening.close_at}});
   if(!result.ok)return result;
   const row=await one(db,'SELECT id,delivery_id FROM shopping_orders WHERE quote_id=? AND user_id=?',key,user.id);
-  return row?json({ok:true,id:row.id,delivery_id:row.delivery_id},result.status):err('Não foi possível registrar a compra.',409);
+  return row?json({ok:true,id:row.id,delivery_id:row.delivery_id,delivery_code:(await result.json()).delivery.delivery_code},result.status):err('Não foi possível registrar a compra.',409);
  }
  return err('Rota não encontrada.',404);
 }

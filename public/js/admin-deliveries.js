@@ -180,16 +180,24 @@ export async function render(root) {
 }
 
 async function changeStatus(deliveryId, newStatus, root) {
-  const doChange = async (reason = '') => {
+  const doChange = async (reason = '', delivery_code) => {
     try {
       await api(`/api/deliveries/${deliveryId}/status`, {
         method: 'PATCH',
-        body: { status: newStatus, cancel_reason: reason }
+        body: { status: newStatus, cancel_reason: reason, delivery_code }
       });
       toast(`Status atualizado para ${STATUS_LABELS[newStatus]}.`);
       if (root) await render(root);
       closeModal();
     } catch (err) {
+      if(newStatus==='ENTREGUE'&&err.status===428){
+        const box=modal({title:'Finalizar entrega',body:'<label for="admin-code">Código de entrega do cliente</label><input class="form-input cr-pin-input" id="admin-code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000">',footer:'<button id="admin-complete" class="btn btn-accent">Confirmar entrega</button>'});
+        const field=box.querySelector('#admin-code');
+        field.oninput=()=>{field.value=field.value.replace(/[^0-9]/g,'').slice(0,4)};
+        field.focus();
+        box.querySelector('#admin-complete').onclick=()=>field.value.length===4?doChange('',field.value):toast('Digite os 4 números do código.','error');
+        return;
+      }
       toast(err.message, 'error', 6000);
     }
   };

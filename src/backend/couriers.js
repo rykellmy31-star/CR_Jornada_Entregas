@@ -1,3 +1,4 @@
+import {flagPins,pinError} from './delivery-pin.js';
 import {area,rank} from './proximity.js';
 import {trackingProfile,remainingRoute} from './tracking-profile.js';
 import {courierHistory} from './courier-history.js';
@@ -342,6 +343,7 @@ export async function route(db,{path,method,body,user,origin,live=false,params})
   const activePurchases=await shoppingByDeliveries(db,deliveries.map(d=>d.id),{courier:true});
   const managed=await courierWalletEnabled(db),charges=await managedCharges(db,deliveries.map(d=>d.id));
   for(const d of deliveries){d.managed_payment=!!(d.private_pickup&&(charges.has(d.id)||managed&&['PIX','DINHEIRO'].includes(d.payment_method)));d.managed_charge=charges.get(d.id)||null;if(d.private_pickup)d.chat=await chatSummary(db,d,'courier');const p=activePurchases.get(d.id);if(p){d.purchase=p;d.pharmacy_name=p.store.name;}delete d.final_delivery_fee;}
+  await flagPins(db,deliveries);
   const stages=await flowStages(db,deliveries.map(d=>d.id));for(const d of deliveries)d.flow_stage=stages.get(d.id)||null;
   return ok({offers,deliveries,courier,sound_seconds:policy.sound_seconds});
  }
@@ -401,6 +403,10 @@ export async function route(db,{path,method,body,user,origin,live=false,params})
   if(n[0]==='PEDIDO_COLETADO'&&!await shoppingCanCollect(db,id))return err('Confira os itens e informe o valor real antes da coleta.',409);
   if(n[0]==='ENTREGUE'&&await managedPayment(db,id)&&!await managedPaid(db,id))return err('Confirme o recebimento antes de finalizar.',409);
   if(n[0]==='ENTREGUE'&&!await shoppingCanDeliver(db,id))return err('Confirme o recebimento integral da compra antes de finalizar.',409);
+  if(n[0]==='ENTREGUE'){
+   const issue=await pinError(db,id,body.delivery_code);
+   if(issue)return err(issue.error,issue.status);
+  }
   if(!changed(await run(db,"UPDATE deliveries SET status=?,"+n[1]+"=datetime('now'),updated_at=datetime('now') WHERE id=? AND courier_user_id=? AND status=?",n[0],id,uid,d.status)))return err('Entrega alterada.',409);
   let address_learning=null;
   if(body.address_observation&&['PEDIDO_COLETADO','ENTREGUE'].includes(n[0]))try{address_learning=await recordObservation(db,d,uid,n[0]==='PEDIDO_COLETADO'?'pickup':'dropoff',body.address_observation)}catch(e){console.error('address learning:',e.message);address_learning={saved:false};}

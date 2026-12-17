@@ -1,3 +1,4 @@
+import {pinError} from './delivery-pin.js';
 import {operations} from './operations.js';
 import {publicPreregistration,preregistrationRoute} from './preregistration.js';
 import {welcomeAdmin} from './customer-welcome.js';
@@ -2521,6 +2522,10 @@ export async function handleApiRequest(request, env, ctx) {
     if(['PEDIDO_COLETADO','SAIU_PARA_ENTREGA','ENTREGUE'].includes(newStatus)&&!await shoppingCanCollect(db,delivId))return jsonResponse({error:'Confira os produtos e o valor da compra antes de avançar.'},409);
     if(newStatus==='ENTREGUE'&&await managedPayment(db,delivId)&&!await managedPaid(db,delivId))return jsonResponse({error:'Confirme o recebimento antes de finalizar.'},409);
     if(newStatus==='ENTREGUE'&&!await shoppingCanDeliver(db,delivId))return jsonResponse({error:'Confirme o recebimento integral da compra antes de finalizar.'},409);
+    if(newStatus==='ENTREGUE'){
+      const issue=await pinError(db,delivId,body.delivery_code);
+      if(issue)return jsonResponse({error:issue.error},issue.status);
+    }
     const cancelReason = String(body.cancel_reason || body.notes || '').trim();
     // Seção 8: Entregas canceladas não deverão gerar cobrança automaticamente
     const updatedFee = newStatus === 'CANCELADA' ? 0 : existing.final_delivery_fee;

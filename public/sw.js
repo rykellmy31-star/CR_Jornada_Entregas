@@ -11,7 +11,7 @@
 // descartados na ativação, evitando servir versões obsoletas após o deploy.
 // =============================================================================
 
-const SW_VERSION = '2.4.89';
+const SW_VERSION = '2.4.90';
 const CACHE_NAME = `cr-jornada-entregas-v${SW_VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
@@ -19,40 +19,41 @@ const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/offline.html',
-  '/styles.css?v=2.4.89',
-  '/js/live-offers.js?v=2.4.89',
-  '/app.js?v=2.4.89',
-  '/js/performance.js?v=2.4.89',
+  '/styles.css?v=2.4.90',
+  '/js/live-offers.js?v=2.4.90',
+  '/js/password-toggle.js?v=2.4.90',
+  '/app.js?v=2.4.90',
+  '/js/performance.js?v=2.4.90',
   '/js/core.js',
-  '/js/auth.js?v=2.4.89',
-  '/js/portals.js?v=2.4.89',
-  '/js/client-home.js?v=2.4.89',
-  '/js/preregistration.js?v=2.4.89',
-  '/js/portals.js?v=2.4.89',
-  '/js/storefront.js?v=2.4.89',
-  '/js/service-status.js?v=2.4.89',
-  '/js/admin-service-control.js?v=2.4.89',
-  '/js/store-region.js?v=2.4.89',
-  '/js/admin-accesses.js?v=2.4.89',
-  '/js/tracking-motion.js?v=2.4.89',
+  '/js/auth.js?v=2.4.90',
+  '/js/portals.js?v=2.4.90',
+  '/js/client-home.js?v=2.4.90',
+  '/js/preregistration.js?v=2.4.90',
+  '/js/portals.js?v=2.4.90',
+  '/js/storefront.js?v=2.4.90',
+  '/js/service-status.js?v=2.4.90',
+  '/js/admin-service-control.js?v=2.4.90',
+  '/js/store-region.js?v=2.4.90',
+  '/js/admin-accesses.js?v=2.4.90',
+  '/js/tracking-motion.js?v=2.4.90',
   '/icons/courier-motorcycle-3d.svg',
-  '/js/wallet.js?v=2.4.89',
-  '/js/courier-wallet.js?v=2.4.89',
-  '/js/shopping.js?v=2.4.89',
-  '/js/shop-hours.js?v=2.4.89',
-  '/js/client-addresses.js?v=2.4.89',
-  '/js/feedback.js?v=2.4.89',
-  '/js/feedback-form.js?v=2.4.89',
+  '/js/wallet.js?v=2.4.90',
+  '/js/courier-wallet.js?v=2.4.90',
+  '/js/shopping.js?v=2.4.90',
+  '/js/shop-hours.js?v=2.4.90',
+  '/js/client-addresses.js?v=2.4.90',
+  '/js/feedback.js?v=2.4.90',
+  '/js/feedback-form.js?v=2.4.90',
   '/icons/storefront-hero.svg',
   '/manifest-admin.webmanifest',
   '/manifest-entregador.webmanifest',
   '/manifest-empresa.webmanifest',
-  '/js/private-clients.js?v=2.4.89',
-  '/js/tracking-profile.js?v=2.4.89',
-  '/js/couriers.js?v=2.4.89',
-  '/js/courier-history.js?v=2.4.89',
-  '/js/courier-map.js?v=2.4.89',
-  '/js/delivery-chat.js?v=2.4.89',
+  '/js/private-clients.js?v=2.4.90',
+  '/js/tracking-profile.js?v=2.4.90',
+  '/js/couriers.js?v=2.4.90',
+  '/js/courier-history.js?v=2.4.90',
+  '/js/courier-map.js?v=2.4.90',
+  '/js/delivery-chat.js?v=2.4.90',
   '/viewport-lock.js',
   '/manifest.webmanifest',
   '/icons/icon.svg',
@@ -60,16 +61,16 @@ const STATIC_ASSETS = [
   '/icons/icon-512.png',
   '/vendor/leaflet/leaflet.css',
   '/vendor/leaflet/leaflet.js',
-  '/vendor/regional-map/renderer.js?v=2.4.89',
-  '/js/regional-basemap.js?v=2.4.89',
-  '/js/street-names.js?v=2.4.89',
-  '/js/street-overlay.js?v=2.4.89',
-  '/js/local-address.js?v=2.4.89',
-  '/js/address-search.js?v=2.4.89',
+  '/vendor/regional-map/renderer.js?v=2.4.90',
+  '/js/regional-basemap.js?v=2.4.90',
+  '/js/street-names.js?v=2.4.90',
+  '/js/street-overlay.js?v=2.4.90',
+  '/js/local-address.js?v=2.4.90',
+  '/js/address-search.js?v=2.4.90',
   '/maps/cnefe-itanhem.json?v=20240520',
-  '/js/maps-ui.js?v=2.4.89',
-  '/js/admin-streets.js?v=2.4.89',
-  '/js/admin-learned-addresses.js?v=2.4.89',
+  '/js/maps-ui.js?v=2.4.90',
+  '/js/admin-streets.js?v=2.4.90',
+  '/js/admin-learned-addresses.js?v=2.4.90',
   '/vendor/qrcode/qrcode.js',
   '/vendor/qrcode/qrcode_UTF8.js'
 ];
@@ -78,7 +79,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => Promise.allSettled(STATIC_ASSETS.filter(path=>['/','/index.html',OFFLINE_URL,'/js/live-offers.js?v='+SW_VERSION,'/icons/icon.svg','/js/core.js','/js/auth.js?v='+SW_VERSION,'/js/portals.js?v='+SW_VERSION,'/js/client-home.js?v='+SW_VERSION,'/js/storefront.js?v='+SW_VERSION,'/js/feedback-form.js?v='+SW_VERSION,'/js/performance.js?v='+SW_VERSION,'/styles.css?v='+SW_VERSION,'/app.js?v='+SW_VERSION].includes(path)).map(path=>cache.add(path))))
+      .then((cache) => Promise.allSettled(STATIC_ASSETS.filter(path=>['/','/index.html',OFFLINE_URL,'/js/password-toggle.js?v='+SW_VERSION,'/js/live-offers.js?v='+SW_VERSION,'/icons/icon.svg','/js/core.js','/js/auth.js?v='+SW_VERSION,'/js/portals.js?v='+SW_VERSION,'/js/client-home.js?v='+SW_VERSION,'/js/storefront.js?v='+SW_VERSION,'/js/feedback-form.js?v='+SW_VERSION,'/js/performance.js?v='+SW_VERSION,'/styles.css?v='+SW_VERSION,'/app.js?v='+SW_VERSION].includes(path)).map(path=>cache.add(path))))
       .then(() => self.skipWaiting())
   );
 });
