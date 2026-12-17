@@ -233,8 +233,8 @@ function markTrackingUnavailable(root){
  }
 }
 function deliveryCode(d){
- if(!/^\d{4}$/.test(d.delivery_code)||['ENTREGUE','CANCELADA'].includes(d.status))return '';
- return '<div class="cr-delivery-code">Código de entrega<strong>'+esc(d.delivery_code)+'</strong><small>Informe ao entregador somente quando receber o pedido.</small></div>';
+ if(!/^\d{4}$/.test(d.delivery_code)||!['PEDIDO_COLETADO','SAIU_PARA_ENTREGA'].includes(d.status))return '';
+ return '<div class="cr-delivery-code">Código de entrega<strong>'+esc(d.delivery_code)+'</strong><small>Envie este código para quem vai receber a encomenda. Peça que informe o código ao entregador somente no momento da entrega.</small></div>';
 }
 async function orders(root,trackingOnly=false){
  let data;try{data=await api('/api/private/orders')}catch(e){if(root.isConnected&&root.querySelector('[data-live-map]')&&![401,403,404].includes(e.status)){markTrackingUnavailable(root);return}throw e}

@@ -20,7 +20,7 @@ export async function clientPins(db,orders){
  const active=orders.filter(d=>d&&!['ENTREGUE','CANCELADA'].includes(d.status));
  if(!active.length||!await installed(db))return;
  const {results}=await db.prepare(`SELECT p.delivery_id,p.pin FROM delivery_pins p JOIN deliveries d ON d.id=p.delivery_id
- WHERE d.status NOT IN ('ENTREGUE','CANCELADA') AND p.delivery_id IN (${active.map(()=>'?').join(',')})`).bind(...active.map(d=>d.id)).all();
+ WHERE d.status IN ('PEDIDO_COLETADO','SAIU_PARA_ENTREGA') AND p.delivery_id IN (${active.map(()=>'?').join(',')})`).bind(...active.map(d=>d.id)).all();
  const codes=new Map(results.map(r=>[r.delivery_id,r.pin]));
  for(const d of active)if(codes.has(d.id))d.delivery_code=codes.get(d.id);
 }

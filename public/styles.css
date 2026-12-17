@@ -1129,3 +1129,7 @@ html, body {
 .cr-delivery-code strong{display:block;font:700 28px/1.5 system-ui;letter-spacing:.22em;font-variant-numeric:tabular-nums}
 .cr-delivery-code small{display:block;font-size:13px}
 input.cr-pin-input{font-size:24px;letter-spacing:.35em;text-align:center;margin:6px 0 12px}
+.cr-extra-offer{margin:0 0 12px;border-radius:14px;background:#ffe092;color:#372505}
+.cr-extra-offer summary{cursor:pointer;padding:12px 14px;font-size:16px}
+.cr-extra-offer summary span{display:block;margin-top:4px;font-size:14px;line-height:1.4}
+.cr-extra-offer .card{color:var(--text-primary,#102936);margin:0 2px 4px}
