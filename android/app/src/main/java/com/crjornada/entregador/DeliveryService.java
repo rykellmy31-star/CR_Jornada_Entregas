@@ -52,7 +52,7 @@ public class DeliveryService extends Service {
   catch(Exception transientFailure){delay=5;} // Keep only the newest fix. Offer alerts still run.
  }}
  else if(sent!=null){req("/api/courier/location","DELETE",null);sent=null;}
- JSONArray offers=online&&state.optBoolean("alerts",true)?req("/api/courier/native-offers","GET",null).optJSONArray("offers"):null;main.post(()->{if(!actionBusy.get())display.show(offers);refreshBubble();});
+ JSONArray offers=online&&state.optBoolean("alerts",true)?req("/api/courier/native-offers","GET",null).optJSONArray("offers"):null;main.post(()->{if(!actionBusy.get())display.show(offers,Math.max(0,state.optInt("active_count")));refreshBubble();});
  }catch(SecurityException e){main.post(this::stopSelf);return 45;}catch(Exception e){final boolean keep=SystemClock.elapsedRealtime()<activeUntil;if(!keep)updateWake(false);else delay=5;main.post(()->{display.clear();if(!keep&&!appVisible)gps(false);known=false;refreshBubble();});}return delay;}
  void gps(boolean on){
   on=on&&!stopped;

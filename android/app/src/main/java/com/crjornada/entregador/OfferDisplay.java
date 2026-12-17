@@ -58,15 +58,18 @@ final class OfferDisplay {
  TextView routeCell(LinearLayout row,String label,boolean motorcycle,int gap){LinearLayout col=vertical();col.setGravity(Gravity.CENTER_HORIZONTAL);if(motorcycle){MotoIcon icon=new MotoIcon();col.addView(icon,new LinearLayout.LayoutParams(dp(26),dp(20)));}else{LineIcon icon=new LineIcon(label.equals("Até a coleta")?"pin":"route",MUTED);col.addView(icon,new LinearLayout.LayoutParams(dp(26),dp(20)));}TextView lab=text(label,11,MUTED,false);lab.setGravity(Gravity.CENTER);add(col,lab,3);TextView value=text("—",14,WHITE,true);value.setGravity(Gravity.CENTER);add(col,value,4);weight(row,col,1,gap);return value;}
  Button action(String label,int fill,int stroke,int color){Button b=new Button(svc);b.setAllCaps(false);b.setText(label);b.setTextSize(14);b.setTypeface(Typeface.DEFAULT,Typeface.BOLD);b.setTextColor(color);b.setMinHeight(dp(46));b.setMinimumHeight(dp(46));b.setPadding(dp(8),dp(7),dp(8),dp(7));b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x33FFFFFF),rounded(fill,stroke,12),null));return b;}
  void routeDetails(String key,JSONObject r){if(!key.equals(shown)||routeText==null||totalValue==null)return;if(r==null){routeText.setText("Trajeto indisponível — tentando novamente");routeText.setVisibility(View.VISIBLE);return;}JSONObject total=r.optJSONObject("total");approachValue.setText(km(r.optJSONObject("approach")));deliveryValue.setText(km(r.optJSONObject("delivery")));totalValue.setText(km(total)+(total!=null&&!total.isNull("duration_seconds")?"\n~"+(int)Math.ceil(total.optDouble("duration_seconds")/60.0)+" min":""));String note=clean(r,"note");if(!svc.position().has("lat"))note=svc.gpsStatus();routeText.setText(note);routeText.setVisibility(note.isEmpty()?View.GONE:View.VISIBLE);}
- void show(JSONArray list){if(svc.stopped)return;JSONObject x=null;String key="";
+ int shownActive=-1,noticeActive=-1;
+ void show(JSONArray list,int activeCount){if(svc.stopped)return;JSONObject x=null;String key="";
  if(list!=null)for(int i=0;i<list.length();i++){JSONObject o=list.optJSONObject(i);if(o==null)continue;String k=o.optLong("id")+":"+o.optDouble("courier_pay");if(!k.equals(dismissed)){x=o;key=k;break;}}
  if(x==null){clear();if(list==null||list.length()==0){dismissed="";notified="";}return;}
- final JSONObject d=x;final String k=key;JSONObject purchase=d.optJSONObject("purchase");String kind=kind(d),establishment=store(d);String title=kind+" • Você recebe "+money(d.optDouble("courier_pay",0)),route=(establishment.isEmpty()?"":establishment+"\n")+"Coleta: "+d.optString("pickup_preview")+"\nEntrega: "+d.optString("dropoff_preview")+(purchase==null?"":"\nProdutos: "+money(purchase.optDouble("subtotal_cents")/100)+" · Serviço: "+money(purchase.optDouble("service_cents")/100)+"\nFrete: "+money(purchase.optDouble("delivery_cents")/100)+" · Total cliente: "+money(purchase.optDouble("total_cents")/100));
+ final boolean extra=activeCount>0;
+ final String summary=activeCount+(activeCount==1?" entrega em andamento":" entregas em andamento")+" • Se aceitar, serão "+(activeCount+1)+".";
+ final JSONObject d=x;final String k=key;JSONObject purchase=d.optJSONObject("purchase");String kind=kind(d),establishment=store(d);String title=(extra?"Entrega adicional":kind)+" • Você recebe "+money(d.optDouble("courier_pay",0)),route=(extra?summary+"\n"+kind+"\n":"")+(establishment.isEmpty()?"":establishment+"\n")+"Coleta: "+d.optString("pickup_preview")+"\nEntrega: "+d.optString("dropoff_preview")+(purchase==null?"":"\nProdutos: "+money(purchase.optDouble("subtotal_cents")/100)+" · Serviço: "+money(purchase.optDouble("service_cents")/100)+"\nFrete: "+money(purchase.optDouble("delivery_cents")/100)+" · Total cliente: "+money(purchase.optDouble("total_cents")/100));
  alarm.start(k);
- boolean fresh=!k.equals(notified);
+ boolean fresh=!k.equals(notified)||noticeActive!=activeCount;
  if(fresh||SystemClock.elapsedRealtime()-noticeAt>=REMINDER_MS){
-  notified=k;noticeAt=SystemClock.elapsedRealtime();
-  Notification publicNotice=new Notification.Builder(svc,"offers_v3").setSmallIcon(R.drawable.ic_launcher).setContentTitle("Nova entrega disponível").setContentText("Desbloqueie para conferir a oferta.").build();
+  noticeActive=activeCount;notified=k;noticeAt=SystemClock.elapsedRealtime();
+  Notification publicNotice=new Notification.Builder(svc,"offers_v3").setSmallIcon(R.drawable.ic_launcher).setContentTitle(extra?"Entrega adicional disponível":"Nova entrega disponível").setContentText("Desbloqueie para conferir a oferta.").build();
   Notification notice=new Notification.Builder(svc,"offers_v3").setSmallIcon(R.drawable.ic_launcher).setContentTitle(title).setContentText(route).setStyle(new Notification.BigTextStyle().bigText(route)).setContentIntent(svc.launch()).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(publicNotice).setCategory(Notification.CATEGORY_EVENT).setPriority(Notification.PRIORITY_HIGH).setOnlyAlertOnce(false).setTimeoutAfter(60000).setAutoCancel(true).build();
   nm.notify(2,notice);
   NotificationChannel channel=nm.getNotificationChannel("offers_v3");
@@ -74,11 +77,20 @@ final class OfferDisplay {
  }
  KeyguardManager lock=svc.getSystemService(KeyguardManager.class);
  PowerManager power=svc.getSystemService(PowerManager.class);
- if(DeliveryService.appVisible||DeliveryService.permissionInProgress||(svc.bubble!=null&&svc.bubble.isDismissed())||!Settings.canDrawOverlays(svc)||(lock!=null&&lock.isKeyguardLocked())||(power!=null&&!power.isInteractive())){hide();return;}if(k.equals(shown)&&overlay!=null){svc.preview(d,k);return;}hide();
+ if(DeliveryService.appVisible||DeliveryService.permissionInProgress||(svc.bubble!=null&&svc.bubble.isDismissed())||!Settings.canDrawOverlays(svc)||(lock!=null&&lock.isKeyguardLocked())||(power!=null&&!power.isInteractive())){hide();return;}if(k.equals(shown)&&overlay!=null&&shownActive==activeCount){svc.preview(d,k);return;}hide();
  LinearLayout box=vertical();pad(box,13,14);box.setBackground(gradient(Color.rgb(17,38,48),Color.rgb(11,23,35),BORDER,20));
+ if(extra){
+  LinearLayout warning=vertical();
+  pad(warning,12,9);
+  warning.setBackground(rounded(Color.rgb(255,224,146),Color.rgb(255,197,73),12));
+  int ink=Color.rgb(55,37,5);
+  warning.addView(text("Entrega adicional",18,ink,true));
+  add(warning,text(summary,14,ink,false),3);
+  add(box,warning,0);
+ }
  LinearLayout header=horizontal();LineIcon modeIcon=new LineIcon(purchase!=null?"cart":privateOffer(d)?"route":"store",WHITE);pad(modeIcon,10,10);modeIcon.setBackground(gradient(Color.rgb(10,183,105),Color.rgb(0,104,75),0,12));header.addView(modeIcon,new LinearLayout.LayoutParams(dp(43),dp(43)));
  LinearLayout heading=vertical();heading.addView(text(kind,20,WHITE,true));String subtitle=purchase!=null?"Compra e entrega de produtos":privateOffer(d)?"Coleta e entrega ao cliente":"Coleta e entrega de pedidos";add(heading,text(subtitle,12,MUTED,false),3);weight(header,heading,1,10);
- Button dismiss=action("×",PANEL,0,MUTED);dismiss.setContentDescription("Minimizar oferta");header.addView(dismiss,new LinearLayout.LayoutParams(dp(42),dp(42)));dismiss.setOnClickListener(v->{dismissed=k;clear();});add(box,header,0);
+ Button dismiss=action("×",PANEL,0,MUTED);dismiss.setContentDescription("Minimizar oferta");header.addView(dismiss,new LinearLayout.LayoutParams(dp(42),dp(42)));dismiss.setOnClickListener(v->{dismissed=k;clear();});add(box,header,extra?10:0);
  if(!establishment.isEmpty()){LinearLayout source=horizontal();pad(source,10,9);source.setBackground(rounded(PANEL,BORDER,10));source.addView(new LineIcon("store",WHITE),new LinearLayout.LayoutParams(dp(24),dp(24)));weight(source,text(establishment,15,WHITE,true),1,9);add(box,source,12);}
  address(box,"Coleta",clean(d,"pickup_preview"),true);address(box,"Entrega",clean(d,"dropoff_preview"),false);
  LinearLayout amounts=horizontal();
@@ -86,11 +98,11 @@ final class OfferDisplay {
  add(box,amounts,13);
  if(purchase!=null){TextView fees=text("Frete: "+amount(purchase,"delivery_cents",100)+"  •  Serviço: "+amount(purchase,"service_cents",100),11,MUTED,false);fees.setGravity(Gravity.CENTER);add(box,fees,8);}
  LinearLayout metrics=horizontal();pad(metrics,6,10);metrics.setBackground(rounded(PANEL,BORDER,12));approachValue=routeCell(metrics,"Até a coleta",false,0);deliveryValue=routeCell(metrics,"Entrega",false,3);totalValue=routeCell(metrics,"Total",true,3);add(box,metrics,12);routeText=text("Calculando percurso real…",11,MUTED,false);routeText.setGravity(Gravity.CENTER);add(box,routeText,6);
- Button accept=action(purchase!=null?"✓  Aceitar compra":"✓  Aceitar entrega",Color.rgb(0,158,87),GREEN,WHITE);add(box,accept,11);
+ Button accept=action(extra?"✓  Aceitar mais uma entrega":purchase!=null?"✓  Aceitar compra":"✓  Aceitar entrega",Color.rgb(0,158,87),GREEN,WHITE);add(box,accept,11);
  LinearLayout actions=horizontal();Button open=action("Ver detalhes",PANEL,BORDER,WHITE),close=action("×  Recusar",Color.rgb(21,32,44),RED,RED);weight(actions,open,1,0);weight(actions,close,1,8);add(box,actions,8);
  close.setOnClickListener(v->{close.setEnabled(false);accept.setEnabled(false);svc.decline(d);});open.setOnClickListener(v->{hide();try{svc.launch().send();}catch(Exception ignored){}});
  accept.setOnClickListener(v->{accept.setEnabled(false);close.setEnabled(false);svc.accept(d);});
  ScrollView scroll=new ScrollView(svc){@Override protected void onMeasure(int w,int h){int max=Math.max(dp(220),svc.getResources().getDisplayMetrics().heightPixels-dp(110));super.onMeasure(w,View.MeasureSpec.makeMeasureSpec(max,View.MeasureSpec.AT_MOST));}};scroll.setFillViewport(false);scroll.setVerticalScrollBarEnabled(false);scroll.addView(box,new ScrollView.LayoutParams(-1,-2));
- try{WindowManager.LayoutParams p=new WindowManager.LayoutParams(Math.min(svc.getResources().getDisplayMetrics().widthPixels-dp(20),dp(480)),-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);p.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;p.y=dp(38);if(svc.bubble!=null)svc.bubble.hide();wm.addView(scroll,p);overlay=scroll;shown=k;shownOffer=d;svc.preview(d,k);}catch(Exception ignored){}
+ try{WindowManager.LayoutParams p=new WindowManager.LayoutParams(Math.min(svc.getResources().getDisplayMetrics().widthPixels-dp(20),dp(480)),-2,WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);p.gravity=Gravity.TOP|Gravity.CENTER_HORIZONTAL;p.y=dp(38);if(svc.bubble!=null)svc.bubble.hide();wm.addView(scroll,p);overlay=scroll;shownActive=activeCount;shown=k;shownOffer=d;svc.preview(d,k);}catch(Exception ignored){}
  }
 }
